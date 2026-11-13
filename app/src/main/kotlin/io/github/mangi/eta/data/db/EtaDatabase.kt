@@ -2,12 +2,14 @@ package io.github.mangi.eta.data.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
 
 @Database(
     entities = [
@@ -102,11 +104,13 @@ internal abstract class EtaDatabase : RoomDatabase() {
             val dbFile = context.getDatabasePath(dbName)
             if (!dbFile.exists()) return
             runCatching {
-                SQLiteDatabase.openDatabase(
-                    dbFile.path,
-                    null,
-                    SQLiteDatabase.OPEN_READWRITE,
-                ).use { db ->
+                val hasWal = File("${dbFile.path}-wal").exists()
+                val openFlags = SQLiteDatabase.OPEN_READWRITE or
+                    if (hasWal) SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING else 0
+                val openParams = SQLiteDatabase.OpenParams.Builder()
+                    .addOpenFlags(openFlags)
+                    .build()
+                SQLiteDatabase.openDatabase(dbFile, openParams).use { db ->
                     if (db.version != 26) return@use
                     val messageCols = tableColumns(db, "conversation_messages")
                     val modelCols = tableColumns(db, "provider_models")
@@ -128,6 +132,8 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         db.version = 25
                     }
                 }
+            }.onFailure { error ->
+                Log.w("EtaDatabase", "Pre-open v26 schema check failed", error)
             }
         }
 

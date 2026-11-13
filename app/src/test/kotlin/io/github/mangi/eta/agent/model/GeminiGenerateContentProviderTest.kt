@@ -1048,6 +1048,9 @@ class GeminiGenerateContentProviderTest {
         assertEquals(1, toolsArr.length())
         assertTrue(toolsArr.getJSONObject(0).has("functionDeclarations"))
         assertFalse(toolsArr.getJSONObject(0).has("google_search"))
+        for (i in 0 until toolsArr.length()) {
+            assertFalse("toolsArr[$i] must not contain google_search", toolsArr.getJSONObject(i).has("google_search"))
+        }
         assertEquals("lookup", toolsArr.getJSONObject(0).getJSONArray("functionDeclarations").getJSONObject(0).getString("name"))
 
         // Prefix-cache compatibility: systemInstruction and functionDeclarations match CHAT byte-for-byte

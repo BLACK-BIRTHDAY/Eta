@@ -397,6 +397,8 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                             if (converted != null) {
                                 toolsArray.put(converted)
                                 root.put("tools", toolsArray)
+                                // functionCallingConfig.mode = "NONE" only disables functionDeclarations and does not
+                                // suppress built-in google_search, which would trigger HostedToolStarted -> toolAttemptFailure().
                                 root.put(
                                     "toolConfig",
                                     JSONObject().put(

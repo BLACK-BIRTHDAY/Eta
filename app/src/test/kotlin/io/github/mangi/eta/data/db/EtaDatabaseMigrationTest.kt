@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import io.github.mangi.eta.data.model.ModelSource
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -42,6 +43,107 @@ class EtaDatabaseMigrationTest {
         val context = RuntimeEnvironment.getApplication() as Context
         context.deleteDatabase("eta.db")
         createPreV343LocalVersion26Database(context, "eta.db")
+
+        val database = EtaDatabase.get(context)
+        try {
+            val conversations = runBlocking(Dispatchers.IO) {
+                database.conversationDao().conversations()
+            }
+            val messages = runBlocking(Dispatchers.IO) {
+                database.conversationDao().messages()
+            }
+            val providers = runBlocking(Dispatchers.IO) {
+                database.providerDao().providers()
+            }
+            val mcpServers = runBlocking(Dispatchers.IO) {
+                database.mcpServerDao().servers()
+            }
+
+            assertEquals(listOf("conv-local-26"), conversations.map { it.id })
+            assertEquals("本地 v26 对话", conversations.single().title)
+            assertEquals(true, conversations.single().isPinned)
+
+            assertEquals(listOf("msg-local-26"), messages.map { it.id })
+            assertEquals("保留本地消息", messages.single().content)
+            assertEquals(3, messages.single().stepCount)
+            assertEquals(420L, messages.single().llmMs)
+            assertNull(messages.single().cacheWriteTokens)
+            assertNull(messages.single().compactionArchiveId)
+
+            assertEquals(listOf("prov-local-26"), providers.map { it.provider.id })
+            assertEquals(ProviderAuthModes.OPENAI_CHATGPT, providers.single().provider.authMode)
+            assertEquals(listOf("model-local-26"), providers.single().models.map { it.id })
+
+            assertEquals(listOf("mcp-local-26"), mcpServers.map { it.id })
+            assertEquals("stdio", mcpServers.single().transportType)
+            assertEquals("npx", mcpServers.single().command)
+
+            val db = database.openHelper.readableDatabase
+            assertEquals(26, db.version)
+            assertFalse(tableColumns(db, "provider_models").contains("max_output_tokens"))
+            assertTrue(tableColumns(db, "conversation_messages").contains("cache_write_tokens"))
+            assertTrue(tableColumns(db, "conversation_messages").contains("compaction_archive_id"))
+
+            val masterHash = db.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getString(0)
+            }
+            assertFalse(masterHash == "legacy-pre-v343-stale-hash")
+        } finally {
+            EtaDatabase.closeForTests()
+            context.deleteDatabase("eta.db")
+        }
+    }
+
+    @Test
+    fun healingPreV343WalVersion26PreservesUncheckpointedRowsAndRevalidatesSchema() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        context.deleteDatabase("eta.db")
+        val dbFile = context.getDatabasePath("eta.db")
+        dbFile.parentFile?.mkdirs()
+
+        // Create pre-v3.4.3 v26 database explicitly in WAL mode and keep uncheckpointed rows in -wal
+        val walOpenParams = SQLiteDatabase.OpenParams.Builder()
+            .addOpenFlags(SQLiteDatabase.CREATE_IF_NECESSARY or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING)
+            .build()
+        val rawDb = SQLiteDatabase.openDatabase(dbFile, walOpenParams)
+        rawDb.rawQuery("PRAGMA journal_mode", null).use { cursor ->
+            check(cursor.moveToFirst())
+            assertEquals("wal", cursor.getString(0).lowercase())
+        }
+        rawDb.beginTransaction()
+        try {
+            PRE_V343_LOCAL_V26_SCHEMA.forEach(rawDb::execSQL)
+            rawDb.version = 26
+            rawDb.setTransactionSuccessful()
+        } finally {
+            rawDb.endTransaction()
+        }
+        // Flush schema to main db, disable auto-checkpoint, then insert all data rows into -wal only
+        rawDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+        rawDb.rawQuery("PRAGMA wal_autocheckpoint = 0", null).use { it.moveToFirst() }
+        rawDb.beginTransaction()
+        try {
+            insertPreV343Fixtures { sql -> rawDb.execSQL(sql) }
+            rawDb.setTransactionSuccessful()
+        } finally {
+            rawDb.endTransaction()
+        }
+        val walFile = File("${dbFile.path}-wal")
+        assertTrue("WAL file should exist and hold uncheckpointed rows", walFile.exists() && walFile.length() > 0L)
+
+        // Snapshot db + -wal (+ -shm if present) while rawDb is still open (uncheckpointed),
+        // then close rawDb cleanly and restore the uncheckpointed snapshot to simulate an app restart
+        // where pre-v3.4.3 -wal frames remain on disk when EtaDatabase.get(context) runs.
+        val dbBytes = dbFile.readBytes()
+        val walBytes = walFile.readBytes()
+        val shmFile = File("${dbFile.path}-shm")
+        val shmBytes = if (shmFile.exists()) shmFile.readBytes() else null
+        rawDb.close()
+        dbFile.writeBytes(dbBytes)
+        walFile.writeBytes(walBytes)
+        if (shmBytes != null) shmFile.writeBytes(shmBytes)
+        assertTrue("WAL file should exist on disk before healing", walFile.exists() && walFile.length() > 0L)
 
         val database = EtaDatabase.get(context)
         try {
@@ -440,47 +542,7 @@ class EtaDatabaseMigrationTest {
                 object : SupportSQLiteOpenHelper.Callback(26) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         PRE_V343_LOCAL_V26_SCHEMA.forEach(db::execSQL)
-                        db.execSQL(
-                            "INSERT INTO conversations " +
-                                "(id, title, thinking_enabled, reasoning_effort, history_json, " +
-                                "applied_runtime_run_ids_json, roleplay_json, revisions_json, " +
-                                "created_at, updated_at, model_id, is_pinned) " +
-                                "VALUES ('conv-local-26', '本地 v26 对话', 0, 'default', '[]', '[]', '', '', 100, 200, NULL, 1)"
-                        )
-                        db.execSQL(
-                            "INSERT INTO conversation_messages " +
-                                "(id, conversation_id, sort_index, type, content, images_json, is_edited, " +
-                                "step_count, llm_ms, image_count, tools_json) " +
-                                "VALUES ('msg-local-26', 'conv-local-26', 0, 'assistant', '保留本地消息', '[]', 0, 3, 420, 0, '[]')"
-                        )
-                        db.execSQL(
-                            "INSERT INTO model_providers " +
-                                "(id, type, name, base_url, api_key, is_enabled, is_built_in, sort_order, " +
-                                "system_prompt, custom_headers_json, custom_body_json, created_at, endpoint_mode, " +
-                                "hosted_web_search_enabled, anthropic_version, auth_mode) " +
-                                "VALUES ('prov-local-26', 'openai_compatible', 'Codex', 'https://api.openai.com/v1', '', 1, 0, 0, " +
-                                "NULL, '[]', '[]', 1, 'responses', 0, '2023-06-01', '${ProviderAuthModes.OPENAI_CHATGPT}')"
-                        )
-                        db.execSQL(
-                            "INSERT INTO provider_models " +
-                                "(id, provider_id, model_id, display_name, is_enabled, is_built_in, sort_order, " +
-                                "owned_by, context_window, context_window_override, max_output_tokens, " +
-                                "input_modalities_json, output_modalities_json, attachment, tool_call, reasoning, " +
-                                "reasoning_capabilities_json, reasoning_override, reasoning_capabilities_override_json, " +
-                                "structured_output, supports_temperature, custom_headers_json, custom_body_json, source, created_at) " +
-                                "VALUES ('model-local-26', 'prov-local-26', 'gpt-5', 'GPT-5', 1, 0, 0, " +
-                                "NULL, 128000, NULL, 16384, '[\"text\"]', '[\"text\"]', NULL, 1, 1, " +
-                                "'null', NULL, 'null', NULL, NULL, '[]', '[]', 'manual', 1)"
-                        )
-                        db.execSQL(
-                            "INSERT INTO mcp_servers " +
-                                "(id, name, url, enabled, protocol_mode, authorization_type, tools_json, " +
-                                "enabled_tool_names_json, created_at, sort_order, last_refreshed_at, " +
-                                "last_protocol_version, tools_expire_at, transport_type, command, args_json, " +
-                                "stdio_environment, cwd, has_env_vars) " +
-                                "VALUES ('mcp-local-26', 'Local MCP', '', 1, 'auto', 'none', '[]', '[]', " +
-                                "1, 0, NULL, NULL, NULL, 'stdio', 'npx', '[\"-y\",\"server\"]', 'linux', '/tmp', 0)"
-                        )
+                        insertPreV343Fixtures(db::execSQL)
                     }
 
                     override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
@@ -494,6 +556,50 @@ class EtaDatabaseMigrationTest {
                 helper.writableDatabase
                 helper.close()
             }
+    }
+
+    private fun insertPreV343Fixtures(execSql: (String) -> Unit) {
+        execSql(
+            "INSERT INTO conversations " +
+                "(id, title, thinking_enabled, reasoning_effort, history_json, " +
+                "applied_runtime_run_ids_json, roleplay_json, revisions_json, " +
+                "created_at, updated_at, model_id, is_pinned) " +
+                "VALUES ('conv-local-26', '本地 v26 对话', 0, 'default', '[]', '[]', '', '', 100, 200, NULL, 1)"
+        )
+        execSql(
+            "INSERT INTO conversation_messages " +
+                "(id, conversation_id, sort_index, type, content, images_json, is_edited, " +
+                "step_count, llm_ms, image_count, tools_json) " +
+                "VALUES ('msg-local-26', 'conv-local-26', 0, 'assistant', '保留本地消息', '[]', 0, 3, 420, 0, '[]')"
+        )
+        execSql(
+            "INSERT INTO model_providers " +
+                "(id, type, name, base_url, api_key, is_enabled, is_built_in, sort_order, " +
+                "system_prompt, custom_headers_json, custom_body_json, created_at, endpoint_mode, " +
+                "hosted_web_search_enabled, anthropic_version, auth_mode) " +
+                "VALUES ('prov-local-26', 'openai_compatible', 'Codex', 'https://api.openai.com/v1', '', 1, 0, 0, " +
+                "NULL, '[]', '[]', 1, 'responses', 0, '2023-06-01', '${ProviderAuthModes.OPENAI_CHATGPT}')"
+        )
+        execSql(
+            "INSERT INTO provider_models " +
+                "(id, provider_id, model_id, display_name, is_enabled, is_built_in, sort_order, " +
+                "owned_by, context_window, context_window_override, max_output_tokens, " +
+                "input_modalities_json, output_modalities_json, attachment, tool_call, reasoning, " +
+                "reasoning_capabilities_json, reasoning_override, reasoning_capabilities_override_json, " +
+                "structured_output, supports_temperature, custom_headers_json, custom_body_json, source, created_at) " +
+                "VALUES ('model-local-26', 'prov-local-26', 'gpt-5', 'GPT-5', 1, 0, 0, " +
+                "NULL, 128000, NULL, 16384, '[\"text\"]', '[\"text\"]', NULL, 1, 1, " +
+                "'null', NULL, 'null', NULL, NULL, '[]', '[]', 'manual', 1)"
+        )
+        execSql(
+            "INSERT INTO mcp_servers " +
+                "(id, name, url, enabled, protocol_mode, authorization_type, tools_json, " +
+                "enabled_tool_names_json, created_at, sort_order, last_refreshed_at, " +
+                "last_protocol_version, tools_expire_at, transport_type, command, args_json, " +
+                "stdio_environment, cwd, has_env_vars) " +
+                "VALUES ('mcp-local-26', 'Local MCP', '', 1, 'auto', 'none', '[]', '[]', " +
+                "1, 0, NULL, NULL, NULL, 'stdio', 'npx', '[\"-y\",\"server\"]', 'linux', '/tmp', 0)"
+        )
     }
 
     private fun tableColumns(db: SupportSQLiteDatabase, table: String): Set<String> =
