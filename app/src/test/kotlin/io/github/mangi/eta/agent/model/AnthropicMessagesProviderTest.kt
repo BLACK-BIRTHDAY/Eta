@@ -48,41 +48,6 @@ class AnthropicMessagesProviderTest {
     }
 
     @Test
-    fun configuredMaxOutputTokensSetsMaxTokensAndCustomBodyOverrides() {
-        val body = event("message_stop", JSONObject())
-        data class TestCase(
-            val model: String,
-            val maxOutputTokens: Int?,
-            val customBody: List<CustomBody>,
-            val effort: ReasoningEffort,
-            val expectedMaxTokens: Int,
-        )
-        val cases = listOf(
-            TestCase("claude-sonnet-5", 8192, emptyList(), ReasoningEffort.XHIGH, 8192),
-            TestCase("claude-sonnet-5", null, emptyList(), ReasoningEffort.XHIGH, 65536),
-            TestCase("claude-sonnet-5", null, emptyList(), ReasoningEffort.DEFAULT, 4096),
-            TestCase("claude-sonnet-5", 8192, listOf(CustomBody("max_tokens", JsonPrimitive(12000))), ReasoningEffort.DEFAULT, 12000),
-            TestCase("claude-sonnet-5", 0, emptyList(), ReasoningEffort.DEFAULT, 4096),
-        )
-        cases.forEach { (model, maxOutputTokens, customBody, effort, expectedMaxTokens) ->
-            val requestBody = AtomicReference<String>()
-            withAnthropicServer(body, onRequest = requestBody::set) { baseUrl ->
-                val fixture = providerRequest(baseUrl)
-                AnthropicMessagesProvider.complete(
-                    fixture.copy(config = fixture.config.copy(
-                        model = model,
-                        maxOutputTokens = maxOutputTokens,
-                        customBody = customBody,
-                        reasoningEffort = effort,
-                    )),
-                    AgentRunController(),
-                )
-            }
-            assertEquals(expectedMaxTokens, JSONObject(requestBody.get()).getInt("max_tokens"))
-        }
-    }
-
-    @Test
     fun toolResultRequestReplaysOrderedThinkingAndRedactedBlocksWithoutPersistingThem() {
         val firstResponse = buildString {
             append(blockStart(0, JSONObject().put("type", "thinking").put("thinking", "先判断")))
@@ -234,8 +199,46 @@ class AnthropicMessagesProviderTest {
             assertEquals(1_050, last.contextInputTokens)
             assertEquals(100, last.usage.inputTokens)
             assertEquals(900, last.usage.cachedTokens)
+            assertEquals(50, last.usage.cacheWriteTokens)
             assertEquals(42, last.usage.outputTokens)
         }
+    }
+
+    @Test
+    fun compactionPromptPreservesCurrentTurnThinkingSignaturesForCacheHit() {
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "")
+            .put(
+                "tool_calls",
+                JSONArray().put(
+                    JSONObject().put("id", "toolu_1").put("type", "function")
+                        .put("function", JSONObject().put("name", "device_info").put("arguments", "{}")),
+                ),
+            )
+            .also { msg ->
+                AnthropicEphemeralState.attachContentBlocks(
+                    msg,
+                    JSONArray()
+                        .put(JSONObject().put("type", "thinking").put("thinking", "").put("signature", "SIG_CURRENT"))
+                        .put(JSONObject().put("type", "tool_use").put("id", "toolu_1").put("name", "device_info").put("input", JSONObject())),
+                )
+            }
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "系统"))
+            .put(AgentConversationCodec.userTextMessage("问题"))
+            .put(assistant)
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "toolu_1").put("content", "结果"))
+            .put(AgentConversationCodec.userTextMessage("生成摘要").put("_eta_compaction_prompt", true))
+
+        val requestBody = AtomicReference<String>()
+        withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
+            AnthropicMessagesProvider.complete(
+                providerRequest(baseUrl).copy(messages = messages, purpose = ProviderRequestPurpose.COMPACTION),
+                AgentRunController(),
+            )
+        }
+        assertTrue(requestBody.get().contains("SIG_CURRENT"))
     }
 
     @Test

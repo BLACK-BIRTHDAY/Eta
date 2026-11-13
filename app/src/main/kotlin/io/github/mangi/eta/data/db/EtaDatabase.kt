@@ -127,7 +127,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
         }
 
         internal val MIGRATION_23_24 = Migration(23, 24) { database ->
-            database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens INTEGER")
+            database.execSQL("ALTER TABLE conversations ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0")
         }
 
         internal val MIGRATION_24_25 = Migration(24, 25) { database ->
@@ -143,6 +143,8 @@ internal abstract class EtaDatabase : RoomDatabase() {
             addColumnIfMissing(database, "conversation_messages", "ttft_steps", "INTEGER")
             addColumnIfMissing(database, "conversation_messages", "decode_ms", "INTEGER")
             addColumnIfMissing(database, "conversation_messages", "decode_tokens", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "cache_write_tokens", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "compaction_archive_id", "TEXT")
 
             addColumnIfMissing(database, "mcp_servers", "transport_type", "TEXT NOT NULL DEFAULT 'http'")
             addColumnIfMissing(database, "mcp_servers", "command", "TEXT NOT NULL DEFAULT ''")
@@ -150,7 +152,6 @@ internal abstract class EtaDatabase : RoomDatabase() {
             addColumnIfMissing(database, "mcp_servers", "stdio_environment", "TEXT NOT NULL DEFAULT 'linux'")
             addColumnIfMissing(database, "mcp_servers", "cwd", "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(database, "mcp_servers", "has_env_vars", "INTEGER NOT NULL DEFAULT 0")
-            addColumnIfMissing(database, "provider_models", "max_output_tokens", "INTEGER")
             addColumnIfMissing(database, "model_providers", "auth_mode", "TEXT NOT NULL DEFAULT 'api_key'")
         }
 

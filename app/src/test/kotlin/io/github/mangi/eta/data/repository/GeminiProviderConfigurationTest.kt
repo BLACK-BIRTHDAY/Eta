@@ -246,19 +246,17 @@ class GeminiProviderConfigurationTest {
     }
 
     @Test
-    fun runtimeConfigProjectsGeminiEndpointModeAndMaxOutputTokens() {
+    fun runtimeConfigProjectsGeminiEndpointMode() {
         val model = Model(
             id = "m1",
             modelId = "gemini-4-carbon",
             displayName = "Carbon",
-            maxOutputTokens = 16_384,
         )
         val generateContentConfig = RuntimeConfigRepository.buildRuntimeConfig(
             GeminiProviderSetting(id = "gen", name = "Gemini"),
             model,
         )
         assertEquals(GeminiEndpointMode.GENERATE_CONTENT, generateContentConfig.geminiEndpointMode)
-        assertEquals(16_384, generateContentConfig.maxOutputTokens)
 
         val interactionsConfig = RuntimeConfigRepository.buildRuntimeConfig(
             GeminiProviderSetting(
@@ -269,7 +267,6 @@ class GeminiProviderConfigurationTest {
             model,
         )
         assertEquals(GeminiEndpointMode.INTERACTIONS, interactionsConfig.geminiEndpointMode)
-        assertEquals(16_384, interactionsConfig.maxOutputTokens)
     }
 
     @Test

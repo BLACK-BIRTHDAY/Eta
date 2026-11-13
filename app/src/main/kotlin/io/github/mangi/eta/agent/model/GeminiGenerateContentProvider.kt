@@ -395,7 +395,6 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                         root.put("toolConfig", toolConfig)
                     }
                 }
-                config.maxOutputTokens?.takeIf { it > 0 }?.let { generationConfig.put("maxOutputTokens", it) }
                 root.put("generationConfig", generationConfig)
                 RequestBodyMerge.mergeCustomBody(root, config.customBody)
             }

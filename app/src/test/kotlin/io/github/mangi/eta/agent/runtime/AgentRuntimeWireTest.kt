@@ -101,28 +101,24 @@ class AgentRuntimeWireTest {
     }
 
     @Test
-    fun maxOutputTokensAndSubagentToolsSurviveIpcWire() {
+    fun subagentToolsSurvivesIpcWire() {
         for (subagentToolsEnabled in listOf(false, true)) {
             val config = AgentModelClient.ModelConfig(
                 baseUrl = "https://example.invalid", apiKey = "fixture", model = "fixture", systemPrompt = "",
                 contextWindow = 900_000,
-                maxOutputTokens = 16_000,
                 subagentTools = subagentToolsEnabled,
                 reasoningEffort = ReasoningEffort.OFF,
             )
             val request = AgentRuntimeWire.RunRequest(
-                runId = "max-tokens-wire-$subagentToolsEnabled", prompt = "测试", config = config,
+                runId = "subagent-tools-wire-$subagentToolsEnabled", prompt = "测试", config = config,
                 images = emptyList(),
             )
             val bundle = AgentRuntimeWire.toLegacyBundle(request)
             assertEquals(request, AgentRuntimeWire.runRequestFromBundle(bundle))
-            assertEquals(16_000, AgentRuntimeWire.runRequestFromBundle(bundle).config.maxOutputTokens)
             assertEquals(subagentToolsEnabled, AgentRuntimeWire.runRequestFromBundle(bundle).config.subagentTools)
 
-            bundle.remove("max_output_tokens")
             bundle.remove("subagent_tools")
             val fallback = AgentRuntimeWire.runRequestFromBundle(bundle)
-            assertNull(fallback.config.maxOutputTokens)
             assertEquals(
                 Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
                 fallback.config.subagentTools,
@@ -136,6 +132,19 @@ class AgentRuntimeWireTest {
             AgentEvent.ContextCompaction("manual", "started"),
             AgentEvent.ContextCompaction("automatic", "completed", tokensBefore = 765_000),
             AgentEvent.ContextCompaction("legacy", "completed", tokensBefore = 9_000, tokensAfter = 2_000),
+            AgentEvent.ContextCompaction(
+                operationId = "rich",
+                phase = "completed",
+                tokensBefore = 100_000,
+                usage = AgentTokenUsage(
+                    inputTokens = 98_000,
+                    outputTokens = 1_200,
+                    cachedTokens = 94_000,
+                    cacheWriteTokens = 1_000,
+                    requestKind = AgentTokenUsage.REQUEST_KIND_COMPACTION,
+                ),
+                archiveId = "fold-2",
+            ),
         )) {
             val bundle = AgentRuntimeWire.eventToBundle(event)
             assertEquals(event.tokensBefore != null, bundle.containsKey("tokens_before"))
@@ -719,6 +728,8 @@ class AgentRuntimeWireTest {
                     outputTokens = 320,
                     reasoningTokens = 80,
                     cachedTokens = 900,
+                    cacheWriteTokens = 150,
+                    requestKind = AgentTokenUsage.REQUEST_KIND_CHAT,
                 ),
             ),
             AgentEvent.ToolStarted(

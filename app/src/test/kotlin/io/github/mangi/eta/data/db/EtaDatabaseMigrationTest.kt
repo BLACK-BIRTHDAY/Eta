@@ -145,7 +145,6 @@ class EtaDatabaseMigrationTest {
             assertEquals("linux", mcpServers.single().stdioEnvironment)
             assertEquals(false, mcpServers.single().hasEnvVars)
             assertEquals(null, provider.models.first().contextWindowOverride)
-            assertEquals(null, provider.models.first().maxOutputTokens)
             assertEquals(null, provider.models.first().reasoningOverride)
             assertEquals(null, provider.models.first().reasoningCapabilitiesOverride)
             assertEquals(
@@ -280,15 +279,6 @@ class EtaDatabaseMigrationTest {
             assertEquals(true, cols.contains("stdio_environment"))
             assertEquals(true, cols.contains("cwd"))
             assertEquals(true, cols.contains("has_env_vars"))
-        }
-
-        db.query("PRAGMA table_info(provider_models)").use { cursor ->
-            val cols = mutableSetOf<String>()
-            val nameIdx = cursor.getColumnIndex("name")
-            while (cursor.moveToNext()) {
-                cols += cursor.getString(nameIdx)
-            }
-            assertEquals(true, cols.contains("max_output_tokens"))
         }
 
         db.query("PRAGMA table_info(model_providers)").use { cursor ->

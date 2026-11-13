@@ -2,7 +2,6 @@ package io.github.mangi.eta.agent.model
 
 import com.sun.net.httpserver.HttpServer
 import io.github.mangi.eta.agent.runtime.AgentRunController
-import io.github.mangi.eta.data.model.CustomBody
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
@@ -10,11 +9,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlinx.serialization.json.JsonPrimitive
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -477,77 +474,25 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
-    fun configuredMaxOutputTokensSetsMaxTokensInRequest() {
-        val requestBody = AtomicReference<String>()
+    fun parseUsageCapturesDeepSeekCacheMissAndCacheWriteTokens() {
+        val usage = JSONObject()
+            .put("prompt_cache_hit_tokens", 9_000)
+            .put("prompt_cache_miss_tokens", 1_000)
+            .put("cache_creation_input_tokens", 250)
+            .put("completion_tokens", 120)
         val body = buildString {
             append(sseChunk(JSONObject().put("content", "ok"), finishReason = "stop"))
+            append(usageChunk(usage))
             append("data: [DONE]\n\n")
         }
-
-        // 1. Configured maxOutputTokens sets max_tokens
-        withSseServer(body, onRequest = { requestBody.set(it) }) { baseUrl ->
-            OpenAiChatCompletionsProvider.complete(
-                request = providerRequest(baseUrl) {
-                    it.copy(maxOutputTokens = 4096)
-                },
-                runController = AgentRunController(),
-            )
-            val request = JSONObject(requestBody.get())
-            assertEquals(4096, request.getInt("max_tokens"))
-        }
-
-        // 2. Null maxOutputTokens omits max_tokens
-        withSseServer(body, onRequest = { requestBody.set(it) }) { baseUrl ->
-            OpenAiChatCompletionsProvider.complete(
-                request = providerRequest(baseUrl) {
-                    it.copy(maxOutputTokens = null)
-                },
-                runController = AgentRunController(),
-            )
-            val request = JSONObject(requestBody.get())
-            assertFalse(request.has("max_tokens"))
-        }
-
-        // 3. Non-positive maxOutputTokens omits max_tokens
-        withSseServer(body, onRequest = { requestBody.set(it) }) { baseUrl ->
-            OpenAiChatCompletionsProvider.complete(
-                request = providerRequest(baseUrl) {
-                    it.copy(maxOutputTokens = 0)
-                },
-                runController = AgentRunController(),
-            )
-            val request = JSONObject(requestBody.get())
-            assertFalse(request.has("max_tokens"))
-        }
-
-        // 4. Custom body overrides configured maxOutputTokens
-        withSseServer(body, onRequest = { requestBody.set(it) }) { baseUrl ->
-            OpenAiChatCompletionsProvider.complete(
-                request = providerRequest(baseUrl) {
-                    it.copy(
-                        maxOutputTokens = 4096,
-                        customBody = listOf(CustomBody("max_tokens", JsonPrimitive(8192))),
-                    )
-                },
-                runController = AgentRunController(),
-            )
-            val request = JSONObject(requestBody.get())
-            assertEquals(8192, request.getInt("max_tokens"))
-        }
-
-        // 5. Extra body overrides configured maxOutputTokens
-        withSseServer(body, onRequest = { requestBody.set(it) }) { baseUrl ->
-            OpenAiChatCompletionsProvider.complete(
-                request = providerRequest(baseUrl) {
-                    it.copy(
-                        maxOutputTokens = 4096,
-                        extraBodyJson = """{"max_tokens":16384}""",
-                    )
-                },
-                runController = AgentRunController(),
-            )
-            val request = JSONObject(requestBody.get())
-            assertEquals(16384, request.getInt("max_tokens"))
+        withSseServer(body) { baseUrl ->
+            val events = mutableListOf<ProviderEvent>()
+            OpenAiChatCompletionsProvider.complete(providerRequest(baseUrl), AgentRunController(), events::add)
+            val parsed = events.filterIsInstance<ProviderEvent.Usage>().single().usage
+            assertEquals(10_000, parsed.inputTokens)
+            assertEquals(9_000, parsed.cachedTokens)
+            assertEquals(250, parsed.cacheWriteTokens)
+            assertEquals(120, parsed.outputTokens)
         }
     }
 
