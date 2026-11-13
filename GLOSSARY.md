@@ -88,11 +88,23 @@ _Avoid_: Image dialog, lightbox modal
 An independent conversation forked from a completed assistant reply that inherits the exact transcript prefix and roleplay revision candidates up to that boundary, isolated from any subsequent turns or context summaries in the source conversation.
 _Avoid_: Chat copy, thread clone
 
+**Prefix-Preserving Compaction**:
+The summarization of earlier conversation turns by appending a read-only compaction instruction onto the active session's unchanged system instructions, tool catalog, and protected trailing user message so upstream prompt-prefix caches remain valid.
+_Avoid_: Isolated truncation, context reset
+
+**Compaction Archive**:
+A sequentially numbered historical span of folded conversation turns (such as `fold-1`) whose full messages remain searchable by keyword-focused snippet retrieval after compaction.
+_Avoid_: Dropped history, summary backup
+
 **Turn Performance Telemetry**:
 The per-reply execution metrics captured and persisted across an assistant turn, including step count, model inference time, tool execution time, average time-to-first-token (TTFT), and decode throughput (TPS).
 _Avoid_: Debug timing log, token counter
 
 ### Appearance & UI Architecture
+
+**Assistant Overlay Profile**:
+The independent model and reasoning-effort binding configured exclusively for the system-level floating assistant overlay, decoupled from the primary in-app conversation model.
+_Avoid_: Voice model override, secondary global model
 
 **Dual-Design UI Style**:
 The runtime-switchable visual and interaction system that renders the application in either ColorOS (COUI) or HyperOS (Miuix) native design language while preserving the active navigation stack, unsent drafts, and in-flight background tasks across switches.

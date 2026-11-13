@@ -1,0 +1,17 @@
+# 0006. Upstream v3.4.3 In-Place Database v26 Re-Alignment, MaxOutputTokens Removal, and Compaction Cache Reuse
+
+Status: accepted (supersedes the version-bumping strategy in ADR-0004)
+
+When integrating upstream official v3.4.3 (prefix-preserving context compaction with `cache_write_tokens` and `compaction_archive_id` in `EtaDatabase` v26, single-hand workbench conversation sidebar, auto-generated conversation titles, independent assistant overlay profile, Xiaomi MiMo ASR/TTS, and Android 16/17 virtual display WMS/Root hardening) with our local architecture, we made four structural decisions:
+
+1. **In-Place Room Schema Re-Alignment at `version = 26` (`EtaDatabase`)**:
+   Upstream v3.4.3 advanced `EtaDatabase` to `version = 26` (`cache_write_tokens` and `compaction_archive_id` on `conversation_messages`), matching the version number our fork had already occupied in ADR-0004. Rather than bumping to `version = 27` and perpetuating a permanent +1 version offset on every future upstream release, we keep `@Database(version = 26)` aligned with upstream. Before Room opens an existing on-disk `eta.db` at `user_version == 26` whose schema still reflects the pre-v3.4.3 local v26 layout (missing `cache_write_tokens` / `compaction_archive_id` or still carrying the retired `provider_models.max_output_tokens` column), a lightweight pre-open check rewinds `PRAGMA user_version = 25` so Room's standard `MIGRATION_25_26` pipeline executes idempotently—adding missing columns, dropping `provider_models.max_output_tokens` via SQLite 3.35+ `ALTER TABLE ... DROP COLUMN`, validating schema, and writing Room's canonical v26 `identity_hash` without hardcoded hash strings or data loss.
+
+2. **Full Retirement of Local `maxOutputTokens` Override**:
+   We removed the fork-only per-model `maxOutputTokens` field across `Model`, `ProviderModelEntity`, `ModelEditDialog`, `AgentRuntimeWire`, `RuntimeConfigRepository`, and all provider request builders (`AnthropicMessagesProvider`, `GeminiInteractionsRequest`, `OpenAiChatCompletionsProvider`, `ResponsesRequestBuilder`, `SubscriptionResponsesRequest`, `GeminiGenerateContentProvider`), eliminating divergent request-builder merge conflicts with upstream.
+
+3. **Native `GeminiGenerateContentProvider` Alignment with `ProviderRequestPurpose` and Prefix-Preserving Compaction**:
+   `GeminiGenerateContentProvider` now consumes `request.effectiveConfig` and `request.effectiveTools` and honors `ProviderRequestPurpose`: during `COMPACTION`, when main-session tools are present, it retains the `tools` declarations to preserve Gemini implicit prefix caching while setting `toolConfig.functionCallingConfig.mode = "NONE"`, suppressing `google_search` grounding, and filtering reserved `customBody` keys (`contents`, `systemInstruction`, `tools`, `toolConfig`); non-tool auxiliary purposes (`TITLE_GENERATION`, `REPLY_REWRITE`, `TRANSCRIPT_REFINE`) omit tool declarations entirely.
+
+4. **Full-Metadata Inline IPC Parity (`AgentRuntimeWire`) and Backup v4 Extension**:
+   `AgentRuntimeWire` preserves full `ConversationMessage` metadata (including `compactionArchiveId`, `thoughtSignature`, `contextSummary`, and compaction turn bounds) identically across both `<= 32KB` inline IPC and `> 32KB` zero-copy pipe IPC (`KEY_HISTORY_FD`), and `EtaBackupDocument` (v4) includes nullable `conversationTitle` and `assistantOverlay` settings alongside existing local extensions.
