@@ -1,6 +1,7 @@
 package io.github.mangi.eta.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -11,7 +12,12 @@ import io.github.mangi.eta.data.model.ProviderAuthModes
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,8 +27,134 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class EtaDatabaseMigrationTest {
+    @Before
+    fun setUp() {
+        EtaDatabase.closeForTests()
+    }
+
+    @After
+    fun tearDown() {
+        EtaDatabase.closeForTests()
+    }
+
     @Test
-    fun migration6To23PreservesDataAndMovesCompleteConversationContext() {
+    fun healingPreV343LocalVersion26PreservesDataAndRevalidatesSchema() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        context.deleteDatabase("eta.db")
+        createPreV343LocalVersion26Database(context, "eta.db")
+
+        val database = EtaDatabase.get(context)
+        try {
+            val conversations = runBlocking(Dispatchers.IO) {
+                database.conversationDao().conversations()
+            }
+            val messages = runBlocking(Dispatchers.IO) {
+                database.conversationDao().messages()
+            }
+            val providers = runBlocking(Dispatchers.IO) {
+                database.providerDao().providers()
+            }
+            val mcpServers = runBlocking(Dispatchers.IO) {
+                database.mcpServerDao().servers()
+            }
+
+            assertEquals(listOf("conv-local-26"), conversations.map { it.id })
+            assertEquals("本地 v26 对话", conversations.single().title)
+            assertEquals(true, conversations.single().isPinned)
+
+            assertEquals(listOf("msg-local-26"), messages.map { it.id })
+            assertEquals("保留本地消息", messages.single().content)
+            assertEquals(3, messages.single().stepCount)
+            assertEquals(420L, messages.single().llmMs)
+            assertNull(messages.single().cacheWriteTokens)
+            assertNull(messages.single().compactionArchiveId)
+
+            assertEquals(listOf("prov-local-26"), providers.map { it.provider.id })
+            assertEquals(ProviderAuthModes.OPENAI_CHATGPT, providers.single().provider.authMode)
+            assertEquals(listOf("model-local-26"), providers.single().models.map { it.id })
+
+            assertEquals(listOf("mcp-local-26"), mcpServers.map { it.id })
+            assertEquals("stdio", mcpServers.single().transportType)
+            assertEquals("npx", mcpServers.single().command)
+
+            val db = database.openHelper.readableDatabase
+            assertEquals(26, db.version)
+            assertFalse(tableColumns(db, "provider_models").contains("max_output_tokens"))
+            assertTrue(tableColumns(db, "conversation_messages").contains("cache_write_tokens"))
+            assertTrue(tableColumns(db, "conversation_messages").contains("compaction_archive_id"))
+
+            val masterHash = db.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getString(0)
+            }
+            assertFalse(masterHash == "legacy-pre-v343-stale-hash")
+        } finally {
+            EtaDatabase.closeForTests()
+            context.deleteDatabase("eta.db")
+        }
+    }
+
+    @Test
+    fun healingHelperIsNoOpForAlreadyUpgradedV343Version26() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        context.deleteDatabase("eta.db")
+
+        val initialDb = EtaDatabase.get(context)
+        val initialHash = try {
+            runBlocking(Dispatchers.IO) {
+                initialDb.conversationDao().insertConversations(
+                    listOf(
+                        ConversationEntity(
+                            id = "conv-v343",
+                            title = "已升级对话",
+                            thinkingEnabled = false,
+                            createdAt = 10L,
+                            updatedAt = 20L,
+                        )
+                    )
+                )
+            }
+            initialDb.openHelper.readableDatabase
+                .query("SELECT identity_hash FROM room_master_table WHERE id = 42")
+                .use { cursor ->
+                    check(cursor.moveToFirst())
+                    cursor.getString(0)
+                }
+        } finally {
+            EtaDatabase.closeForTests()
+        }
+
+        EtaDatabase.healPreV343Version26IfNeeded(context, "eta.db")
+
+        SQLiteDatabase.openDatabase(
+            context.getDatabasePath("eta.db").path,
+            null,
+            SQLiteDatabase.OPEN_READONLY,
+        ).use { rawDb ->
+            assertEquals(26, rawDb.version)
+        }
+
+        val reopenedDb = EtaDatabase.get(context)
+        try {
+            val conversations = runBlocking(Dispatchers.IO) {
+                reopenedDb.conversationDao().conversations()
+            }
+            assertEquals(listOf("conv-v343"), conversations.map { it.id })
+            val reopenedHash = reopenedDb.openHelper.readableDatabase
+                .query("SELECT identity_hash FROM room_master_table WHERE id = 42")
+                .use { cursor ->
+                    check(cursor.moveToFirst())
+                    cursor.getString(0)
+                }
+            assertEquals(initialHash, reopenedHash)
+        } finally {
+            EtaDatabase.closeForTests()
+            context.deleteDatabase("eta.db")
+        }
+    }
+
+    @Test
+    fun migration6To26PreservesDataAndMovesCompleteConversationContext() {
         val context = RuntimeEnvironment.getApplication() as Context
         val databaseName = "migration-${UUID.randomUUID()}.db"
         createVersion6Database(context, databaseName)
@@ -256,7 +388,7 @@ class EtaDatabaseMigrationTest {
             assertEquals(0, cursor.getInt(0))
         }
 
-        db.query("SELECT step_count, llm_ms, tool_ms, ttft_ms, ttft_steps, decode_ms, decode_tokens FROM conversation_messages WHERE id = 'm-1'").use { cursor ->
+        db.query("SELECT step_count, llm_ms, tool_ms, ttft_ms, ttft_steps, decode_ms, decode_tokens, cache_write_tokens, compaction_archive_id FROM conversation_messages WHERE id = 'm-1'").use { cursor ->
             check(cursor.moveToFirst())
             assertEquals(true, cursor.isNull(0))
             assertEquals(true, cursor.isNull(1))
@@ -265,6 +397,8 @@ class EtaDatabaseMigrationTest {
             assertEquals(true, cursor.isNull(4))
             assertEquals(true, cursor.isNull(5))
             assertEquals(true, cursor.isNull(6))
+            assertEquals(true, cursor.isNull(7))
+            assertEquals(true, cursor.isNull(8))
         }
 
         db.query("PRAGMA table_info(mcp_servers)").use { cursor ->
@@ -295,6 +429,84 @@ class EtaDatabaseMigrationTest {
         helper.close()
         context.deleteDatabase(databaseName)
     }
+
+    private fun createPreV343LocalVersion26Database(
+        context: Context,
+        databaseName: String,
+    ) {
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(
+                object : SupportSQLiteOpenHelper.Callback(26) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        PRE_V343_LOCAL_V26_SCHEMA.forEach(db::execSQL)
+                        db.execSQL(
+                            "INSERT INTO conversations " +
+                                "(id, title, thinking_enabled, reasoning_effort, history_json, " +
+                                "applied_runtime_run_ids_json, roleplay_json, revisions_json, " +
+                                "created_at, updated_at, model_id, is_pinned) " +
+                                "VALUES ('conv-local-26', '本地 v26 对话', 0, 'default', '[]', '[]', '', '', 100, 200, NULL, 1)"
+                        )
+                        db.execSQL(
+                            "INSERT INTO conversation_messages " +
+                                "(id, conversation_id, sort_index, type, content, images_json, is_edited, " +
+                                "step_count, llm_ms, image_count, tools_json) " +
+                                "VALUES ('msg-local-26', 'conv-local-26', 0, 'assistant', '保留本地消息', '[]', 0, 3, 420, 0, '[]')"
+                        )
+                        db.execSQL(
+                            "INSERT INTO model_providers " +
+                                "(id, type, name, base_url, api_key, is_enabled, is_built_in, sort_order, " +
+                                "system_prompt, custom_headers_json, custom_body_json, created_at, endpoint_mode, " +
+                                "hosted_web_search_enabled, anthropic_version, auth_mode) " +
+                                "VALUES ('prov-local-26', 'openai_compatible', 'Codex', 'https://api.openai.com/v1', '', 1, 0, 0, " +
+                                "NULL, '[]', '[]', 1, 'responses', 0, '2023-06-01', '${ProviderAuthModes.OPENAI_CHATGPT}')"
+                        )
+                        db.execSQL(
+                            "INSERT INTO provider_models " +
+                                "(id, provider_id, model_id, display_name, is_enabled, is_built_in, sort_order, " +
+                                "owned_by, context_window, context_window_override, max_output_tokens, " +
+                                "input_modalities_json, output_modalities_json, attachment, tool_call, reasoning, " +
+                                "reasoning_capabilities_json, reasoning_override, reasoning_capabilities_override_json, " +
+                                "structured_output, supports_temperature, custom_headers_json, custom_body_json, source, created_at) " +
+                                "VALUES ('model-local-26', 'prov-local-26', 'gpt-5', 'GPT-5', 1, 0, 0, " +
+                                "NULL, 128000, NULL, 16384, '[\"text\"]', '[\"text\"]', NULL, 1, 1, " +
+                                "'null', NULL, 'null', NULL, NULL, '[]', '[]', 'manual', 1)"
+                        )
+                        db.execSQL(
+                            "INSERT INTO mcp_servers " +
+                                "(id, name, url, enabled, protocol_mode, authorization_type, tools_json, " +
+                                "enabled_tool_names_json, created_at, sort_order, last_refreshed_at, " +
+                                "last_protocol_version, tools_expire_at, transport_type, command, args_json, " +
+                                "stdio_environment, cwd, has_env_vars) " +
+                                "VALUES ('mcp-local-26', 'Local MCP', '', 1, 'auto', 'none', '[]', '[]', " +
+                                "1, 0, NULL, NULL, NULL, 'stdio', 'npx', '[\"-y\",\"server\"]', 'linux', '/tmp', 0)"
+                        )
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }
+            )
+            .build()
+
+        FrameworkSQLiteOpenHelperFactory()
+            .create(configuration)
+            .also { helper ->
+                helper.writableDatabase
+                helper.close()
+            }
+    }
+
+    private fun tableColumns(db: SupportSQLiteDatabase, table: String): Set<String> =
+        db.query("PRAGMA table_info($table)").use { cursor ->
+            val cols = mutableSetOf<String>()
+            val nameIdx = cursor.getColumnIndex("name")
+            while (cursor.moveToNext()) {
+                if (nameIdx != -1) {
+                    cols += cursor.getString(nameIdx).lowercase()
+                }
+            }
+            cols
+        }
 
     private fun createVersion6Database(
         context: Context,
@@ -418,6 +630,35 @@ class EtaDatabaseMigrationTest {
             "CREATE TABLE skill_registry (skill_id TEXT NOT NULL, enabled INTEGER NOT NULL, source TEXT NOT NULL, install_state TEXT NOT NULL, PRIMARY KEY(skill_id))",
             "CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)",
             "INSERT OR REPLACE INTO room_master_table (id, identity_hash) VALUES (42, 'bd87dd0053b011246cba304c35316f07')",
+        )
+
+        val PRE_V343_LOCAL_V26_SCHEMA = listOf(
+            "CREATE TABLE agent_text_chunks (owner_table TEXT NOT NULL, owner_id TEXT NOT NULL, field TEXT NOT NULL, chunk_index INTEGER NOT NULL, content TEXT NOT NULL, PRIMARY KEY(owner_table, owner_id, field, chunk_index))",
+            "CREATE TABLE conversations (id TEXT NOT NULL, title TEXT NOT NULL, thinking_enabled INTEGER NOT NULL, reasoning_effort TEXT NOT NULL DEFAULT 'default', history_json TEXT NOT NULL, applied_runtime_run_ids_json TEXT NOT NULL, roleplay_json TEXT NOT NULL DEFAULT '', revisions_json TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, model_id TEXT, is_pinned INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(id))",
+            "CREATE TABLE conversation_context_checkpoints (conversation_id TEXT NOT NULL, history_json TEXT NOT NULL, journal_json TEXT NOT NULL DEFAULT '', PRIMARY KEY(conversation_id), FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE TABLE conversation_messages (id TEXT NOT NULL, conversation_id TEXT NOT NULL, sort_index INTEGER NOT NULL, type TEXT NOT NULL, content TEXT NOT NULL, images_json TEXT NOT NULL, is_edited INTEGER NOT NULL DEFAULT 0, render_markdown INTEGER, context_tokens INTEGER, input_tokens INTEGER, output_tokens INTEGER, reasoning_tokens INTEGER, cached_tokens INTEGER, step_count INTEGER, llm_ms INTEGER, tool_ms INTEGER, ttft_ms INTEGER, ttft_steps INTEGER, decode_ms INTEGER, decode_tokens INTEGER, elapsed_seconds INTEGER, tool_name TEXT, tool_status TEXT, arguments_summary TEXT, result_summary TEXT, image_count INTEGER NOT NULL, tools_json TEXT NOT NULL, PRIMARY KEY(id), FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX index_conversation_messages_conversation_id ON conversation_messages(conversation_id)",
+            "CREATE UNIQUE INDEX index_conversation_messages_conversation_id_sort_index ON conversation_messages(conversation_id, sort_index)",
+            "CREATE TABLE conversation_state (id TEXT NOT NULL, selected_conversation_id TEXT NOT NULL, PRIMARY KEY(id))",
+            "CREATE TABLE model_providers (id TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL, base_url TEXT NOT NULL, api_key TEXT NOT NULL, is_enabled INTEGER NOT NULL, is_built_in INTEGER NOT NULL, sort_order INTEGER NOT NULL, system_prompt TEXT, custom_headers_json TEXT NOT NULL, custom_body_json TEXT NOT NULL, created_at INTEGER NOT NULL, endpoint_mode TEXT NOT NULL, hosted_web_search_enabled INTEGER NOT NULL DEFAULT 0, anthropic_version TEXT NOT NULL, auth_mode TEXT NOT NULL DEFAULT 'api_key', PRIMARY KEY(id))",
+            "CREATE TABLE provider_models (id TEXT NOT NULL, provider_id TEXT NOT NULL, model_id TEXT NOT NULL, display_name TEXT NOT NULL, is_enabled INTEGER NOT NULL, is_built_in INTEGER NOT NULL, sort_order INTEGER NOT NULL, owned_by TEXT, context_window INTEGER, context_window_override INTEGER, max_output_tokens INTEGER, input_modalities_json TEXT NOT NULL, output_modalities_json TEXT NOT NULL, attachment INTEGER, tool_call INTEGER, reasoning INTEGER, reasoning_capabilities_json TEXT NOT NULL DEFAULT 'null', reasoning_override INTEGER, reasoning_capabilities_override_json TEXT NOT NULL DEFAULT 'null', structured_output INTEGER, supports_temperature INTEGER, custom_headers_json TEXT NOT NULL, custom_body_json TEXT NOT NULL, source TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(provider_id) REFERENCES model_providers(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX index_provider_models_provider_id ON provider_models(provider_id)",
+            "CREATE INDEX index_provider_models_provider_id_sort_order ON provider_models(provider_id, sort_order)",
+            "CREATE TABLE runtime_results (run_id TEXT NOT NULL, handoff_id TEXT NOT NULL, handoff_source TEXT NOT NULL, handoff_payload TEXT NOT NULL, dismiss_entry_surface INTEGER NOT NULL, ok INTEGER NOT NULL, content TEXT NOT NULL, error TEXT, reasoning_content TEXT NOT NULL, transcript_json TEXT NOT NULL, context_snapshot_json TEXT NOT NULL DEFAULT '', operation TEXT NOT NULL DEFAULT 'chat', rewrite_target_message_id TEXT, created_at INTEGER NOT NULL, PRIMARY KEY(run_id))",
+            "CREATE TABLE runtime_archive_runs (archive_run_id TEXT NOT NULL, run_id TEXT NOT NULL, handoff_id TEXT NOT NULL, handoff_source TEXT NOT NULL, handoff_payload TEXT NOT NULL, dismiss_entry_surface INTEGER NOT NULL, ok INTEGER NOT NULL, content TEXT NOT NULL, error TEXT, reasoning_content TEXT NOT NULL, transcript_json TEXT NOT NULL, context_snapshot_json TEXT NOT NULL DEFAULT '', operation TEXT NOT NULL DEFAULT 'chat', rewrite_target_message_id TEXT, user_image_previews_json TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(archive_run_id))",
+            "CREATE TABLE runtime_archive_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, archive_run_id TEXT NOT NULL, sort_index INTEGER NOT NULL, event_json TEXT NOT NULL, FOREIGN KEY(archive_run_id) REFERENCES runtime_archive_runs(archive_run_id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX index_runtime_archive_events_archive_run_id ON runtime_archive_events(archive_run_id)",
+            "CREATE UNIQUE INDEX index_runtime_archive_events_archive_run_id_sort_index ON runtime_archive_events(archive_run_id, sort_index)",
+            "CREATE TABLE runtime_inflight_runs (transcript_json TEXT NOT NULL DEFAULT '[]', run_id TEXT NOT NULL, owner_instance_id TEXT NOT NULL, context_snapshot_json TEXT NOT NULL DEFAULT '', operation TEXT NOT NULL DEFAULT 'chat', rewrite_target_message_id TEXT, handoff_id TEXT NOT NULL, handoff_source TEXT NOT NULL, handoff_payload TEXT NOT NULL, dismiss_entry_surface INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(run_id))",
+            "CREATE TABLE runtime_inflight_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, run_id TEXT NOT NULL, sort_index INTEGER NOT NULL, event_json TEXT NOT NULL, FOREIGN KEY(run_id) REFERENCES runtime_inflight_runs(run_id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            "CREATE INDEX index_runtime_inflight_events_run_id ON runtime_inflight_events(run_id)",
+            "CREATE UNIQUE INDEX index_runtime_inflight_events_run_id_sort_index ON runtime_inflight_events(run_id, sort_index)",
+            "CREATE TABLE skill_registry (skill_id TEXT NOT NULL, enabled INTEGER NOT NULL, source TEXT NOT NULL, install_state TEXT NOT NULL, PRIMARY KEY(skill_id))",
+            "CREATE TABLE mcp_servers (id TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, enabled INTEGER NOT NULL, protocol_mode TEXT NOT NULL, authorization_type TEXT NOT NULL, tools_json TEXT NOT NULL, enabled_tool_names_json TEXT NOT NULL, created_at INTEGER NOT NULL, sort_order INTEGER NOT NULL, last_refreshed_at INTEGER, last_protocol_version TEXT, tools_expire_at INTEGER, transport_type TEXT NOT NULL DEFAULT 'http', command TEXT NOT NULL DEFAULT '', args_json TEXT NOT NULL DEFAULT '[]', stdio_environment TEXT NOT NULL DEFAULT 'linux', cwd TEXT NOT NULL DEFAULT '', has_env_vars INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(id))",
+            "CREATE TABLE roleplay_characters (id TEXT NOT NULL, name TEXT NOT NULL, card_json TEXT NOT NULL, avatar_path TEXT, archived INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(id))",
+            "CREATE TABLE roleplay_user_persona (id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, PRIMARY KEY(id))",
+            "CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)",
+            "INSERT OR REPLACE INTO room_master_table (id, identity_hash) VALUES (42, 'legacy-pre-v343-stale-hash')",
         )
     }
 }

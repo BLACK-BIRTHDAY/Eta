@@ -9,9 +9,14 @@ import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.McpServerEntity
 import io.github.mangi.eta.data.db.SkillRegistryEntity
 import io.github.mangi.eta.data.model.AsrProvider
+import io.github.mangi.eta.data.model.AssistantOverlaySettings
+import io.github.mangi.eta.data.model.ConversationTitleSettings
 import io.github.mangi.eta.data.model.CustomWebSearchConfig
 import io.github.mangi.eta.data.model.DeepSeekWebConfig
 import io.github.mangi.eta.data.model.GeminiTtsConfig
+import io.github.mangi.eta.data.model.MimoAsrConfig
+import io.github.mangi.eta.data.model.MimoAsrLanguage
+import io.github.mangi.eta.data.model.MimoTtsConfig
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.model.WebToolBackend
@@ -80,6 +85,8 @@ class EtaBackupRepositoryTest {
             SettingsDataStore.setWebToolsSettings(WebToolsSettings())
             SettingsDataStore.setSpeechSettings(SpeechSettings())
             SettingsDataStore.setSubagentSettings(SubagentSettings())
+            SettingsDataStore.setConversationTitleSettings(ConversationTitleSettings())
+            SettingsDataStore.setAssistantOverlaySettings(AssistantOverlaySettings())
         }
         ProviderRepository.init(context)
         AgentMemoryRepository.init(context)
@@ -1260,5 +1267,144 @@ class EtaBackupRepositoryTest {
         val importSummary = EtaBackupRepository.import(context, ByteArrayInputStream(legacyJson.toByteArray()))
         assertEquals(0, importSummary.providerCount)
         assertEquals(AsrProvider.QWEN_REALTIME, SettingsDataStore.speechSettings().asr)
+    }
+
+    @Test
+    fun exportAndImportRestoresConversationTitleAssistantOverlayAndMimoSpeechSettings() = runBlocking {
+        val customTitle = ConversationTitleSettings(
+            enabled = false,
+            modelId = "title-mini-model",
+            reasoningEffort = "low",
+        )
+        val customOverlay = AssistantOverlaySettings(
+            modelId = "overlay-fast-model",
+            reasoningEffort = "medium",
+        )
+        val customMimoSpeech = SpeechSettings(
+            asr = AsrProvider.MIMO,
+            tts = TtsProvider.MIMO,
+            mimoAsr = MimoAsrConfig(
+                baseUrl = "https://mimo.asr.example.com/v1",
+                language = MimoAsrLanguage.CHINESE,
+            ),
+            mimoTts = MimoTtsConfig(
+                baseUrl = "https://mimo.tts.example.com/v1",
+                voice = "mimo_custom_voice",
+                style = "calm",
+            ),
+        )
+
+        SettingsDataStore.setConversationTitleSettings(customTitle)
+        SettingsDataStore.setAssistantOverlaySettings(customOverlay)
+        SettingsDataStore.setSpeechSettings(customMimoSpeech)
+
+        val output = ByteArrayOutputStream()
+        EtaBackupRepository.export(context, output)
+
+        // Reset local settings to defaults before importing
+        SettingsDataStore.setConversationTitleSettings(ConversationTitleSettings())
+        SettingsDataStore.setAssistantOverlaySettings(AssistantOverlaySettings())
+        SettingsDataStore.setSpeechSettings(SpeechSettings())
+        assertEquals(ConversationTitleSettings(), SettingsDataStore.conversationTitleSettings())
+        assertEquals(AssistantOverlaySettings(), SettingsDataStore.assistantOverlaySettings())
+        assertEquals(SpeechSettings(), SettingsDataStore.speechSettings())
+
+        val imported = EtaBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
+        assertTrue(imported.providerCount >= 0)
+
+        assertEquals(customTitle, SettingsDataStore.conversationTitleSettings())
+        assertEquals(customOverlay, SettingsDataStore.assistantOverlaySettings())
+        assertEquals(customMimoSpeech, SettingsDataStore.speechSettings())
+    }
+
+    @Test
+    fun legacyBackupWithoutConversationTitleOrAssistantOverlayPreservesExistingSettings() = runBlocking {
+        val existingTitle = ConversationTitleSettings(
+            enabled = false,
+            modelId = "existing-title-model",
+            reasoningEffort = "off",
+        )
+        val existingOverlay = AssistantOverlaySettings(
+            modelId = "existing-overlay-model",
+            reasoningEffort = "high",
+        )
+        SettingsDataStore.setConversationTitleSettings(existingTitle)
+        SettingsDataStore.setAssistantOverlaySettings(existingOverlay)
+
+        val legacyJson = """{"format":"eta-backup","schemaVersion":4,"exportedAt":1000}"""
+        val imported = EtaBackupRepository.import(context, ByteArrayInputStream(legacyJson.toByteArray()))
+        assertTrue(imported.providerCount >= 0)
+
+        assertEquals(existingTitle, SettingsDataStore.conversationTitleSettings())
+        assertEquals(existingOverlay, SettingsDataStore.assistantOverlaySettings())
+    }
+
+    @Test
+    fun invalidConversationTitleOrAssistantOverlayReasoningEffortIsRejectedBeforeModifyingData() = runBlocking {
+        val existingTitle = ConversationTitleSettings(
+            enabled = false,
+            modelId = "keep-title-model",
+            reasoningEffort = "low",
+        )
+        val existingOverlay = AssistantOverlaySettings(
+            modelId = "keep-overlay-model",
+            reasoningEffort = "medium",
+        )
+        SettingsDataStore.setConversationTitleSettings(existingTitle)
+        SettingsDataStore.setAssistantOverlaySettings(existingOverlay)
+
+        val invalidBackups = listOf(
+            EtaBackupDocument(
+                exportedAt = 0,
+                conversationTitle = ConversationTitleSettings(
+                    enabled = false,
+                    modelId = "any-model",
+                    reasoningEffort = "invalid_effort",
+                ),
+            ),
+            EtaBackupDocument(
+                exportedAt = 0,
+                assistantOverlay = AssistantOverlaySettings(
+                    modelId = "any-model",
+                    reasoningEffort = "invalid_effort",
+                ),
+            ),
+        )
+
+        for (invalidDoc in invalidBackups) {
+            var failed = false
+            try {
+                EtaBackupRepository.import(
+                    context,
+                    ByteArrayInputStream(Json.encodeToString(invalidDoc).toByteArray()),
+                )
+            } catch (_: EtaBackupException) {
+                failed = true
+            }
+            assertTrue(failed)
+            assertEquals(existingTitle, SettingsDataStore.conversationTitleSettings())
+            assertEquals(existingOverlay, SettingsDataStore.assistantOverlaySettings())
+        }
+    }
+
+    @Test
+    fun conversationTitleAndAssistantOverlayWithUnknownModelIdPassesValidation() = runBlocking {
+        val doc = EtaBackupDocument(
+            exportedAt = 0,
+            conversationTitle = ConversationTitleSettings(
+                enabled = true,
+                modelId = "deleted-or-unknown-title-model",
+                reasoningEffort = "minimal",
+            ),
+            assistantOverlay = AssistantOverlaySettings(
+                modelId = "deleted-or-unknown-overlay-model",
+                reasoningEffort = "high",
+            ),
+        )
+        val summary = EtaBackupRepository.inspect(
+            context,
+            ByteArrayInputStream(Json.encodeToString(doc).toByteArray()),
+        )
+        assertEquals(0, summary.providerCount)
     }
 }

@@ -1,11 +1,13 @@
 package io.github.mangi.eta.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -38,45 +40,51 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun characterDao(): CharacterDao
 
     companion object {
+        private const val DATABASE_NAME = "eta.db"
+
         @Volatile
         private var instance: EtaDatabase? = null
 
         fun get(context: Context): EtaDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    EtaDatabase::class.java,
-                    "eta.db",
-                )
-                    .addMigrations(
-                        MIGRATION_6_7,
-                        MIGRATION_7_8,
-                        MIGRATION_8_9,
-                        MIGRATION_9_10,
-                        MIGRATION_10_11,
-                        MIGRATION_11_12,
-                        MIGRATION_12_13,
-                        MIGRATION_13_14,
-                        MIGRATION_14_15,
-                        MIGRATION_15_16,
-                        MIGRATION_16_17,
-                        MIGRATION_17_18,
-                        MIGRATION_18_19,
-                        MIGRATION_19_20,
-                        MIGRATION_20_21,
-                        MIGRATION_21_22,
-                        MIGRATION_22_23,
-                        MIGRATION_23_24,
-                        MIGRATION_24_25,
-                        MIGRATION_25_26,
+                val appContext = context.applicationContext
+                instance ?: run {
+                    healPreV343Version26IfNeeded(appContext)
+                    Room.databaseBuilder(
+                        appContext,
+                        EtaDatabase::class.java,
+                        DATABASE_NAME,
                     )
-                    .addCallback(object : Callback() {
-                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
-                        override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
-                    })
-                    .fallbackToDestructiveMigration(dropAllTables = true)
-                    .build()
-                    .also { instance = it }
+                        .addMigrations(
+                            MIGRATION_6_7,
+                            MIGRATION_7_8,
+                            MIGRATION_8_9,
+                            MIGRATION_9_10,
+                            MIGRATION_10_11,
+                            MIGRATION_11_12,
+                            MIGRATION_12_13,
+                            MIGRATION_13_14,
+                            MIGRATION_14_15,
+                            MIGRATION_15_16,
+                            MIGRATION_16_17,
+                            MIGRATION_17_18,
+                            MIGRATION_18_19,
+                            MIGRATION_19_20,
+                            MIGRATION_20_21,
+                            MIGRATION_21_22,
+                            MIGRATION_22_23,
+                            MIGRATION_23_24,
+                            MIGRATION_24_25,
+                            MIGRATION_25_26,
+                        )
+                        .addCallback(object : Callback() {
+                            override fun onCreate(db: SupportSQLiteDatabase) { createTextChunkCleanup(db) }
+                            override fun onOpen(db: SupportSQLiteDatabase) { createTextChunkCleanup(db) }
+                        })
+                        .fallbackToDestructiveMigration(dropAllTables = true)
+                        .build()
+                        .also { instance = it }
+                }
             }
 
         @VisibleForTesting
@@ -85,6 +93,55 @@ internal abstract class EtaDatabase : RoomDatabase() {
                 instance?.close()
                 instance = null
             }
+        }
+
+        internal fun healPreV343Version26IfNeeded(
+            context: Context,
+            dbName: String = DATABASE_NAME,
+        ) {
+            val dbFile = context.getDatabasePath(dbName)
+            if (!dbFile.exists()) return
+            runCatching {
+                SQLiteDatabase.openDatabase(
+                    dbFile.path,
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                ).use { db ->
+                    if (db.version != 26) return@use
+                    val messageCols = tableColumns(db, "conversation_messages")
+                    val modelCols = tableColumns(db, "provider_models")
+                    val mcpCols = tableColumns(db, "mcp_servers")
+                    val conversationCols = tableColumns(db, "conversations")
+                    val providerCols = tableColumns(db, "model_providers")
+
+                    val needsHealing =
+                        (messageCols.isNotEmpty() && (
+                            "cache_write_tokens" !in messageCols ||
+                                "compaction_archive_id" !in messageCols
+                            )) ||
+                            ("max_output_tokens" in modelCols) ||
+                            (mcpCols.isNotEmpty() && "transport_type" !in mcpCols) ||
+                            (conversationCols.isNotEmpty() && "is_pinned" !in conversationCols) ||
+                            (providerCols.isNotEmpty() && "auth_mode" !in providerCols)
+
+                    if (needsHealing) {
+                        db.version = 25
+                    }
+                }
+            }
+        }
+
+        private fun tableColumns(db: SQLiteDatabase, table: String): Set<String> {
+            val cols = mutableSetOf<String>()
+            db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIndex != -1) {
+                        cols += cursor.getString(nameIndex).lowercase()
+                    }
+                }
+            }
+            return cols
         }
 
         internal val MIGRATION_19_20 = Migration(19, 20) { database ->
@@ -118,20 +175,27 @@ internal abstract class EtaDatabase : RoomDatabase() {
         }
 
         internal val MIGRATION_22_23 = Migration(22, 23) { database ->
-            database.execSQL("ALTER TABLE mcp_servers ADD COLUMN transport_type TEXT NOT NULL DEFAULT 'http'")
-            database.execSQL("ALTER TABLE mcp_servers ADD COLUMN command TEXT NOT NULL DEFAULT ''")
-            database.execSQL("ALTER TABLE mcp_servers ADD COLUMN args_json TEXT NOT NULL DEFAULT '[]'")
-            database.execSQL("ALTER TABLE mcp_servers ADD COLUMN stdio_environment TEXT NOT NULL DEFAULT 'linux'")
-            database.execSQL("ALTER TABLE mcp_servers ADD COLUMN cwd TEXT NOT NULL DEFAULT ''")
-            database.execSQL("ALTER TABLE mcp_servers ADD COLUMN has_env_vars INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(database, "model_providers", "auth_mode", "TEXT NOT NULL DEFAULT 'api_key'")
+            addColumnIfMissing(database, "mcp_servers", "transport_type", "TEXT NOT NULL DEFAULT 'http'")
+            addColumnIfMissing(database, "mcp_servers", "command", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(database, "mcp_servers", "args_json", "TEXT NOT NULL DEFAULT '[]'")
+            addColumnIfMissing(database, "mcp_servers", "stdio_environment", "TEXT NOT NULL DEFAULT 'linux'")
+            addColumnIfMissing(database, "mcp_servers", "cwd", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfMissing(database, "mcp_servers", "has_env_vars", "INTEGER NOT NULL DEFAULT 0")
         }
 
         internal val MIGRATION_23_24 = Migration(23, 24) { database ->
-            database.execSQL("ALTER TABLE conversations ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(database, "conversations", "is_pinned", "INTEGER NOT NULL DEFAULT 0")
         }
 
         internal val MIGRATION_24_25 = Migration(24, 25) { database ->
-            database.execSQL("ALTER TABLE model_providers ADD COLUMN auth_mode TEXT NOT NULL DEFAULT 'api_key'")
+            addColumnIfMissing(database, "conversation_messages", "step_count", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "llm_ms", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "tool_ms", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "ttft_ms", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "ttft_steps", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "decode_ms", "INTEGER")
+            addColumnIfMissing(database, "conversation_messages", "decode_tokens", "INTEGER")
         }
 
         internal val MIGRATION_25_26 = Migration(25, 26) { database ->
@@ -153,15 +217,16 @@ internal abstract class EtaDatabase : RoomDatabase() {
             addColumnIfMissing(database, "mcp_servers", "cwd", "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(database, "mcp_servers", "has_env_vars", "INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(database, "model_providers", "auth_mode", "TEXT NOT NULL DEFAULT 'api_key'")
+
+            dropColumnIfPresent(database, "provider_models", "max_output_tokens")
         }
 
-        private fun addColumnIfMissing(
-            database: androidx.sqlite.db.SupportSQLiteDatabase,
+        private fun hasColumn(
+            database: SupportSQLiteDatabase,
             table: String,
             column: String,
-            definitionSql: String,
-        ) {
-            val exists = database.query("PRAGMA table_info($table)").use { cursor ->
+        ): Boolean =
+            database.query("PRAGMA table_info($table)").use { cursor ->
                 val nameIndex = cursor.getColumnIndex("name")
                 var found = false
                 while (cursor.moveToNext()) {
@@ -172,8 +237,25 @@ internal abstract class EtaDatabase : RoomDatabase() {
                 }
                 found
             }
-            if (!exists) {
+
+        private fun addColumnIfMissing(
+            database: SupportSQLiteDatabase,
+            table: String,
+            column: String,
+            definitionSql: String,
+        ) {
+            if (!hasColumn(database, table, column)) {
                 database.execSQL("ALTER TABLE $table ADD COLUMN $column $definitionSql")
+            }
+        }
+
+        private fun dropColumnIfPresent(
+            database: SupportSQLiteDatabase,
+            table: String,
+            column: String,
+        ) {
+            if (hasColumn(database, table, column)) {
+                database.execSQL("ALTER TABLE $table DROP COLUMN $column")
             }
         }
 

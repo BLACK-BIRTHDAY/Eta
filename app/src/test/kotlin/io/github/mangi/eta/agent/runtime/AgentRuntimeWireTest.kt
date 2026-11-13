@@ -847,4 +847,130 @@ class AgentRuntimeWireTest {
 
         assertEquals(false, handoff.dismissEntrySurfaceOnForegroundOperation)
     }
+
+    @Test
+    fun preparedInlineHistoryPreservesAllConversationMessageMetadata() {
+        val history = listOf(
+            AgentModelClient.ConversationMessage(
+                role = "assistant",
+                content = "历史上下文摘要",
+                contentJson = """[{"type":"text","text":"历史上下文摘要"}]""",
+                toolCallId = "",
+                reasoningContent = "压缩推理过程",
+                toolCallsJson = """[{"id":"call_1","type":"function","function":{"name":"observe_screen","arguments":"{}"}}]""",
+                thoughtSignature = "sig-inline-1",
+                contextSummary = true,
+                compactedUserTurns = 4,
+                summaryThroughUserTurn = 4,
+                messageId = "msg-summary-1",
+                compactionArchiveId = "fold-1",
+            ),
+            AgentModelClient.ConversationMessage(
+                role = "tool",
+                content = "工具结果",
+                toolCallId = "call_1",
+                messageId = "msg-tool-1",
+            ),
+        )
+        val request = AgentRuntimeWire.RunRequest(
+            runId = "inline-metadata-run",
+            prompt = "继续",
+            config = AgentModelClient.ModelConfig(
+                baseUrl = "https://example.invalid/v1",
+                apiKey = "test-key",
+                model = "test-model",
+                systemPrompt = "系统提示",
+                reasoningEffort = ReasoningEffort.OFF,
+            ),
+            images = emptyList(),
+            history = history,
+        )
+
+        AgentRuntimeWire.prepareHistory(request.history).use { prepared ->
+            assertNull(prepared.readFd)
+            assertTrue(prepared.inlineHistoryJson != null)
+
+            val bundle = AgentRuntimeWire.toBundle(
+                request = request,
+                images = emptyList<AgentRuntimeWire.WireImage>(),
+                payloadDirectory = RuntimeEnvironment.getApplication().cacheDir,
+                preparedHistory = prepared,
+            )
+            assertFalse(bundle.containsKey(AgentRuntimeWire.KEY_HISTORY_FD))
+            assertTrue(bundle.containsKey("history_json"))
+
+            val materialized = AgentRuntimeWire.incomingRunRequestFromBundle(bundle).use { incoming ->
+                incoming.materializeText()
+            }
+            assertEquals(request, materialized)
+
+            // 验证仅含 KEY_HISTORY（无 history_json）时的回退解码也保留完整元数据
+            val legacyKeyHistoryOnly = bundle.deepCopy().apply {
+                remove("history_json")
+            }
+            val fromKeyHistoryOnly = AgentRuntimeWire.incomingRunRequestFromBundle(legacyKeyHistoryOnly).use { incoming ->
+                incoming.materializeText()
+            }
+            assertEquals(request, fromKeyHistoryOnly)
+        }
+    }
+
+    @Test
+    fun preparedPipeHistoryOver32KbPreservesAllConversationMessageMetadata() {
+        val largeContent = "超长历史正文".repeat(7_000)
+        val history = listOf(
+            AgentModelClient.ConversationMessage(
+                role = "assistant",
+                content = largeContent,
+                contentJson = """[{"type":"text","text":"摘要分片"}]""",
+                toolCallId = "",
+                reasoningContent = "长历史推理",
+                toolCallsJson = """[{"id":"call_large","type":"function","function":{"name":"run_command","arguments":"{}"}}]""",
+                thoughtSignature = "sig-pipe-1",
+                contextSummary = true,
+                compactedUserTurns = 4,
+                summaryThroughUserTurn = 4,
+                messageId = "msg-large-summary-1",
+                compactionArchiveId = "fold-1",
+            ),
+            AgentModelClient.ConversationMessage(
+                role = "tool",
+                content = "工具执行完毕",
+                toolCallId = "call_large",
+                messageId = "msg-large-tool-1",
+            ),
+        )
+        val request = AgentRuntimeWire.RunRequest(
+            runId = "pipe-metadata-run",
+            prompt = "继续处理",
+            config = AgentModelClient.ModelConfig(
+                baseUrl = "https://example.invalid/v1",
+                apiKey = "test-key",
+                model = "test-model",
+                systemPrompt = "系统提示",
+                reasoningEffort = ReasoningEffort.OFF,
+            ),
+            images = emptyList(),
+            history = history,
+        )
+
+        AgentRuntimeWire.prepareHistory(request.history).use { prepared ->
+            assertTrue(prepared.readFd != null)
+            assertNull(prepared.inlineHistory)
+            assertNull(prepared.inlineHistoryJson)
+
+            val bundle = AgentRuntimeWire.toBundle(
+                request = request,
+                images = emptyList<AgentRuntimeWire.WireImage>(),
+                payloadDirectory = RuntimeEnvironment.getApplication().cacheDir,
+                preparedHistory = prepared,
+            )
+            assertTrue(bundle.containsKey(AgentRuntimeWire.KEY_HISTORY_FD))
+
+            val materialized = AgentRuntimeWire.incomingRunRequestFromBundle(bundle).use { incoming ->
+                incoming.materializeText()
+            }
+            assertEquals(request, materialized)
+        }
+    }
 }

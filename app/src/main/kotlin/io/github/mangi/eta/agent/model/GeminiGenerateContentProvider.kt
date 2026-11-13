@@ -20,6 +20,14 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
     private const val MAX_ERROR_CHARS = 600
     internal const val MAX_THOUGHT_SIGNATURE_CHARS = 65_536
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    private val COMPACTION_PROTECTED_FIELDS = setOf(
+        "contents",
+        "systemInstruction",
+        "system_instruction",
+        "tools",
+        "toolConfig",
+        "tool_config",
+    )
 
     private fun isValidThoughtSignature(sig: String): Boolean =
         sig.isNotBlank() && sig != "skip_thought_signature_validator" && sig.length <= MAX_THOUGHT_SIGNATURE_CHARS
@@ -42,7 +50,8 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         runController: AgentRunController,
         onEvent: (ProviderEvent) -> Unit
     ): ProviderResponse {
-        val config = request.config
+        val config = request.effectiveConfig
+        val effectiveTools = request.effectiveTools
         val isServiceAccount = VertexAiServiceAccountAuth.looksLikeServiceAccountJson(config.apiKey)
         val isVertexBaseUrl = config.baseUrl.contains("aiplatform.googleapis.com", ignoreCase = true) ||
             config.baseUrl.contains("/publishers/google/models", ignoreCase = true) ||
@@ -94,10 +103,11 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                 val payload = buildRequestJson(
                     config = config,
                     messages = request.messages,
-                    tools = request.tools,
+                    tools = effectiveTools,
                     fallbackSignature = if (ignoreThoughtSignatures) null else fallbackSignature,
                     ignoreThoughtSignatures = ignoreThoughtSignatures,
                     ignoreHostedWebSearch = ignoreHostedWebSearch,
+                    purpose = request.purpose,
                 )
                 val httpRequest = Request.Builder()
                     .url(url)
@@ -105,7 +115,7 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .build()
 
-                val call = AgentHttpClient.client.newCall(httpRequest)
+                val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
                 currentCall = call
 
                 var shouldRetry = false
@@ -177,11 +187,14 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         fallbackSignature: String? = null,
         ignoreThoughtSignatures: Boolean = false,
         ignoreHostedWebSearch: Boolean = false,
+        purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     ): JSONObject {
         val contents = JSONArray()
         val systemParts = mutableListOf<String>()
 
-        if (config.thinkingEnabled) {
+        if (config.thinkingEnabled &&
+            (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION)
+        ) {
             systemParts.add(
                 """
                 [Execution & Output Protocol]
@@ -378,25 +391,49 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                 val isOfficialGoogle = config.baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
                 val toolsArray = JSONArray()
                 if (!isImageGenerationModel) {
-                    convertTools(tools)?.let { toolsArray.put(it) }
-                    if (config.hostedWebSearchEnabled && !ignoreHostedWebSearch && !hasGoogleSearchTool(toolsArray)) {
-                        if (toolsArray.length() == 0 || isOfficialGoogle) {
-                            toolsArray.put(JSONObject().put("google_search", JSONObject()))
+                    when {
+                        purpose == ProviderRequestPurpose.COMPACTION -> {
+                            val converted = convertTools(tools)
+                            if (converted != null) {
+                                toolsArray.put(converted)
+                                root.put("tools", toolsArray)
+                                root.put(
+                                    "toolConfig",
+                                    JSONObject().put(
+                                        "functionCallingConfig",
+                                        JSONObject().put("mode", "NONE"),
+                                    ),
+                                )
+                            }
                         }
-                    }
-                    if (toolsArray.length() > 0) {
-                        root.put("tools", toolsArray)
-                    }
-                    if (tools.length() > 0) {
-                        val toolConfig = JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO"))
-                        if (isOfficialGoogle && hasGoogleSearchTool(toolsArray)) {
-                            toolConfig.put("includeServerSideToolInvocations", true)
+                        purpose.allowsTools -> {
+                            val converted = convertTools(tools)
+                            converted?.let { toolsArray.put(it) }
+                            if (config.hostedWebSearchEnabled && !ignoreHostedWebSearch && !hasGoogleSearchTool(toolsArray)) {
+                                if (toolsArray.length() == 0 || isOfficialGoogle) {
+                                    toolsArray.put(JSONObject().put("google_search", JSONObject()))
+                                }
+                            }
+                            if (toolsArray.length() > 0) {
+                                root.put("tools", toolsArray)
+                            }
+                            if (converted != null) {
+                                val toolConfig = JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO"))
+                                if (isOfficialGoogle && hasGoogleSearchTool(toolsArray)) {
+                                    toolConfig.put("includeServerSideToolInvocations", true)
+                                }
+                                root.put("toolConfig", toolConfig)
+                            }
                         }
-                        root.put("toolConfig", toolConfig)
                     }
                 }
                 root.put("generationConfig", generationConfig)
-                RequestBodyMerge.mergeCustomBody(root, config.customBody)
+                val customBody = if (purpose == ProviderRequestPurpose.COMPACTION) {
+                    config.customBody.filterNot { it.key in COMPACTION_PROTECTED_FIELDS }
+                } else {
+                    config.customBody
+                }
+                RequestBodyMerge.mergeCustomBody(root, customBody)
             }
     }
 

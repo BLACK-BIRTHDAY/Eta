@@ -2,6 +2,7 @@ package io.github.mangi.eta.data.repository
 
 import io.github.mangi.eta.data.db.ConversationStateEntity
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ReasoningEffort
 
 /** 校验只保留标识与角色关联所需的消息类型，正文和检查点逐条读取后释放。 */
 internal object EtaBackupValidation {
@@ -97,7 +98,22 @@ internal object EtaBackupValidation {
         if (selectedModel != null && selectedModel.second != document.selectedProviderId) {
             throw EtaBackupException("备份中的当前模型与提供商不匹配")
         }
-        // subagent.settings.modelId 故意不在 modelIds 中强校验：当模型未配置或已被删除时，Subagent 运行时会平滑回退到主 Agent 模型
+        // subagent.settings.modelId、conversationTitle.modelId、assistantOverlay.modelId 故意不在 modelIds 中强校验：
+        // 当模型未配置或已被删除时，运行时会平滑回退到默认/主 Agent 模型；但显式指定的思考档位必须有效。
+        document.conversationTitle?.reasoningEffort
+            ?.takeIf { it.isNotBlank() }
+            ?.let { effort ->
+                if (ReasoningEffort.fromWireValue(effort) == null) {
+                    throw EtaBackupException("备份中的对话标题思考档位无效")
+                }
+            }
+        document.assistantOverlay?.reasoningEffort
+            ?.takeIf { it.isNotBlank() }
+            ?.let { effort ->
+                if (ReasoningEffort.fromWireValue(effort) == null) {
+                    throw EtaBackupException("备份中的浮窗助手思考档位无效")
+                }
+            }
         if (document.conversationState != null && document.conversationState.id != ConversationStateEntity.SINGLETON_ID) {
             throw EtaBackupException("备份中的会话状态无效")
         }

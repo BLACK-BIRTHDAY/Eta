@@ -131,9 +131,16 @@ internal object AgentRuntimeWire {
     private const val KEY_IMAGES = "images"
     private const val KEY_HISTORY = "history"
     const val KEY_HISTORY_FD = "history_fd"
+    private const val KEY_HISTORY_JSON = "history_json"
     private const val KEY_CONTENT_JSON = "content_json"
     private const val KEY_TOOL_CALL_ID = "tool_call_id"
     private const val KEY_TOOL_CALLS_JSON = "tool_calls_json"
+    private const val KEY_THOUGHT_SIGNATURE = "thought_signature"
+    private const val KEY_CONTEXT_SUMMARY = "context_summary"
+    private const val KEY_COMPACTED_USER_TURNS = "compacted_user_turns"
+    private const val KEY_SUMMARY_THROUGH_USER_TURN = "summary_through_user_turn"
+    private const val KEY_MESSAGE_ID = "message_id"
+    private const val KEY_COMPACTION_ARCHIVE_ID = "compaction_archive_id"
     private const val KEY_ROLE = "role"
     private const val KEY_DATA_URL = "data_url"
     private const val KEY_IMAGE_URL = "image_url"
@@ -246,6 +253,7 @@ internal object AgentRuntimeWire {
     class PreparedHistory(
         val readFd: ParcelFileDescriptor?,
         val inlineHistory: ArrayList<Bundle>?,
+        val inlineHistoryJson: String? = null,
     ) : Closeable {
         private val closed = AtomicBoolean(false)
 
@@ -292,11 +300,13 @@ internal object AgentRuntimeWire {
 
     fun prepareHistory(history: List<AgentModelClient.ConversationMessage>): PreparedHistory {
         val ipcMessages = AgentConversationCodec.messagesForIpc(history)
-        val jsonBytes = json.encodeToString(ipcMessages).toByteArray(Charsets.UTF_8)
+        val jsonString = json.encodeToString(ipcMessages)
+        val jsonBytes = jsonString.toByteArray(Charsets.UTF_8)
         if (jsonBytes.size <= 32 * 1024) {
             return PreparedHistory(
                 readFd = null,
                 inlineHistory = messagesToBundleList(ipcMessages),
+                inlineHistoryJson = jsonString,
             )
         }
         val pipe = ParcelFileDescriptor.createPipe()
@@ -326,6 +336,12 @@ internal object AgentRuntimeWire {
                 putString(KEY_TOOL_CALL_ID, message.toolCallId)
                 putString(KEY_REASONING_CONTENT, message.reasoningContent)
                 putString(KEY_TOOL_CALLS_JSON, message.toolCallsJson)
+                if (message.thoughtSignature.isNotEmpty()) putString(KEY_THOUGHT_SIGNATURE, message.thoughtSignature)
+                if (message.contextSummary) putBoolean(KEY_CONTEXT_SUMMARY, true)
+                if (message.compactedUserTurns != 0) putInt(KEY_COMPACTED_USER_TURNS, message.compactedUserTurns)
+                if (message.summaryThroughUserTurn != 0) putInt(KEY_SUMMARY_THROUGH_USER_TURN, message.summaryThroughUserTurn)
+                if (message.messageId.isNotEmpty()) putString(KEY_MESSAGE_ID, message.messageId)
+                if (message.compactionArchiveId.isNotEmpty()) putString(KEY_COMPACTION_ARCHIVE_ID, message.compactionArchiveId)
             }
         })
 
@@ -389,22 +405,21 @@ internal object AgentRuntimeWire {
         }
         if (preparedHistory?.readFd != null) {
             putParcelable(KEY_HISTORY_FD, preparedHistory.readFd)
-        } else if (preparedHistory?.inlineHistory != null) {
-            putParcelableArrayList(KEY_HISTORY, preparedHistory.inlineHistory)
+        } else if (preparedHistory?.inlineHistoryJson != null || preparedHistory?.inlineHistory != null) {
+            preparedHistory.inlineHistoryJson?.let { putString(KEY_HISTORY_JSON, it) }
+            preparedHistory.inlineHistory?.let { putParcelableArrayList(KEY_HISTORY, it) }
         } else {
-            AgentWireText.put(this, "history_json", AgentConversationCodec.encodeTranscriptForStorage(request.history), payloadDirectory)
+            AgentWireText.put(this, KEY_HISTORY_JSON, AgentConversationCodec.encodeTranscriptForStorage(request.history), payloadDirectory)
             putParcelableArrayList(
                 KEY_HISTORY,
-                ArrayList(AgentConversationCodec.decodeTranscript(AgentLegacyConversationProjection.encode(request.history, AgentLegacyConversationProjection.DIRECT_CHARS)).map { message ->
-                    Bundle().apply {
-                        putString(KEY_ROLE, message.role)
-                        putString(KEY_CONTENT, message.content)
-                        putString(KEY_CONTENT_JSON, message.contentJson)
-                        putString(KEY_TOOL_CALL_ID, message.toolCallId)
-                        putString(KEY_REASONING_CONTENT, message.reasoningContent)
-                        putString(KEY_TOOL_CALLS_JSON, message.toolCallsJson)
-                    }
-                })
+                messagesToBundleList(
+                    AgentConversationCodec.decodeTranscript(
+                        AgentLegacyConversationProjection.encode(
+                            request.history,
+                            AgentLegacyConversationProjection.DIRECT_CHARS,
+                        )
+                    )
+                ),
             )
         }
         putString(KEY_RUN_ID, request.runId)
@@ -605,8 +620,8 @@ internal object AgentRuntimeWire {
                         emptyList()
                     }
                 }
-                AgentWireText.hasDescriptor(bundle, "history_json") || bundle.containsKey("history_json") -> {
-                    AgentWireText.read(bundle, "history_json")?.let(AgentConversationCodec::decodeTranscript) ?: emptyList()
+                AgentWireText.hasDescriptor(bundle, KEY_HISTORY_JSON) || bundle.containsKey(KEY_HISTORY_JSON) -> {
+                    AgentWireText.read(bundle, KEY_HISTORY_JSON)?.let(AgentConversationCodec::decodeTranscript) ?: emptyList()
                 }
                 else -> {
                     bundle.getParcelableArrayList(KEY_HISTORY, Bundle::class.java).orEmpty().map { message ->
@@ -617,6 +632,12 @@ internal object AgentRuntimeWire {
                             toolCallId = message.getString(KEY_TOOL_CALL_ID).orEmpty(),
                             reasoningContent = message.getString(KEY_REASONING_CONTENT).orEmpty(),
                             toolCallsJson = message.getString(KEY_TOOL_CALLS_JSON).orEmpty(),
+                            thoughtSignature = message.getString(KEY_THOUGHT_SIGNATURE).orEmpty(),
+                            contextSummary = message.getBoolean(KEY_CONTEXT_SUMMARY, false),
+                            compactedUserTurns = message.getInt(KEY_COMPACTED_USER_TURNS, 0),
+                            summaryThroughUserTurn = message.getInt(KEY_SUMMARY_THROUGH_USER_TURN, 0),
+                            messageId = message.getString(KEY_MESSAGE_ID).orEmpty(),
+                            compactionArchiveId = message.getString(KEY_COMPACTION_ARCHIVE_ID).orEmpty(),
                         )
                     }
                 }

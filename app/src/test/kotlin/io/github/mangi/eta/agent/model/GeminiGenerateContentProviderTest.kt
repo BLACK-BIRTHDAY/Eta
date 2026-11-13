@@ -996,6 +996,232 @@ class GeminiGenerateContentProviderTest {
         assertFalse("Must NOT contain base64: $text", text.contains("base64"))
     }
 
+    @Test
+    fun compactionWithToolsPreservesFunctionDeclarationsSetsModeNoneOmitsGoogleSearchAndProtectsCustomBody() {
+        val tools = JSONArray("""[
+            {
+                "type": "function",
+                "function": {
+                    "name": "lookup",
+                    "description": "Lookup info",
+                    "parameters": { "type": "object", "properties": { "q": { "type": "string" } } }
+                }
+            }
+        ]""")
+        val systemMessages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "主对话系统提示"))
+            .put(JSONObject().put("role", "user").put("content", "第一轮问题"))
+        val config = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
+            providerSourceType = "gemini",
+            baseUrl = "https://generativelanguage.googleapis.com",
+            apiKey = "test-key",
+            model = "gemini-3.8-flash",
+            systemPrompt = "",
+            thinkingEnabled = true,
+            hostedWebSearchEnabled = true,
+            customBody = listOf(
+                CustomBody("contents", JsonPrimitive("BAD_CONTENTS")),
+                CustomBody("systemInstruction", JsonPrimitive("BAD_SYSTEM_INSTRUCTION")),
+                CustomBody("system_instruction", JsonPrimitive("BAD_SYSTEM_INSTRUCTION_SNAKE")),
+                CustomBody("tools", JsonPrimitive("BAD_TOOLS")),
+                CustomBody("toolConfig", JsonPrimitive("BAD_TOOL_CONFIG")),
+                CustomBody("tool_config", JsonPrimitive("BAD_TOOL_CONFIG_SNAKE")),
+                CustomBody("temperature", JsonPrimitive(0.2)),
+            ),
+        )
+
+        val chatRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = config.copy(customBody = emptyList()),
+            messages = systemMessages,
+            tools = tools,
+            purpose = ProviderRequestPurpose.CHAT,
+        )
+        val compactionRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = config,
+            messages = systemMessages,
+            tools = tools,
+            purpose = ProviderRequestPurpose.COMPACTION,
+        )
+
+        val toolsArr = compactionRequest.getJSONArray("tools")
+        assertEquals(1, toolsArr.length())
+        assertTrue(toolsArr.getJSONObject(0).has("functionDeclarations"))
+        assertFalse(toolsArr.getJSONObject(0).has("google_search"))
+        assertEquals("lookup", toolsArr.getJSONObject(0).getJSONArray("functionDeclarations").getJSONObject(0).getString("name"))
+
+        // Prefix-cache compatibility: systemInstruction and functionDeclarations match CHAT byte-for-byte
+        assertEquals(
+            chatRequest.getJSONObject("systemInstruction").toString(),
+            compactionRequest.getJSONObject("systemInstruction").toString(),
+        )
+        assertEquals(
+            chatRequest.getJSONArray("tools").getJSONObject(0).toString(),
+            toolsArr.getJSONObject(0).toString(),
+        )
+
+        val toolConfig = compactionRequest.getJSONObject("toolConfig")
+        assertEquals("NONE", toolConfig.getJSONObject("functionCallingConfig").getString("mode"))
+        assertFalse(toolConfig.has("includeServerSideToolInvocations"))
+
+        // Protected compaction fields are stripped from customBody while safe fields remain
+        assertEquals(0.2, compactionRequest.getDouble("temperature"), 0.0001)
+        assertFalse(compactionRequest.toString().contains("BAD_CONTENTS"))
+        assertFalse(compactionRequest.toString().contains("BAD_SYSTEM_INSTRUCTION"))
+        assertFalse(compactionRequest.toString().contains("BAD_TOOLS"))
+        assertFalse(compactionRequest.toString().contains("BAD_TOOL_CONFIG"))
+        assertFalse(compactionRequest.has("system_instruction"))
+        assertFalse(compactionRequest.has("tool_config"))
+    }
+
+    @Test
+    fun compactionWithEmptyToolsOmitsBothToolsAndToolConfig() {
+        val config = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
+            providerSourceType = "gemini",
+            baseUrl = "https://generativelanguage.googleapis.com",
+            apiKey = "test-key",
+            model = "gemini-3.8-flash",
+            systemPrompt = "",
+            hostedWebSearchEnabled = true,
+        )
+
+        val compactionRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = config,
+            messages = JSONArray().put(JSONObject().put("role", "user").put("content", "总结对话")),
+            tools = JSONArray(),
+            purpose = ProviderRequestPurpose.COMPACTION,
+        )
+
+        assertFalse(compactionRequest.has("tools"))
+        assertFalse(compactionRequest.has("toolConfig"))
+    }
+
+    @Test
+    fun nonChatPurposesOmitToolsGoogleSearchToolConfigAndToolExecutionProtocol() {
+        val tools = JSONArray("""[
+            {
+                "type": "function",
+                "function": {
+                    "name": "lookup",
+                    "parameters": { "type": "object" }
+                }
+            }
+        ]""")
+        val config = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
+            providerSourceType = "gemini",
+            baseUrl = "https://generativelanguage.googleapis.com",
+            apiKey = "test-key",
+            model = "gemini-3.8-flash",
+            systemPrompt = "",
+            thinkingEnabled = true,
+            hostedWebSearchEnabled = true,
+        )
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "自定义系统指令"))
+            .put(JSONObject().put("role", "user").put("content", "生成标题"))
+
+        for (purpose in listOf(
+            ProviderRequestPurpose.TITLE_GENERATION,
+            ProviderRequestPurpose.REPLY_REWRITE,
+            ProviderRequestPurpose.TRANSCRIPT_REFINE,
+        )) {
+            val payload = GeminiGenerateContentProvider.buildRequestJson(
+                config = config,
+                messages = messages,
+                tools = tools,
+                purpose = purpose,
+            )
+            assertFalse("$purpose must omit tools", payload.has("tools"))
+            assertFalse("$purpose must omit toolConfig", payload.has("toolConfig"))
+            val systemText = payload.getJSONObject("systemInstruction")
+                .getJSONArray("parts")
+                .getJSONObject(0)
+                .getString("text")
+            assertEquals("自定义系统指令", systemText)
+            assertFalse("$purpose must not inject Execution & Output Protocol", systemText.contains("Execution & Output Protocol"))
+        }
+    }
+
+    @Test
+    fun completeAppliesEffectiveConfigAndEffectiveToolsForTitleGenerationAndCompaction() {
+        val capturedPayloads = mutableListOf<JSONObject>()
+        withHttpExchangeServer(
+            handler = { exchange ->
+                capturedPayloads += JSONObject(exchange.requestBody.bufferedReader().readText())
+                val sseResponse = geminiSseChunk(
+                    JSONObject().put(
+                        "content",
+                        JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "结果"))),
+                    ),
+                    finishReason = "STOP",
+                ) + "data: [DONE]\n\n"
+                exchange.responseHeaders.add("Content-Type", "text/event-stream")
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.use { it.write(sseResponse.toByteArray()) }
+            }
+        ) { baseUrl ->
+            val tools = JSONArray("""[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]""")
+            val config = AgentModelClient.ModelConfig(
+                providerType = ProviderTypes.GEMINI,
+                providerSourceType = "gemini",
+                baseUrl = baseUrl,
+                apiKey = "test-key",
+                model = "gemini-3.8-flash",
+                systemPrompt = "",
+                thinkingEnabled = true,
+                hostedWebSearchEnabled = true,
+                customBody = listOf(
+                    CustomBody("tools", JsonPrimitive("BAD_TOOLS")),
+                    CustomBody("temperature", JsonPrimitive(0.3)),
+                ),
+            )
+
+            // 1. TITLE_GENERATION via complete(): effectiveConfig strips customBody/hostedWebSearch, effectiveTools is empty
+            GeminiGenerateContentProvider.complete(
+                ProviderRequest(
+                    config = config,
+                    messages = JSONArray()
+                        .put(JSONObject().put("role", "system").put("content", "标题系统提示"))
+                        .put(JSONObject().put("role", "user").put("content", "用户首问")),
+                    tools = tools,
+                    purpose = ProviderRequestPurpose.TITLE_GENERATION,
+                ),
+                AgentRunController(),
+            ) {}
+
+            val titlePayload = capturedPayloads[0]
+            assertFalse(titlePayload.has("tools"))
+            assertFalse(titlePayload.has("toolConfig"))
+            assertFalse(titlePayload.has("temperature"))
+            val titleSystem = titlePayload.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+            assertEquals("标题系统提示", titleSystem)
+
+            // 2. COMPACTION via complete(): keeps effectiveTools + mode=NONE, strips protected customBody, keeps temperature
+            GeminiGenerateContentProvider.complete(
+                ProviderRequest(
+                    config = config,
+                    messages = JSONArray()
+                        .put(JSONObject().put("role", "system").put("content", "主系统提示"))
+                        .put(JSONObject().put("role", "user").put("content", "压缩历史")),
+                    tools = tools,
+                    purpose = ProviderRequestPurpose.COMPACTION,
+                ),
+                AgentRunController(),
+            ) {}
+
+            val compactionPayload = capturedPayloads[1]
+            assertEquals(1, compactionPayload.getJSONArray("tools").length())
+            assertTrue(compactionPayload.getJSONArray("tools").getJSONObject(0).has("functionDeclarations"))
+            assertEquals("NONE", compactionPayload.getJSONObject("toolConfig").getJSONObject("functionCallingConfig").getString("mode"))
+            assertEquals(0.3, compactionPayload.getDouble("temperature"), 0.0001)
+            val compactionSystem = compactionPayload.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+            assertTrue(compactionSystem.contains("Execution & Output Protocol"))
+            assertTrue(compactionSystem.contains("主系统提示"))
+        }
+    }
+
     private fun providerRequest(baseUrl: String): ProviderRequest =
         ProviderRequest(
             config = AgentModelClient.ModelConfig(

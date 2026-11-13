@@ -11,6 +11,8 @@ import io.github.mangi.eta.data.db.ProviderEntity
 import io.github.mangi.eta.data.db.ProviderModelEntity
 import io.github.mangi.eta.data.db.ProviderWithModelsSeed
 import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.data.model.AssistantOverlaySettings
+import io.github.mangi.eta.data.model.ConversationTitleSettings
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.model.WebToolsSettings
@@ -52,6 +54,8 @@ internal data class EtaBackupDocument(
     val webTools: WebToolsSettings? = null,
     val speech: SpeechSettings? = null,
     val subagent: SubagentBackupData? = null,
+    val conversationTitle: ConversationTitleSettings? = null,
+    val assistantOverlay: AssistantOverlaySettings? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -150,6 +154,18 @@ internal object EtaBackupRepository {
                     writer.value("speech", SpeechSettings.serializer().nullable, speech)
                     val subagent = SubagentBackupTransfer.snapshot()
                     writer.value("subagent", SubagentBackupData.serializer().nullable, subagent)
+                    val conversationTitle = SettingsDataStore.conversationTitleSettings()
+                    writer.value(
+                        "conversationTitle",
+                        ConversationTitleSettings.serializer().nullable,
+                        conversationTitle,
+                    )
+                    val assistantOverlay = SettingsDataStore.assistantOverlaySettings()
+                    writer.value(
+                        "assistantOverlay",
+                        AssistantOverlaySettings.serializer().nullable,
+                        assistantOverlay,
+                    )
                     val skillCount = if (skills.packages.isNotEmpty()) skills.packages.size else skills.registry.count { it.installState == "installed" }
                     val mcpServerCount = mcpServers.size
                     EtaBackupSummary(
@@ -326,6 +342,8 @@ internal object EtaBackupRepository {
                         SettingsDataStore.setOfficialModelCatalogRevision(document.catalogRevision)
                         document.webTools?.let { SettingsDataStore.setWebToolsSettings(it) }
                         document.speech?.let { SettingsDataStore.setSpeechSettings(it) }
+                        document.conversationTitle?.let { SettingsDataStore.setConversationTitleSettings(it) }
+                        document.assistantOverlay?.let { SettingsDataStore.setAssistantOverlaySettings(it) }
                         if (document.subagent != null) {
                             SettingsDataStore.setSubagentSettings(document.subagent.settings)
                             Prefs.initLocal(appContext)
