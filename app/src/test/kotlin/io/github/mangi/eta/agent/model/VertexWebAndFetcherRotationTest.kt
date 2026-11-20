@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import com.sun.net.httpserver.HttpServer
+import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.web.AgentWebTools
 import io.github.mangi.eta.agent.web.ConfigurableWebBackends
@@ -485,6 +486,47 @@ class VertexWebAndFetcherRotationTest {
                 assertEquals("Bearer tok-proj-2", webRequests[0].authorization)
                 assertTrue(result.getString("search_url").contains("/projects/proj-2/"))
             }
+        }
+    }
+
+    @Test
+    fun fetchVertexGeminiPropagatesCancellationImmediatelyWithoutFallback() {
+        val controller = AgentRunController()
+        val callCount = AtomicInteger(0)
+
+        withLocalServer({ path, _, _ ->
+            if (path == "/catalog1") {
+                callCount.incrementAndGet()
+                controller.cancel()
+                500 to "{}"
+            } else {
+                callCount.incrementAndGet()
+                200 to "{}"
+            }
+        }) { baseUrl ->
+            val poolJson = makePoolJson(baseUrl, "proj-1", "proj-2")
+            val provider = GeminiProviderSetting(
+                id = "fetcher-cancel",
+                name = "Vertex Cancel",
+                apiKey = poolJson,
+            )
+
+            try {
+                RemoteModelFetcher.fetchVertexGemini(
+                    provider = provider,
+                    controller = controller,
+                    client = AgentHttpClient.client,
+                    catalogUrls = listOf(
+                        "$baseUrl/catalog1" to "获取 Gemini 模型失败",
+                        "$baseUrl/catalog2" to "获取 Vertex AI 模型失败",
+                    ),
+                    waitDelay = {},
+                )
+                fail("Expected AgentRunCancelledException")
+            } catch (_: AgentRunCancelledException) {
+                // expected
+            }
+            assertEquals(1, callCount.get())
         }
     }
 }

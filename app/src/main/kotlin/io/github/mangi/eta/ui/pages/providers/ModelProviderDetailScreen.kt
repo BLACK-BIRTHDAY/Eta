@@ -704,6 +704,7 @@ private fun ProviderConfigTab(
                 isWorking = true
                 try {
                     ProviderRepository.deleteProvider(provider.id)
+                    VertexCredentialRotation.reconcilePool(provider.id, emptyList())
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                     showDeleteDialog = false
                     onDeleted()
@@ -761,6 +762,7 @@ private fun ProviderConfigTab(
                 isWorking = true
                 try {
                     ProviderRepository.resetBuiltIn(provider.id)
+                    VertexCredentialRotation.reconcilePool(provider.id, emptyList())
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                     status = context.getString(R.string.page_reset_a0cc65)
                     showResetDialog = false

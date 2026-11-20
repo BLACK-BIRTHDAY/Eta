@@ -210,14 +210,22 @@ internal object RemoteModelFetcher {
                         .headers(headers)
                         .get()
                         .build()
-                    client.newCall(req).execute().use { response ->
-                        when {
-                            response.code == 429 -> VertexRotationOutcome.RateLimited429 {
-                                VertexRateLimitedException("$errorPrefix: HTTP 429")
+                    val call = client.newCall(req)
+                    val binding = controller.register { call.cancel() }
+                    try {
+                        controller.throwIfCancelled()
+                        call.execute().use { response ->
+                            controller.throwIfCancelled()
+                            when {
+                                response.code == 429 -> VertexRotationOutcome.RateLimited429 {
+                                    VertexRateLimitedException("$errorPrefix: HTTP 429")
+                                }
+                                !response.isSuccessful -> throw IllegalStateException("$errorPrefix: HTTP ${response.code}")
+                                else -> VertexRotationOutcome.Success(response.body.string())
                             }
-                            !response.isSuccessful -> throw IllegalStateException("$errorPrefix: HTTP ${response.code}")
-                            else -> VertexRotationOutcome.Success(response.body.string())
                         }
+                    } finally {
+                        binding.close()
                     }
                 }
                 parseGeminiModels(body).forEach { model ->
@@ -231,8 +239,10 @@ internal object RemoteModelFetcher {
             } catch (cancelled: AgentRunCancelledException) {
                 throw cancelled
             } catch (rateLimited: VertexRateLimitedException) {
+                controller.throwIfCancelled()
                 lastRateLimitFailure = rateLimited
             } catch (_: Exception) {
+                controller.throwIfCancelled()
                 // 保留非 429（如 IAM 403）对下一目录及官方预置目录的回退能力
             }
         }

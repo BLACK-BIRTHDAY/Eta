@@ -137,10 +137,12 @@ class VertexCredentialPoolUiTest {
             resolveActiveDraftFingerprint(remainingPool, "prov-del"),
         )
 
-        // 再删除最后一个凭据 -> apiKey 变为空串
+        // 再删除最后一个凭据 -> apiKey 变为空串，但未保存前不清除运行时已保存池的活跃指针
         val afterSecondDelete = removeVertexCredential(afterFirstDelete, remainingPool[0].fingerprint, providerId = "prov-del")
         assertEquals("", afterSecondDelete.apiKey)
         assertTrue(parseDraftCredentialPool(afterSecondDelete.apiKey).isEmpty())
+        val poolKey = VertexCredentialRotation.poolKey("prov-del", pool)
+        assertEquals(pool[1].fingerprint, VertexCredentialRotation.resolveActiveFingerprint(poolKey, pool))
     }
 
     @Test

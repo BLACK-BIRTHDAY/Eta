@@ -103,9 +103,6 @@ internal fun applyVertexCredentialImport(
         draft.name
     }
     val newApiKey = VertexAiServiceAccountAuth.serializeServiceAccountPool(merge.entries)
-    if (providerId.isNotBlank()) {
-        VertexCredentialRotation.reconcilePool(providerId, merge.entries)
-    }
     return draft.copy(
         name = newName,
         baseUrl = newBaseUrl,
@@ -131,14 +128,11 @@ internal fun promoteVertexCredentialAsActive(
 internal fun removeVertexCredential(
     draft: ProviderConfigDraft,
     fingerprint: String,
-    providerId: String = "",
+    @Suppress("UNUSED_PARAMETER") providerId: String = "",
 ): ProviderConfigDraft {
     val entries = parseDraftCredentialPool(draft.apiKey)
     val remaining = entries.filterNot { it.fingerprint == fingerprint }
     if (remaining.size == entries.size) return draft
-    if (providerId.isNotBlank()) {
-        VertexCredentialRotation.reconcilePool(providerId, remaining)
-    }
     val serialized = VertexAiServiceAccountAuth.serializeServiceAccountPool(remaining)
     return draft.copy(apiKey = serialized)
 }
