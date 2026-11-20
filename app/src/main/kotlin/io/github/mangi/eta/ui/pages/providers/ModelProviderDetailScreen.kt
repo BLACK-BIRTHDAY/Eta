@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -46,7 +45,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.model.VertexAiServiceAccountAuth
+import io.github.mangi.eta.agent.model.VertexCredentialRotation
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.CustomProviderSetting
@@ -61,7 +60,6 @@ import io.github.mangi.eta.data.repository.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
-import io.github.mangi.eta.ui.components.coui.CouiSettingsIcon
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixPageBottomSpacer
 import io.github.mangi.eta.ui.components.MiuixScaffold
@@ -369,6 +367,12 @@ private fun ProviderConfigTab(
                         val added = ProviderRepository.addProvider(
                             built.withId(ProviderRepository.newId()),
                         )
+                        if (added is GeminiProviderSetting) {
+                            VertexCredentialRotation.reconcilePool(
+                                added.id,
+                                parseDraftCredentialPool(added.apiKey),
+                            )
+                        }
                         if (added.isEnabled) {
                             RuntimeConfigRepository.setSelectedProviderId(added.id)
                         }
@@ -380,6 +384,12 @@ private fun ProviderConfigTab(
                         onCreated(added.id)
                     } else {
                         ProviderRepository.updateProvider(built)
+                        if (built is GeminiProviderSetting) {
+                            VertexCredentialRotation.reconcilePool(
+                                built.id,
+                                parseDraftCredentialPool(built.apiKey),
+                            )
+                        }
                         if (built.isEnabled) {
                             RuntimeConfigRepository.setSelectedProviderId(built.id)
                         }
@@ -406,41 +416,22 @@ private fun ProviderConfigTab(
     }
 
     val serviceAccountImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
         runCatching {
-            val rawJson = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader(Charsets.UTF_8).readText()
-            } ?: error("无法读取所选 JSON 文件")
-            val parsed = VertexAiServiceAccountAuth.parseServiceAccountJson(rawJson)
-            val currentBase = draft.baseUrl.trim()
-            val shouldUpdateBaseUrl = currentBase.isBlank() ||
-                currentBase == "https://generativelanguage.googleapis.com" ||
-                currentBase.contains("aiplatform.googleapis.com", ignoreCase = true)
-            val currentLocation = if (currentBase.contains("aiplatform.googleapis.com", ignoreCase = true)) {
-                VertexAiServiceAccountAuth.resolveLocation(currentBase, parsed.defaultLocation)
-            } else {
-                parsed.defaultLocation
+            val rawInputs = uris.map { uri ->
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    stream.bufferedReader(Charsets.UTF_8).readText()
+                }.orEmpty()
             }
-            val newBaseUrl = if (shouldUpdateBaseUrl) {
-                VertexAiServiceAccountAuth.buildDefaultVertexBaseUrl(parsed.projectId, currentLocation)
-            } else {
-                draft.baseUrl
-            }
-            val newName = if (draft.name.isBlank()) {
-                "Gemini Enterprise (${parsed.projectId})"
-            } else {
-                draft.name
-            }
-            onDraftChange(
-                draft.copy(
-                    name = newName,
-                    baseUrl = newBaseUrl,
-                    apiKey = rawJson.trim(),
-                )
+            val (updatedDraft, merge) = applyVertexCredentialImport(
+                draft = draft,
+                rawInputs = rawInputs,
+                providerId = provider.id,
             )
-            testStatus = "已导入服务账号：${parsed.clientEmail} (项目: ${parsed.projectId})"
+            onDraftChange(updatedDraft)
+            testStatus = formatVertexCredentialMergeSummary(context, merge)
         }.onFailure { throwable ->
             testStatus = context.getString(
                 R.string.provider_error,
@@ -485,36 +476,19 @@ private fun ProviderConfigTab(
                     onCancel = loginStore::cancel,
                 )
                 if (provider is GeminiProviderSetting) {
-                    val parsedSa = remember(draft.apiKey) {
-                        if (VertexAiServiceAccountAuth.looksLikeServiceAccountJson(draft.apiKey)) {
-                            runCatching { VertexAiServiceAccountAuth.parseServiceAccountJson(draft.apiKey) }.getOrNull()
-                        } else {
-                            null
-                        }
-                    }
+                    VertexCredentialPoolSection(
+                        providerId = provider.id,
+                        draft = draft,
+                        enabled = !isWorking && !loginState.isBusy,
+                        onDraftChange = onDraftChange,
+                        onImportFilesClick = {
+                            serviceAccountImportLauncher.launch(
+                                arrayOf("application/json", "text/plain", "*/*")
+                            )
+                        },
+                        onStatusMessage = { message -> testStatus = message },
+                    )
                     if (uiStyle == AppearanceUiStyle.COUI) {
-                        Divider()
-                        CouiPreference(
-                            title = stringResource(R.string.ui_import_vertex_sa_json),
-                            summary = if (parsedSa != null) {
-                                "${parsedSa.clientEmail} · ${parsedSa.projectId}"
-                            } else {
-                                stringResource(R.string.ui_import_vertex_sa_json_summary)
-                            },
-                            enabled = !isWorking && !loginState.isBusy,
-                            icon = {
-                                CouiSettingsIcon(
-                                    icon = Icons.Rounded.FileUpload,
-                                    tint = CouiPageDefaults.themeColors().accent,
-                                    enabled = !isWorking && !loginState.isBusy,
-                                )
-                            },
-                            onClick = {
-                                serviceAccountImportLauncher.launch(
-                                    arrayOf("application/json", "text/plain", "*/*")
-                                )
-                            },
-                        )
                         Divider()
                         CouiDropdownPreference(
                             title = stringResource(R.string.ui_endpoint_mode_3c8546),
@@ -540,27 +514,6 @@ private fun ProviderConfigTab(
                             },
                         )
                     } else {
-                        ArrowPreference(
-                            title = stringResource(R.string.ui_import_vertex_sa_json),
-                            summary = if (parsedSa != null) {
-                                "${parsedSa.clientEmail} · ${parsedSa.projectId}"
-                            } else {
-                                stringResource(R.string.ui_import_vertex_sa_json_summary)
-                            },
-                            enabled = !isWorking && !loginState.isBusy,
-                            startAction = {
-                                Icon(
-                                    imageVector = Icons.Rounded.FileUpload,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.primary,
-                                )
-                            },
-                            onClick = {
-                                serviceAccountImportLauncher.launch(
-                                    arrayOf("application/json", "text/plain", "*/*")
-                                )
-                            },
-                        )
                         WindowSpinnerPreference(
                             items = listOf(
                                 DropdownItem(text = "GenerateContent (v1beta / Vertex AI)"),
