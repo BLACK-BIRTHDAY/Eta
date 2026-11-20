@@ -2,6 +2,8 @@ package io.github.mangi.eta.agent.web
 
 import io.github.mangi.eta.agent.model.ProviderUrls
 import io.github.mangi.eta.agent.model.VertexAiServiceAccountAuth
+import io.github.mangi.eta.agent.model.VertexCredentialRotation
+import io.github.mangi.eta.agent.model.VertexRotationOutcome
 import io.github.mangi.eta.data.model.CustomWebFetchConfig
 import io.github.mangi.eta.data.model.CustomWebSearchConfig
 import io.github.mangi.eta.data.model.DeepSeekWebConfig
@@ -23,6 +25,7 @@ internal data class WebToolsRuntimeConfig(
     val geminiApiKey: String = "",
     val geminiModel: String = "gemini-3.8-flash",
     val geminiAutoGrounding: Boolean = false,
+    val geminiProviderId: String = "",
     val deepSeekBaseUrl: String = DeepSeekWebConfig.DEFAULT_BASE_URL,
     val deepSeekApiKey: String = "",
     val customSearch: CustomWebSearchConfig = CustomWebSearchConfig(),
@@ -55,6 +58,8 @@ internal object ConfigurableWebBackends {
         query: String,
         maxResults: Int,
         ensureActive: () -> Unit,
+        providerId: String = "",
+        waitDelay: (Long) -> Unit = { sleepInterruptibly(it, ensureActive) },
     ): SearchPage {
         validateLimit(maxResults)
         val trimmedQuery = validateQuery(query)
@@ -66,20 +71,6 @@ internal object ConfigurableWebBackends {
         val effectiveModel = model.trim().ifEmpty { "gemini-3.8-flash" }
         val isServiceAccount = VertexAiServiceAccountAuth.looksLikeServiceAccountJson(key)
         val isVertex = isServiceAccount || ProviderUrls.isVertexAiEndpoint(effectiveBaseUrl)
-        val saCredentials = if (isServiceAccount) {
-            VertexAiServiceAccountAuth.parseServiceAccountJson(key)
-        } else {
-            null
-        }
-        val endpoint = if (saCredentials != null || isVertex) {
-            VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
-                baseUrl = effectiveBaseUrl,
-                model = effectiveModel,
-                credentials = saCredentials,
-            )
-        } else {
-            ProviderUrls.geminiStreamGenerateContentUrl(effectiveBaseUrl, effectiveModel)
-        }
         val isModern = GeminiModelCapabilities.isModernGemini(VertexAiServiceAccountAuth.normalizeVertexModelId(effectiveModel))
         val thinkingConfig = JSONObject()
             .put("includeThoughts", false)
@@ -94,18 +85,74 @@ internal object ConfigurableWebBackends {
             .put("generationConfig", JSONObject().put("thinkingConfig", thinkingConfig))
             .toString()
             .toByteArray(Charsets.UTF_8)
+
+        if (isServiceAccount) {
+            val pool = VertexAiServiceAccountAuth.parseServiceAccountPool(key)
+            val poolKey = VertexCredentialRotation.poolKey(providerId, pool)
+            return VertexCredentialRotation.executeWithRotation(
+                poolKey = poolKey,
+                pool = pool,
+                checkCancelled = ensureActive,
+                waitDelay = waitDelay,
+                exhaustedFailure = { size, _ ->
+                    WebRequestException(
+                        "SEARCH_RATE_LIMITED",
+                        "Google Gemini 搜索所有 $size 个服务账号凭据均连续触发限流（HTTP 429），请稍后重试",
+                        429,
+                    )
+                },
+            ) { activeEntry ->
+                val endpoint = VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                    baseUrl = effectiveBaseUrl,
+                    model = effectiveModel,
+                    credentials = activeEntry.credentials,
+                )
+                val token = VertexAiServiceAccountAuth.getAccessToken(activeEntry.credentials)
+                val headers = mapOf(
+                    "Accept" to "text/event-stream",
+                    "Authorization" to "Bearer $token",
+                    "x-goog-user-project" to activeEntry.credentials.projectId,
+                )
+                val response = transport.request(
+                    rawUrl = endpoint,
+                    method = "POST",
+                    headers = headers,
+                    body = body,
+                    contentType = "application/json; charset=utf-8",
+                )
+                if (response.status == 429) {
+                    VertexRotationOutcome.RateLimited429 {
+                        WebRequestException("SEARCH_RATE_LIMITED", "Google Gemini 搜索请求触发限流，请稍后重试（HTTP 429）", 429)
+                    }
+                } else {
+                    VertexRotationOutcome.Success(
+                        decodeGeminiSearchPage(
+                            endpoint = endpoint,
+                            response = response,
+                            trimmedQuery = trimmedQuery,
+                            maxResults = maxResults,
+                            ensureActive = ensureActive,
+                        ),
+                    )
+                }
+            }
+        }
+
+        val endpoint = if (isVertex) {
+            VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                baseUrl = effectiveBaseUrl,
+                model = effectiveModel,
+                credentials = null,
+            )
+        } else {
+            ProviderUrls.geminiStreamGenerateContentUrl(effectiveBaseUrl, effectiveModel)
+        }
         val headers = mutableMapOf(
             "Accept" to "text/event-stream",
+            "x-goog-api-key" to key,
         )
-        if (saCredentials != null) {
-            val token = VertexAiServiceAccountAuth.getAccessToken(saCredentials)
-            headers["Authorization"] = "Bearer $token"
-            headers["x-goog-user-project"] = saCredentials.projectId
-        } else {
-            headers["x-goog-api-key"] = key
-            if (!endpoint.contains("generativelanguage.googleapis.com", ignoreCase = true)) {
-                headers["Authorization"] = "Bearer $key"
-            }
+        if (!endpoint.contains("generativelanguage.googleapis.com", ignoreCase = true)) {
+            headers["Authorization"] = "Bearer $key"
         }
         val response = transport.request(
             rawUrl = endpoint,
@@ -114,6 +161,22 @@ internal object ConfigurableWebBackends {
             body = body,
             contentType = "application/json; charset=utf-8",
         )
+        return decodeGeminiSearchPage(
+            endpoint = endpoint,
+            response = response,
+            trimmedQuery = trimmedQuery,
+            maxResults = maxResults,
+            ensureActive = ensureActive,
+        )
+    }
+
+    private fun decodeGeminiSearchPage(
+        endpoint: String,
+        response: WebHttpResponse,
+        trimmedQuery: String,
+        maxResults: Int,
+        ensureActive: () -> Unit,
+    ): SearchPage {
         requireSearchApiSuccess(response, "Google Gemini")
         if (response.truncated) {
             throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", "搜索响应超过大小限制，请缩小查询范围")
@@ -129,6 +192,27 @@ internal object ConfigurableWebBackends {
             maxResults = maxResults,
             ensureActive = ensureActive,
         )
+    }
+
+    private fun sleepInterruptibly(delayMs: Long, ensureActive: () -> Unit) {
+        if (delayMs <= 0L) {
+            ensureActive()
+            return
+        }
+        var remaining = delayMs
+        while (remaining > 0L) {
+            ensureActive()
+            val slice = minOf(remaining, 100L)
+            try {
+                Thread.sleep(slice)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                ensureActive()
+                throw WebRequestException("WEB_CANCELLED", "网页请求已取消")
+            }
+            remaining -= slice
+        }
+        ensureActive()
     }
 
     fun searchDeepSeek(

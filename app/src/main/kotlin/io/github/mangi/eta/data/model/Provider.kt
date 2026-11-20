@@ -2,6 +2,8 @@ package io.github.mangi.eta.data.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object ProviderTypes {
     const val OPENAI_COMPATIBLE = "openai_compatible"
@@ -176,10 +178,24 @@ internal val ProviderSetting.displayApiKeySummary: String
         val trimmed = apiKey.trim()
         if (trimmed.isBlank()) return "未填写"
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-            val email = Regex(""""client_email"\s*:\s*"([^"]+)"""").find(trimmed)?.groupValues?.getOrNull(1)
-            val project = Regex(""""project_id"\s*:\s*"([^"]+)"""").find(trimmed)?.groupValues?.getOrNull(1)
-            if (!email.isNullOrBlank()) {
-                return if (!project.isNullOrBlank()) "$email ($project)" else email
+            runCatching { JSONObject(trimmed) }.getOrNull()?.let { obj ->
+                formatSingleServiceAccountSummary(obj)?.let { return it }
+            }
+        }
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            val objects = runCatching { JSONArray(trimmed) }.getOrNull()?.let { array ->
+                (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+            }.orEmpty()
+            if (objects.size == 1) {
+                formatSingleServiceAccountSummary(objects.single())?.let { return it }
+            } else if (objects.size > 1) {
+                val count = objects.size
+                val firstEmail = objects.first().optString("client_email").trim()
+                return if (firstEmail.isNotBlank()) {
+                    "$firstEmail 等 $count 个凭据"
+                } else {
+                    "Vertex AI 凭据池（$count 个）"
+                }
             }
         }
         return if (trimmed.length <= 8) {
@@ -188,6 +204,13 @@ internal val ProviderSetting.displayApiKeySummary: String
             "${trimmed.take(4)}${"*".repeat(trimmed.length - 8)}${trimmed.takeLast(4)}"
         }
     }
+
+private fun formatSingleServiceAccountSummary(obj: JSONObject): String? {
+    val email = obj.optString("client_email").trim()
+    if (email.isBlank()) return null
+    val project = obj.optString("project_id").trim()
+    return if (project.isNotBlank()) "$email ($project)" else email
+}
 
 internal fun ProviderSetting.withModels(models: List<Model>): ProviderSetting =
     when (this) {

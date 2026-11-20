@@ -114,6 +114,7 @@ internal object WebToolsSettingsRepository {
                 apiKey = chosen.apiKey.trim(),
                 model = modelId,
                 hostedWebSearchEnabled = chosen.hostedWebSearchEnabled,
+                providerId = chosen.id,
             )
         }.getOrNull()
     }
@@ -142,6 +143,7 @@ internal object WebToolsSettingsRepository {
             geminiApiKey = providerGemini?.apiKey.orEmpty(),
             geminiModel = providerGemini?.model ?: "gemini-3.8-flash",
             geminiAutoGrounding = providerGemini?.hostedWebSearchEnabled ?: false,
+            geminiProviderId = providerGemini?.providerId.orEmpty(),
             deepSeekBaseUrl = deepSeekBaseUrl,
             deepSeekApiKey = deepSeekApiKey,
             customSearch = settings.customSearch,
@@ -175,6 +177,7 @@ internal data class GeminiWebCredentials(
     val apiKey: String,
     val model: String,
     val hostedWebSearchEnabled: Boolean,
+    val providerId: String = "",
 )
 
 internal class WebToolsCredentialsUnavailable : Exception("网页工具凭据无法解密，请重新填写并保存")

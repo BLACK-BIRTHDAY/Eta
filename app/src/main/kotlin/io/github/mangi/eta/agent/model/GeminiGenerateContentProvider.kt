@@ -4,6 +4,7 @@ import io.github.mangi.eta.agent.media.GeneratedImageStore
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.runtime.SearchSuggestionsPayload
+import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import java.io.BufferedReader
@@ -49,6 +50,17 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         request: ProviderRequest,
         runController: AgentRunController,
         onEvent: (ProviderEvent) -> Unit
+    ): ProviderResponse = completeWithWait(
+        request = request,
+        runController = runController,
+        onEvent = onEvent,
+    )
+
+    internal fun completeWithWait(
+        request: ProviderRequest,
+        runController: AgentRunController,
+        waitDelay: (Long) -> Unit = { runController.awaitRetryDelay(it) },
+        onEvent: (ProviderEvent) -> Unit,
     ): ProviderResponse {
         val config = request.effectiveConfig
         val effectiveTools = request.effectiveTools
@@ -56,40 +68,8 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         val isVertexBaseUrl = config.baseUrl.contains("aiplatform.googleapis.com", ignoreCase = true) ||
             config.baseUrl.contains("/publishers/google/models", ignoreCase = true) ||
             Regex("""/projects/[^/?#]+/locations/[^/?#]+""", RegexOption.IGNORE_CASE).containsMatchIn(config.baseUrl)
-        val saCredentials = if (isServiceAccount) {
-            VertexAiServiceAccountAuth.parseServiceAccountJson(config.apiKey)
-        } else {
-            null
-        }
-        val url = if (saCredentials != null || isVertexBaseUrl) {
-            VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
-                baseUrl = config.baseUrl,
-                model = config.model,
-                credentials = saCredentials,
-            )
-        } else {
-            ProviderUrls.geminiStreamGenerateContentUrl(config.baseUrl, config.model)
-        }
         val fallbackSignature = extractLatestSignature(request.messages)
-
         val isOfficialGoogle = config.baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
-        val headers = Headers.Builder()
-            .add("Accept", "text/event-stream")
-            .apply {
-                if (saCredentials != null) {
-                    val accessToken = VertexAiServiceAccountAuth.getAccessToken(saCredentials)
-                    add("Authorization", "Bearer $accessToken")
-                    add("x-goog-user-project", saCredentials.projectId)
-                } else if (config.apiKey.isNotBlank()) {
-                    add("x-goog-api-key", config.apiKey)
-                    if (!isOfficialGoogle) {
-                        add("Authorization", "Bearer ${config.apiKey}")
-                    }
-                }
-                add("X-Session-Id", request.sessionId)
-                CustomHeaderFilter.mergeInto(this, config.customHeaders)
-            }
-            .build()
 
         var currentCall: okhttp3.Call? = null
         val binding = runController.register { currentCall?.cancel() }
@@ -99,76 +79,157 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
 
             var ignoreThoughtSignatures = false
             var ignoreHostedWebSearch = false
-            for (attempt in 0..2) {
-                val payload = buildRequestJson(
-                    config = config,
-                    messages = request.messages,
-                    tools = effectiveTools,
-                    fallbackSignature = if (ignoreThoughtSignatures) null else fallbackSignature,
-                    ignoreThoughtSignatures = ignoreThoughtSignatures,
-                    ignoreHostedWebSearch = ignoreHostedWebSearch,
-                    purpose = request.purpose,
-                )
-                val httpRequest = Request.Builder()
-                    .url(url)
-                    .headers(headers)
-                    .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-                    .build()
 
-                val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
-                currentCall = call
+            fun executeAttempt(url: String, headers: Headers): VertexRotationOutcome<ProviderResponse> {
+                for (attempt in 0..2) {
+                    val payload = buildRequestJson(
+                        config = config,
+                        messages = request.messages,
+                        tools = effectiveTools,
+                        fallbackSignature = if (ignoreThoughtSignatures) null else fallbackSignature,
+                        ignoreThoughtSignatures = ignoreThoughtSignatures,
+                        ignoreHostedWebSearch = ignoreHostedWebSearch,
+                        purpose = request.purpose,
+                    )
+                    val httpRequest = Request.Builder()
+                        .url(url)
+                        .headers(headers)
+                        .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                        .build()
 
-                var shouldRetry = false
-                var failureToThrow: Throwable? = null
-                var successfulResponse: ProviderResponse? = null
+                    val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
+                    currentCall = call
 
-                call.execute().use { response ->
-                    onEvent(ProviderEvent.ResponseHeaders(response.code))
-                    runController.throwIfCancelled()
-                    if (!response.isSuccessful) {
-                        val errorBody = response.peekBody(16_384).string()
-                        val canRetry = attempt < 2
-                        val isThoughtSignatureError = response.code == 400 && (
-                            errorBody.contains("thought signature", ignoreCase = true) ||
-                            errorBody.contains("thought_signature", ignoreCase = true)
-                        )
-                        val isHostedSearchMixError = response.code == 400 && (
-                            errorBody.contains("include_server_side_tool_invocations", ignoreCase = true) ||
-                            errorBody.contains("Built-in tools", ignoreCase = true)
-                        )
-                        if (canRetry && !ignoreThoughtSignatures && isThoughtSignatureError) {
-                            ignoreThoughtSignatures = true
-                            shouldRetry = true
-                        } else if (canRetry && !ignoreHostedWebSearch && isHostedSearchMixError) {
-                            ignoreHostedWebSearch = true
-                            shouldRetry = true
+                    var shouldRetry = false
+                    var failureToThrow: Throwable? = null
+                    var rateLimitedOutcome: VertexRotationOutcome.RateLimited429? = null
+                    var successfulResponse: ProviderResponse? = null
+
+                    call.execute().use { response ->
+                        onEvent(ProviderEvent.ResponseHeaders(response.code))
+                        runController.throwIfCancelled()
+                        if (!response.isSuccessful) {
+                            val errorBody = response.peekBody(16_384).string()
+                            if (response.code == 429) {
+                                rateLimitedOutcome = VertexRotationOutcome.RateLimited429 {
+                                    AgentModelFailure.http(429, errorBody, includeParameterDetails = true)
+                                }
+                            } else {
+                                val canRetry = attempt < 2
+                                val isThoughtSignatureError = response.code == 400 && (
+                                    errorBody.contains("thought signature", ignoreCase = true) ||
+                                    errorBody.contains("thought_signature", ignoreCase = true)
+                                )
+                                val isHostedSearchMixError = response.code == 400 && (
+                                    errorBody.contains("include_server_side_tool_invocations", ignoreCase = true) ||
+                                    errorBody.contains("Built-in tools", ignoreCase = true)
+                                )
+                                if (canRetry && !ignoreThoughtSignatures && isThoughtSignatureError) {
+                                    ignoreThoughtSignatures = true
+                                    shouldRetry = true
+                                } else if (canRetry && !ignoreHostedWebSearch && isHostedSearchMixError) {
+                                    ignoreHostedWebSearch = true
+                                    shouldRetry = true
+                                } else {
+                                    failureToThrow = AgentModelFailure.http(response.code, errorBody, includeParameterDetails = true)
+                                }
+                            }
                         } else {
-                            failureToThrow = AgentModelFailure.http(response.code, errorBody, includeParameterDetails = true)
+                            val assistant = readStreamingAssistantMessage(
+                                response.body.byteStream(),
+                                runController,
+                                onEvent,
+                                if (ignoreThoughtSignatures) null else fallbackSignature
+                            )
+                            onEvent(ProviderEvent.Completed(assistant.optString("finish_reason").ifBlank { null }))
+                            successfulResponse = ProviderResponse(assistant)
                         }
-                    } else {
-                        val assistant = readStreamingAssistantMessage(
-                            response.body.byteStream(),
-                            runController,
-                            onEvent,
-                            if (ignoreThoughtSignatures) null else fallbackSignature
-                        )
-                        onEvent(ProviderEvent.Completed(assistant.optString("finish_reason").ifBlank { null }))
-                        successfulResponse = ProviderResponse(assistant)
+                    }
+
+                    if (successfulResponse != null) {
+                        return VertexRotationOutcome.Success(successfulResponse)
+                    }
+                    if (rateLimitedOutcome != null) {
+                        return rateLimitedOutcome
+                    }
+                    if (shouldRetry) {
+                        runController.throwIfCancelled()
+                        continue
+                    }
+                    if (failureToThrow != null) {
+                        throw failureToThrow
                     }
                 }
+                error("Unreachable: loop completed without response or exception")
+            }
 
-                if (successfulResponse != null) {
-                    return successfulResponse
-                }
-                if (shouldRetry) {
-                    runController.throwIfCancelled()
-                    continue
-                }
-                if (failureToThrow != null) {
-                    throw failureToThrow
+            if (isServiceAccount) {
+                val pool = VertexAiServiceAccountAuth.parseServiceAccountPool(config.apiKey)
+                val poolKey = VertexCredentialRotation.poolKey(config.providerId, pool)
+                return VertexCredentialRotation.executeWithRotation(
+                    poolKey = poolKey,
+                    pool = pool,
+                    checkCancelled = { runController.throwIfCancelled() },
+                    waitDelay = waitDelay,
+                    exhaustedFailure = { poolSize, _ ->
+                        AgentModelFailure(
+                            code = "HTTP_429",
+                            retryable = false,
+                            message = "所有 $poolSize 个 Vertex AI 服务账号凭据均连续触发限流（HTTP 429），已全部轮换尝试仍未恢复。",
+                        )
+                    },
+                    onRotated = { _, to, poolSize ->
+                        runCatching {
+                            AndroidAgentLogger.info(
+                                "Vertex credential rotated: poolSize=$poolSize projectId=${to.credentials.projectId}"
+                            )
+                        }
+                    },
+                ) { activeEntry ->
+                    val credentials = activeEntry.credentials
+                    val url = VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                        baseUrl = config.baseUrl,
+                        model = config.model,
+                        credentials = credentials,
+                    )
+                    val accessToken = VertexAiServiceAccountAuth.getAccessToken(credentials)
+                    val headers = Headers.Builder()
+                        .add("Accept", "text/event-stream")
+                        .add("Authorization", "Bearer $accessToken")
+                        .add("x-goog-user-project", credentials.projectId)
+                        .add("X-Session-Id", request.sessionId)
+                        .apply { CustomHeaderFilter.mergeInto(this, config.customHeaders) }
+                        .build()
+                    executeAttempt(url, headers)
                 }
             }
-            error("Unreachable: loop completed without response or exception")
+
+            val url = if (isVertexBaseUrl) {
+                VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                    baseUrl = config.baseUrl,
+                    model = config.model,
+                    credentials = null,
+                )
+            } else {
+                ProviderUrls.geminiStreamGenerateContentUrl(config.baseUrl, config.model)
+            }
+            val headers = Headers.Builder()
+                .add("Accept", "text/event-stream")
+                .apply {
+                    if (config.apiKey.isNotBlank()) {
+                        add("x-goog-api-key", config.apiKey)
+                        if (!isOfficialGoogle) {
+                            add("Authorization", "Bearer ${config.apiKey}")
+                        }
+                    }
+                    add("X-Session-Id", request.sessionId)
+                    CustomHeaderFilter.mergeInto(this, config.customHeaders)
+                }
+                .build()
+            return when (val outcome = executeAttempt(url, headers)) {
+                is VertexRotationOutcome.Success -> outcome.value
+                is VertexRotationOutcome.RateLimited429 -> throw outcome.createFailure()
+            }
         } catch (throwable: Throwable) {
             runCatching { runController.throwIfCancelled() }
                 .getOrElse { interruption -> throw interruption }

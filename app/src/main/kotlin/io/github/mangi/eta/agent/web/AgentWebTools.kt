@@ -62,6 +62,7 @@ internal class AgentWebTools(
                 query = query,
                 maxResults = limit,
                 ensureActive = ::ensureActive,
+                providerId = config.geminiProviderId,
             )
             WebToolBackend.BUILTIN -> {
                 if (config.geminiAutoGrounding && config.geminiApiKey.isNotBlank()) {
@@ -74,6 +75,7 @@ internal class AgentWebTools(
                             query = query,
                             maxResults = limit,
                             ensureActive = ::ensureActive,
+                            providerId = config.geminiProviderId,
                         )
                     } catch (cancelled: WebRequestException) {
                         if (cancelled.code == "WEB_CANCELLED") throw cancelled
