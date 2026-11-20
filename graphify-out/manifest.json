@@ -1,7 +1,7 @@
 {
   "app/build.gradle.kts": {
-    "mtime": 1794567129.4741983,
-    "seen": 1794568117.4680052,
+    "mtime": 1794572957.1550443,
+    "seen": 1794572983.2970915,
     "ast_hash": "771cdc31d3b6b60fca0a1e98bc4cc221",
     "semantic_hash": ""
   },
@@ -252,8 +252,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentConversationCodec.kt": {
-    "mtime": 1794567129.489961,
-    "seen": 1794568117.4681246,
+    "mtime": 1794572957.1620436,
+    "seen": 1794572983.2972257,
     "ast_hash": "3e013545f894864a87b8af31180a3e1b",
     "semantic_hash": ""
   },
@@ -288,8 +288,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentLoop.kt": {
-    "mtime": 1794567129.489961,
-    "seen": 1794568117.4681387,
+    "mtime": 1794572957.169045,
+    "seen": 1794572983.2972484,
     "ast_hash": "c4bd81e25376c666f613d6977ad62b66",
     "semantic_hash": ""
   },
@@ -300,8 +300,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentModelClient.kt": {
-    "mtime": 1794567604.1093457,
-    "seen": 1794568117.4681408,
+    "mtime": 1794572957.1770425,
+    "seen": 1794572983.297251,
     "ast_hash": "50c43144f339ed18caba371143da9a70",
     "semantic_hash": ""
   },
@@ -312,8 +312,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentProvider.kt": {
-    "mtime": 1794567129.5078557,
-    "seen": 1794568117.4681523,
+    "mtime": 1794572957.1780448,
+    "seen": 1794572983.2972643,
     "ast_hash": "cf323572244c3a77096ba95340408670",
     "semantic_hash": ""
   },
@@ -366,8 +366,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AnthropicMessagesProvider.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.4681673,
+    "mtime": 1794572957.1790433,
+    "seen": 1794572983.2972813,
     "ast_hash": "b5cb310dd0fdb827839657bcda663904",
     "semantic_hash": ""
   },
@@ -378,20 +378,20 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/OpenAiChatCompletionsProvider.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.468191,
+    "mtime": 1794572957.1865582,
+    "seen": 1794572983.2973044,
     "ast_hash": "5cfc2d6d07515192e017fe68ffbebfc1",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/OpenAiRequestMessages.kt": {
-    "mtime": 1794567129.5378618,
-    "seen": 1794568117.4681923,
+    "mtime": 1794572957.1865582,
+    "seen": 1794572983.2973056,
     "ast_hash": "bc40df0dace54f7e65587a4dd0ca0198",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/OpenAiResponsesProvider.kt": {
-    "mtime": 1794567129.5378618,
-    "seen": 1794568117.4681935,
+    "mtime": 1794572957.1865582,
+    "seen": 1794572983.2973068,
     "ast_hash": "0e9808ed54f46236a7e2c5fe46658028",
     "semantic_hash": ""
   },
@@ -432,8 +432,8 @@
     "semantic_hash": "d1c2469a47adb062f605aea2e28cc08c"
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/ResponsesRequestBuilder.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.4682071,
+    "mtime": 1794572957.1875567,
+    "seen": 1794572983.297322,
     "ast_hash": "68b68d824c8f3dd0ba019de948ad637b",
     "semantic_hash": ""
   },
@@ -444,8 +444,8 @@
     "semantic_hash": "a7f3ff2f055c0beb7683144d3681f2c6"
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/overlay/AgentOverlayContent.kt": {
-    "mtime": 1794567129.553321,
-    "seen": 1794568117.4682171,
+    "mtime": 1794572957.1885548,
+    "seen": 1794572983.2973332,
     "ast_hash": "8f9b381f3c0ec3b1444e330922e710e0",
     "semantic_hash": ""
   },
@@ -486,8 +486,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentEvent.kt": {
-    "mtime": 1794567129.553321,
-    "seen": 1794568117.4682674,
+    "mtime": 1794572957.1885548,
+    "seen": 1794572983.2973797,
     "ast_hash": "929dcb0fb6f5538dd72a10b7169144fb",
     "semantic_hash": ""
   },
@@ -540,9 +540,9 @@
     "semantic_hash": "0455f3cd66796a10fc72409b3a020e5f"
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeClient.kt": {
-    "mtime": 1792984906.6896412,
-    "seen": 1792984928.055488,
-    "ast_hash": "e9b35101f53358646b8d628bda916460",
+    "mtime": 1795007204.731099,
+    "seen": 1795007610.4729931,
+    "ast_hash": "65902fd0c1a4f509838004e8e7623217",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeConnection.kt": {
@@ -582,32 +582,32 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeRunExecutor.kt": {
-    "mtime": 1794567129.553321,
-    "seen": 1794568117.4682934,
-    "ast_hash": "1285cc55082504951120c05ee24c3ed1",
+    "mtime": 1795007210.5036082,
+    "seen": 1795007610.473002,
+    "ast_hash": "287b3360f0a7abac7c7e42f4cee629f9",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeService.kt": {
-    "mtime": 1794567129.5690112,
-    "seen": 1794568117.4682944,
+    "mtime": 1794572957.202558,
+    "seen": 1794572983.2974098,
     "ast_hash": "71bf8cad202288726ab5cff07744a28b",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeSession.kt": {
-    "mtime": 1793178086.7808504,
-    "seen": 1793178100.3135662,
-    "ast_hash": "252decb0c712a8870972b2fca5f86636",
+    "mtime": 1795007208.814973,
+    "seen": 1795007610.473004,
+    "ast_hash": "bfb4692e683dd672902a92a7d9758cc3",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeWire.kt": {
-    "mtime": 1794568927.4280138,
-    "seen": 1794569987.2161944,
+    "mtime": 1794572957.2095616,
+    "seen": 1794572983.2974129,
     "ast_hash": "d8bd5b565488b55e73950e892cad3573",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentTokenUsage.kt": {
-    "mtime": 1794567129.5690112,
-    "seen": 1794568117.4682975,
+    "mtime": 1794572957.2095616,
+    "seen": 1794572983.2974138,
     "ast_hash": "ef426b03ce1c4d7fc6e99f48ba1dbcae",
     "semantic_hash": ""
   },
@@ -810,8 +810,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/tool/AgentLocalTools.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4683893,
+    "mtime": 1794572957.223396,
+    "seen": 1794572983.2975216,
     "ast_hash": "4ed6cb4b1ea12de1421f6ba3adbe0334",
     "semantic_hash": ""
   },
@@ -864,9 +864,9 @@
     "semantic_hash": "c3b233e6282f34edbb8fe29f2045dacd"
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantOverlayService.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.468432,
-    "ast_hash": "29ab7c36dcf6dbfdf5020db86570ba46",
+    "mtime": 1795007202.6244688,
+    "seen": 1795007610.4731598,
+    "ast_hash": "76a6a87cf64d443895bce48cf3a05c4f",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaRecognitionService.kt": {
@@ -894,8 +894,8 @@
     "semantic_hash": "843ab85fe17cedb1c60ad2a68f46e8dc"
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaVoicePanel.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684427,
+    "mtime": 1794572957.2324011,
+    "seen": 1794572983.297583,
     "ast_hash": "41d7fafa700a9d27b3849bac8fddb152",
     "semantic_hash": ""
   },
@@ -966,8 +966,8 @@
     "semantic_hash": "ebbe057026cc82d4e60e71336baae5fa"
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/datastore/SettingsDataStore.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4685054,
+    "mtime": 1794572957.2354047,
+    "seen": 1794572983.2976568,
     "ast_hash": "b3b41fec46aa74fdd0c866e02f17674f",
     "semantic_hash": ""
   },
@@ -978,14 +978,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/db/ConversationEntities.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.468513,
+    "mtime": 1794572957.2364032,
+    "seen": 1794572983.2976654,
     "ast_hash": "e6fe654887461e1d8013874fabdd0c8f",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/db/EtaDatabase.kt": {
-    "mtime": 1794570749.4032888,
-    "seen": 1794570999.0477753,
+    "mtime": 1794572957.2374017,
+    "seen": 1794572983.2976668,
     "ast_hash": "4bef16314b3d8df469fc0e702b439599",
     "semantic_hash": ""
   },
@@ -1008,8 +1008,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/db/ProviderEntities.kt": {
-    "mtime": 1794567641.5255146,
-    "seen": 1794568117.46852,
+    "mtime": 1794572957.2434027,
+    "seen": 1794572983.2976742,
     "ast_hash": "46c7b8e601bd523f0a0f948a2e46c27c",
     "semantic_hash": ""
   },
@@ -1062,15 +1062,15 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/model/Model.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.4685342,
+    "mtime": 1794572957.2444017,
+    "seen": 1794572983.2976918,
     "ast_hash": "d352f188082cf9ace4c0356688c96eb3",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/model/Provider.kt": {
-    "mtime": 1792984906.690641,
-    "seen": 1792984928.0659375,
-    "ast_hash": "aad7df0383674297bbe7a3a233fcf636",
+    "mtime": 1795137348.8111017,
+    "seen": 1795138150.013465,
+    "ast_hash": "d3eb394648227fcca8653cbe5f59823c",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/model/Reasoning.kt": {
@@ -1122,8 +1122,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/EtaBackupRepository.kt": {
-    "mtime": 1794568701.3165843,
-    "seen": 1794569987.216472,
+    "mtime": 1794572957.2524016,
+    "seen": 1794572983.2977276,
     "ast_hash": "ab7db4d6c6821943655ebbbf4e3a7470",
     "semantic_hash": ""
   },
@@ -1146,8 +1146,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/ModelRepository.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.4685774,
+    "mtime": 1794572957.2604008,
+    "seen": 1794572983.2977397,
     "ast_hash": "9498e68800c10b20bc2d6c9e96d5fa80",
     "semantic_hash": ""
   },
@@ -1164,14 +1164,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/RemoteModelFetcher.kt": {
-    "mtime": 1792984906.707265,
-    "seen": 1792984928.067101,
-    "ast_hash": "de4e7eb27f793525138643cb306a9850",
+    "mtime": 1795138017.0305886,
+    "seen": 1795138150.0135493,
+    "ast_hash": "f20e3713ea17fc29a1b4b342c3fa5771",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/RuntimeConfigRepository.kt": {
-    "mtime": 1794567661.9130406,
-    "seen": 1794568117.4685857,
+    "mtime": 1794572957.2614014,
+    "seen": 1794572983.2977505,
     "ast_hash": "4440d2ff04037f1c6a84ca080545f784",
     "semantic_hash": ""
   },
@@ -1332,27 +1332,27 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/SettingsScreen.kt": {
-    "mtime": 1794567129.6167443,
-    "seen": 1794568117.4686418,
+    "mtime": 1794572957.2674015,
+    "seen": 1794572983.2978184,
     "ast_hash": "75a733656817192d4c8fb927945a5f05",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppRoot.kt": {
-    "mtime": 1794567129.6324499,
-    "seen": 1794568117.4686427,
+    "mtime": 1794572957.2744095,
+    "seen": 1794572983.2978196,
     "ast_hash": "1ca972e6592894b00b3bed2306d34703",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt": {
-    "mtime": 1794567129.6324499,
-    "seen": 1794568117.468644,
+    "mtime": 1794572957.280402,
+    "seen": 1794572983.2978206,
     "ast_hash": "42700bb350b5e5f675c6b47e62ff52fb",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppState.kt": {
-    "mtime": 1794567129.6324499,
-    "seen": 1794568117.4686449,
-    "ast_hash": "88b7876e4ca789b6922ab4ee33fcf592",
+    "mtime": 1795007187.5333936,
+    "seen": 1795007610.4734204,
+    "ast_hash": "985b7571899abafe3f296ef83ce07716",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppTheme.kt": {
@@ -1374,15 +1374,15 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentConversationStore.kt": {
-    "mtime": 1794567129.6324499,
-    "seen": 1794568117.4686508,
+    "mtime": 1794572957.2824016,
+    "seen": 1794572983.2978287,
     "ast_hash": "1f5a6b8cb42a657772ea255d88cde90d",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentPendingResultRecovery.kt": {
-    "mtime": 1790158485.2462988,
-    "seen": 1791355883.2986484,
-    "ast_hash": "036e99c138b6bb4e3e19e6d3c7a3b640",
+    "mtime": 1795007182.1686542,
+    "seen": 1795007610.4734316,
+    "ast_hash": "ef3cf58ffa877d9e31dadf521a5beb18",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentRunEventCoalescer.kt": {
@@ -1392,9 +1392,9 @@
     "semantic_hash": "adc2a3a36107c760766b64c03a655669"
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentRunMessageProjector.kt": {
-    "mtime": 1794567129.6324499,
-    "seen": 1794568117.4686565,
-    "ast_hash": "2a01ddbdfdaa79f4479df88dc6ece175",
+    "mtime": 1795007358.3639243,
+    "seen": 1795007610.4734347,
+    "ast_hash": "6d29715cad64eafab2d0ce634bcfe382",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentRunRecoveryCoordinator.kt": {
@@ -1500,14 +1500,14 @@
     "semantic_hash": "246e29ef4072d4485d800fd64957159d"
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/ChatMessageItem.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687219,
+    "mtime": 1794572957.2874012,
+    "seen": 1794572983.297912,
     "ast_hash": "1ab2002c85346d42b9bb67b466e7b2c4",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/ConversationSidePaneScaffold.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687304,
+    "mtime": 1794572957.2894063,
+    "seen": 1794572983.2979207,
     "ast_hash": "8cd50c442bf634ac7d8c80b0d58a894e",
     "semantic_hash": ""
   },
@@ -1578,8 +1578,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/model/AgentChatUiState.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.468779,
+    "mtime": 1794572957.2894063,
+    "seen": 1794572983.2979758,
     "ast_hash": "10b30195269b4aa87ce8f2c02cd419f4",
     "semantic_hash": ""
   },
@@ -1596,8 +1596,8 @@
     "semantic_hash": "28cf82766bdef78278fc94fd589a2b63"
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/model/AgentModelPickerUiState.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.468783,
+    "mtime": 1794572957.290406,
+    "seen": 1794572983.2979798,
     "ast_hash": "7b86c8189838261b8372e3c8010d36f5",
     "semantic_hash": ""
   },
@@ -1638,15 +1638,15 @@
     "semantic_hash": "142925eedb70cd8205705b81406eb8ce"
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/navigation/AppRoute.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687989,
+    "mtime": 1794572957.2914062,
+    "seen": 1794572983.2979987,
     "ast_hash": "147c26100b5390434800304c1e313cf6",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/pages/providers/ModelProviderDetailScreen.kt": {
-    "mtime": 1794223912.773436,
-    "seen": 1794223938.714442,
-    "ast_hash": "9be5efebb2ac66e4c0cd0840597ab967",
+    "mtime": 1795138020.8751287,
+    "seen": 1795138150.0139325,
+    "ast_hash": "6cbffaab1593d4b7f87377d749a3b861",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/pages/providers/ModelProviderListScreen.kt": {
@@ -1662,8 +1662,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/pages/providers/ProviderModelsTab.kt": {
-    "mtime": 1794567730.6769502,
-    "seen": 1794568117.4688118,
+    "mtime": 1794572957.2914062,
+    "seen": 1794572983.2980127,
     "ast_hash": "cc28bda34ccc563c8481edebea71c721",
     "semantic_hash": ""
   },
@@ -1968,8 +1968,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/AnthropicMessagesProviderTest.kt": {
-    "mtime": 1794567771.3573718,
-    "seen": 1794568117.4689713,
+    "mtime": 1794572957.319927,
+    "seen": 1794572983.2981968,
     "ast_hash": "1b787d6900acd390ec9cbf52889e3527",
     "semantic_hash": ""
   },
@@ -1980,14 +1980,14 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/OpenAiChatCompletionsProviderTest.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.469,
+    "mtime": 1794572957.3259256,
+    "seen": 1794572983.2982159,
     "ast_hash": "4b5d67d95deaa3b32a88b0a1a39b777c",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/OpenAiResponsesProviderTest.kt": {
-    "mtime": 1794567792.2793427,
-    "seen": 1794568117.4690037,
+    "mtime": 1794572957.3259256,
+    "seen": 1794572983.2982185,
     "ast_hash": "b23a58f2a2e65af63b26efa95ccc9f01",
     "semantic_hash": ""
   },
@@ -2076,14 +2076,14 @@
     "semantic_hash": "bdc531309b1c4b6eb91b5346a8ca57d4"
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeSessionTest.kt": {
-    "mtime": 1792984906.7421808,
-    "seen": 1792984928.084216,
-    "ast_hash": "a073fbc6bada58b9cf65f5995ea7bfa8",
+    "mtime": 1795007281.9754117,
+    "seen": 1795007610.4738855,
+    "ast_hash": "b2cfaf924b3d832bbf071cd249a6914a",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeWireTest.kt": {
-    "mtime": 1794568942.1138706,
-    "seen": 1794569987.2169805,
+    "mtime": 1794572957.3309245,
+    "seen": 1794572983.298267,
     "ast_hash": "5777b4c44866beac2a0e97487c7f7e53",
     "semantic_hash": ""
   },
@@ -2286,8 +2286,8 @@
     "semantic_hash": "3ad438e21ea8a02b11f5cc7190e820b2"
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/db/EtaDatabaseMigrationTest.kt": {
-    "mtime": 1794570922.5549793,
-    "seen": 1794570999.0484385,
+    "mtime": 1794572957.340925,
+    "seen": 1794572983.2984104,
     "ast_hash": "a652c9df4f7c4729bf055a09bf9b0862",
     "semantic_hash": ""
   },
@@ -2334,8 +2334,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/repository/EtaBackupRepositoryTest.kt": {
-    "mtime": 1794568721.753192,
-    "seen": 1794569987.217135,
+    "mtime": 1794572957.3459277,
+    "seen": 1794572983.2984326,
     "ast_hash": "90fda19f612da01e14e0d3eb66ff1db0",
     "semantic_hash": ""
   },
@@ -2346,8 +2346,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/repository/ModelRepositoryTest.kt": {
-    "mtime": 1794567864.9654956,
-    "seen": 1794568117.4692662,
+    "mtime": 1794572957.3529396,
+    "seen": 1794572983.298441,
     "ast_hash": "09be7676e45ea1b2954667cadd387845",
     "semantic_hash": ""
   },
@@ -2358,8 +2358,8 @@
     "semantic_hash": "b53cb7ebe854db75d8c7a5e2229456c0"
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/repository/ProviderRepositoryTest.kt": {
-    "mtime": 1794567869.3922892,
-    "seen": 1794568117.4692693,
+    "mtime": 1794572957.3529396,
+    "seen": 1794572983.2984436,
     "ast_hash": "c485560d5ddde8d93f1981fbec622a67",
     "semantic_hash": ""
   },
@@ -2370,8 +2370,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/repository/RuntimeConfigRepositoryTest.kt": {
-    "mtime": 1794567596.4442313,
-    "seen": 1794568117.46928,
+    "mtime": 1794572957.3589268,
+    "seen": 1794572983.2984517,
     "ast_hash": "32378edfe0444f806b086b758877b2fe",
     "semantic_hash": ""
   },
@@ -2442,15 +2442,15 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/AgentConversationStoreTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4693272,
+    "mtime": 1794572957.3649278,
+    "seen": 1794572983.298487,
     "ast_hash": "8f2fde93a24f87ab120d0e7e081cf525",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/AgentPendingResultRecoveryTest.kt": {
-    "mtime": 1789095021.9664366,
-    "seen": 1789096177.7693965,
-    "ast_hash": "daa6e1115fe025603fd24012badfb473",
+    "mtime": 1795007278.7273815,
+    "seen": 1795007610.4741747,
+    "ast_hash": "9f238ac5bf5de17660e6fbc009cf7e1c",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/AgentRunEventCoalescerTest.kt": {
@@ -2460,9 +2460,9 @@
     "semantic_hash": "c057cb41039ddd61f9466e2e9eb760fe"
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/AgentRunMessageProjectorTest.kt": {
-    "mtime": 1792984906.7571225,
-    "seen": 1792984928.0926092,
-    "ast_hash": "e64bd6cf02e6d44aba62a9e19ce1fa31",
+    "mtime": 1795007279.917382,
+    "seen": 1795007610.4741778,
+    "ast_hash": "1ecfb5f5fce949bc1eb1d588aefac349",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/AgentRunRecoveryCoordinatorTest.kt": {
@@ -2484,8 +2484,8 @@
     "semantic_hash": "872b425228fc00b8dff76599472a464c"
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/LocaleResourcesTest.kt": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4693592,
+    "mtime": 1794572957.3699298,
+    "seen": 1794572983.298511,
     "ast_hash": "5d5dc201a39a8b50dd933398788a147f",
     "semantic_hash": ""
   },
@@ -2544,8 +2544,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/model/AgentModelPickerProjectorTest.kt": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4694288,
+    "mtime": 1794572957.3709283,
+    "seen": 1794572983.2985635,
     "ast_hash": "4a3769aae94ec61617487be56509e265",
     "semantic_hash": ""
   },
@@ -2556,8 +2556,8 @@
     "semantic_hash": "4b70a358967f73d7332e3509e3f20dd6"
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/pages/providers/ProviderComponentsTest.kt": {
-    "mtime": 1794567880.8255603,
-    "seen": 1794568117.4694433,
+    "mtime": 1794572957.3759336,
+    "seen": 1794572983.2985737,
     "ast_hash": "614e46116341385d965c0314387a3c68",
     "semantic_hash": ""
   },
@@ -2598,8 +2598,8 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1794567129.4741983,
-    "seen": 1794568117.469473,
+    "mtime": 1794572957.154043,
+    "seen": 1794572983.2985947,
     "ast_hash": "7979053427df997ba74034b90c9e185a",
     "semantic_hash": ""
   },
@@ -2628,14 +2628,14 @@
     "semantic_hash": ""
   },
   "docs/AGENT_RUNTIME.md": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4695017,
+    "mtime": 1794572957.3819325,
+    "seen": 1794572983.2986145,
     "ast_hash": "36ce767424d62374684e6f292ba8932e",
     "semantic_hash": ""
   },
   "docs/TECHNICAL.md": {
-    "mtime": 1794567129.775827,
-    "seen": 1794568117.4695094,
+    "mtime": 1794572957.3884506,
+    "seen": 1794572983.29862,
     "ast_hash": "8ff01b1fa84ee1e249baa390fd93269e",
     "semantic_hash": ""
   },
@@ -2826,9 +2826,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/GeminiGenerateContentProvider.kt": {
-    "mtime": 1794570760.8745427,
-    "seen": 1794570999.0474596,
-    "ast_hash": "cf1d442d69655e65823f293af2c73f67",
+    "mtime": 1795137345.6877034,
+    "seen": 1795138150.012834,
+    "ast_hash": "e12fdf1dadd1dcd306dda7c916264503",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/EtaFluidCloudStateMapper.kt": {
@@ -2868,8 +2868,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/device/RootAccess.kt": {
-    "mtime": 1794567129.4741983,
-    "seen": 1794568117.4680874,
+    "mtime": 1794572957.1550443,
+    "seen": 1794572983.297184,
     "ast_hash": "df123f90a6c6542520d48e046322cc8e",
     "semantic_hash": ""
   },
@@ -2892,9 +2892,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionService.kt": {
-    "mtime": 1793175440.5977516,
-    "seen": 1793175659.2387257,
-    "ast_hash": "61efbdedea9dadc21b6d2103e494b5b4",
+    "mtime": 1795007229.6149752,
+    "seen": 1795007610.4729803,
+    "ast_hash": "5deba2f75a995affee200fff9ba556c7",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeAttachDelivery.kt": {
@@ -3120,8 +3120,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/device/RootAccessPolicyTest.kt": {
-    "mtime": 1794567129.6804998,
-    "seen": 1794568117.468924,
+    "mtime": 1794572957.3179252,
+    "seen": 1794572983.298143,
     "ast_hash": "cc7c5e899e24f048f4a33e3b32506fd0",
     "semantic_hash": ""
   },
@@ -3258,8 +3258,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/navigation/AppRouteSerializationTest.kt": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4694417,
+    "mtime": 1794572957.3719332,
+    "seen": 1794572983.2985723,
     "ast_hash": "b8605bcb63bf759c0cd56fc502f2f194",
     "semantic_hash": ""
   },
@@ -3468,14 +3468,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentContextCompactor.kt": {
-    "mtime": 1794567129.489961,
-    "seen": 1794568117.4681191,
+    "mtime": 1794572957.1560435,
+    "seen": 1794572983.2972195,
     "ast_hash": "39c8657e33fe6e0d519c8449c2c213ba",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentContextSession.kt": {
-    "mtime": 1794567129.489961,
-    "seen": 1794568117.4681208,
+    "mtime": 1794572957.1560435,
+    "seen": 1794572983.2972214,
     "ast_hash": "8815e4113fd9ab0e9def8b5256e72f5a",
     "semantic_hash": ""
   },
@@ -3486,14 +3486,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentContextSummarizer.kt": {
-    "mtime": 1794567129.489961,
-    "seen": 1794568117.4681234,
+    "mtime": 1794572957.1560435,
+    "seen": 1794572983.2972245,
     "ast_hash": "e30d07d76675de8c356d1f140111ea1d",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentConversationToolCatalog.kt": {
-    "mtime": 1794567129.489961,
-    "seen": 1794568117.468126,
+    "mtime": 1794572957.1630435,
+    "seen": 1794572983.297227,
     "ast_hash": "a59abc08e725b7c8a51b787b04cc3fa8",
     "semantic_hash": ""
   },
@@ -3552,8 +3552,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/overlay/AgentOverlayCapsule.kt": {
-    "mtime": 1794567129.553321,
-    "seen": 1794568117.468214,
+    "mtime": 1794572957.1875567,
+    "seen": 1794572983.2973297,
     "ast_hash": "c89756987fa64b11785bc1e439735608",
     "semantic_hash": ""
   },
@@ -3780,8 +3780,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/tool/ConversationHistoryTool.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684024,
+    "mtime": 1794572957.223396,
+    "seen": 1794572983.2975364,
     "ast_hash": "0f8ea1528c0ffd5a0de7539f4de20dae",
     "semantic_hash": ""
   },
@@ -3834,14 +3834,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantComposer.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684298,
+    "mtime": 1794572957.2254047,
+    "seen": 1794572983.2975676,
     "ast_hash": "992cb03a5d0f642f2c0cb0b0d1572bf3",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantEdgeGlow.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684308,
+    "mtime": 1794572957.2254047,
+    "seen": 1794572983.297569,
     "ast_hash": "03d7903a91b33edbb11d5e701a392d24",
     "semantic_hash": ""
   },
@@ -3852,26 +3852,26 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantSuggestions.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684343,
+    "mtime": 1794572957.2314007,
+    "seen": 1794572983.2975729,
     "ast_hash": "bb748b3baad4d4163571a2fbc5439196",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantWave.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684355,
+    "mtime": 1794572957.2314007,
+    "seen": 1794572983.297574,
     "ast_hash": "ac1bd6aec4d9d13ad8db7fed33ee9953",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaSpeechFeedback.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684377,
+    "mtime": 1794572957.2314007,
+    "seen": 1794572983.297577,
     "ast_hash": "2e59604313f881b80a71000fe3fdaca6",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/FileSpeechRecognition.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684434,
+    "mtime": 1794572957.2324011,
+    "seen": 1794572983.2975843,
     "ast_hash": "78e722521cb407513edcfc0ca7c523f1",
     "semantic_hash": ""
   },
@@ -3900,8 +3900,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/SpeechInputController.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684567,
+    "mtime": 1794572957.2334032,
+    "seen": 1794572983.2976,
     "ast_hash": "93171decfb367a1a6b52b832a92319d0",
     "semantic_hash": ""
   },
@@ -3930,8 +3930,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/SpeechProtocol.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684627,
+    "mtime": 1794572957.2334032,
+    "seen": 1794572983.297607,
     "ast_hash": "1704eb4f6a6f558145988e7952f5ef93",
     "semantic_hash": ""
   },
@@ -3954,14 +3954,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/SpeechSynthesis.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684684,
+    "mtime": 1794572957.2334032,
+    "seen": 1794572983.2976139,
     "ast_hash": "c11cf8c4b2729b9f1010f6a57b87c214",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/SpeechText.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684699,
+    "mtime": 1794572957.2334032,
+    "seen": 1794572983.297615,
     "ast_hash": "615abe1613aca5ece6e831b7aecc8514",
     "semantic_hash": ""
   },
@@ -3978,9 +3978,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/web/AgentWebTools.kt": {
-    "mtime": 1793005937.9203978,
-    "seen": 1793006423.766769,
-    "ast_hash": "79b3bc0f642ea23a72d4599fd376901e",
+    "mtime": 1795137379.0130553,
+    "seen": 1795138150.0133574,
+    "ast_hash": "7415dd6d82159712d516a49ba38204ef",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/web/HtmlPageContent.kt": {
@@ -4080,8 +4080,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/model/SpeechSettings.kt": {
-    "mtime": 1794567129.6167443,
-    "seen": 1794568117.4685388,
+    "mtime": 1794572957.245403,
+    "seen": 1794572983.2976973,
     "ast_hash": "ebc9e2a6aad7beedbeeb031ea44232ce",
     "semantic_hash": ""
   },
@@ -4122,8 +4122,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/EtaBackupValidation.kt": {
-    "mtime": 1794568708.597533,
-    "seen": 1794569987.2164729,
+    "mtime": 1794572957.259401,
+    "seen": 1794572983.2977288,
     "ast_hash": "b43a110bcb3bca03b5d3c7c4f944ff70",
     "semantic_hash": ""
   },
@@ -4254,8 +4254,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/ConversationPanePanel.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687276,
+    "mtime": 1794572957.2894063,
+    "seen": 1794572983.2979183,
     "ast_hash": "55be2fe522d6b164af5d2ee9c4511e61",
     "semantic_hash": ""
   },
@@ -4350,9 +4350,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/pages/providers/ProviderConfigDraft.kt": {
-    "mtime": 1794223912.7754352,
-    "seen": 1794223938.7144527,
-    "ast_hash": "1320eb534d6db13144b54a1a659208c6",
+    "mtime": 1795137630.282768,
+    "seen": 1795138150.0139408,
+    "ast_hash": "65a03e6aaa79c88353dc10c4b85a54ef",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/pages/providers/ProviderHeadersEditor.kt": {
@@ -4404,14 +4404,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechRecognitionScreen.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688728,
+    "mtime": 1794572957.2934084,
+    "seen": 1794572983.298083,
     "ast_hash": "f0e09fa1a5d2add75f06c80346aeaf99",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechSettingsFields.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688742,
+    "mtime": 1794572957.2944062,
+    "seen": 1794572983.298084,
     "ast_hash": "4ba99f75b884e0539720a60f42f5a69b",
     "semantic_hash": ""
   },
@@ -4434,8 +4434,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechVoicePresets.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688814,
+    "mtime": 1794572957.2954051,
+    "seen": 1794572983.2980938,
     "ast_hash": "57c67a93c823a840230a9c61b2ad1aba",
     "semantic_hash": ""
   },
@@ -4488,14 +4488,14 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentCompactionProviderTest.kt": {
-    "mtime": 1794567129.6804998,
-    "seen": 1794568117.4689445,
+    "mtime": 1794572957.3179252,
+    "seen": 1794572983.298167,
     "ast_hash": "69ad30d67114ab05c93ec1ced06b8c58",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentContextCompactionTest.kt": {
-    "mtime": 1794567129.6804998,
-    "seen": 1794568117.468946,
+    "mtime": 1794572957.3189259,
+    "seen": 1794572983.2981687,
     "ast_hash": "28e7375b104266ef71cd45e93a35d002",
     "semantic_hash": ""
   },
@@ -4536,8 +4536,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/GeminiGenerateContentProviderTest.kt": {
-    "mtime": 1794570946.6204484,
-    "seen": 1794570999.0482385,
+    "mtime": 1794572957.3249252,
+    "seen": 1794572983.2982066,
     "ast_hash": "2512c663dc5cd1b1e2d45a801c2576a6",
     "semantic_hash": ""
   },
@@ -4590,9 +4590,9 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionServiceTest.kt": {
-    "mtime": 1793178086.796849,
-    "seen": 1793178100.3142533,
-    "ast_hash": "534022fa8316e388c9d8ef353bbaa54a",
+    "mtime": 1795007294.8904111,
+    "seen": 1795007610.4738636,
+    "ast_hash": "398c3983dc72b2202316d222262824ee",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentHistoryRetentionTest.kt": {
@@ -4644,8 +4644,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/tool/ConversationHistoryToolTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691615,
+    "mtime": 1794572957.3319252,
+    "seen": 1794572983.2983477,
     "ast_hash": "4b0815f6ec42bf778e91637f9985fc54",
     "semantic_hash": ""
   },
@@ -4668,8 +4668,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/EtaVoicePanelTouchTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691799,
+    "mtime": 1794572957.332927,
+    "seen": 1794572983.2983656,
     "ast_hash": "0d2313371805e402c16fa56d8db0fed2",
     "semantic_hash": ""
   },
@@ -4716,14 +4716,14 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/SpeechPlaybackTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691927,
+    "mtime": 1794572957.3339252,
+    "seen": 1794572983.2983809,
     "ast_hash": "c64352d0ba18602e271962999163f28f",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/SpeechProtocolTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.469194,
+    "mtime": 1794572957.334924,
+    "seen": 1794572983.298382,
     "ast_hash": "978f57f1b8899ebe2ca159d2c0eab097",
     "semantic_hash": ""
   },
@@ -4734,8 +4734,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/SpeechTextTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691963,
+    "mtime": 1794572957.334924,
+    "seen": 1794572983.2983847,
     "ast_hash": "15c11e2bad65f39bd51cf304a44e9546",
     "semantic_hash": ""
   },
@@ -4794,8 +4794,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/model/SpeechSettingsTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4692345,
+    "mtime": 1794572957.340925,
+    "seen": 1794572983.2984161,
     "ast_hash": "0194218c4a6495a42665a5fc5e91160b",
     "semantic_hash": ""
   },
@@ -5010,8 +5010,8 @@
     "semantic_hash": ""
   },
   "docs/VOICE.md": {
-    "mtime": 1794567129.775827,
-    "seen": 1794568117.4695172,
+    "mtime": 1794572957.389449,
+    "seen": 1794572983.2986255,
     "ast_hash": "c4dcaff0199f123dcfd376d202c3f036",
     "semantic_hash": ""
   },
@@ -5088,8 +5088,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/StreamingSpeechSynthesis.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684737,
+    "mtime": 1794572957.2344031,
+    "seen": 1794572983.2976189,
     "ast_hash": "0eeccc34b814d96d5a1d2eb146bfa474",
     "semantic_hash": ""
   },
@@ -5220,15 +5220,15 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/VertexAiServiceAccountAuth.kt": {
-    "mtime": 1792984906.6752248,
-    "seen": 1792984928.0523434,
-    "ast_hash": "c5fe3e4acb893b1b5d1e786de9de44e9",
+    "mtime": 1795137035.173481,
+    "seen": 1795138150.012888,
+    "ast_hash": "0121cf4334542c19d8267ab348ac20d8",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/VertexAiServiceAccountAuthTest.kt": {
-    "mtime": 1793945944.5228667,
-    "seen": 1793945966.8210378,
-    "ast_hash": "25aacecc7194c3ac9083278d85d86c4b",
+    "mtime": 1795137081.8141055,
+    "seen": 1795138150.0142817,
+    "ast_hash": "dad5f86490c96a5f400fb2833f885eae",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/components/ImageChooserContractTest.kt": {
@@ -5358,14 +5358,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/GeminiInteractionsProvider.kt": {
-    "mtime": 1794567129.52143,
-    "seen": 1794568117.4681838,
+    "mtime": 1794572957.1855586,
+    "seen": 1794572983.297297,
     "ast_hash": "c1ddbde30de8d5e43ba6af61e8132ecf",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/GeminiInteractionsRequest.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.4681852,
+    "mtime": 1794572957.1855586,
+    "seen": 1794572983.2972987,
     "ast_hash": "b81f5fd7d549bb1ab40a68cc0919a659",
     "semantic_hash": ""
   },
@@ -5436,9 +5436,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/web/ConfigurableWebBackends.kt": {
-    "mtime": 1793945944.517868,
-    "seen": 1793945966.8205466,
-    "ast_hash": "586ec4fa03aa2d8e13fac4f9df0456d8",
+    "mtime": 1795137383.1283915,
+    "seen": 1795138150.0133595,
+    "ast_hash": "954226b4f82d57845f6f4132bc392d3e",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/db/ChunkedTextInputStream.kt": {
@@ -5502,15 +5502,15 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/RemoteModelReconciliation.kt": {
-    "mtime": 1794567138.2115045,
-    "seen": 1794568117.4685848,
+    "mtime": 1794572957.2604008,
+    "seen": 1794572983.2977493,
     "ast_hash": "745a4da444149958bf8d4b601efd0eff",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/repository/WebToolsSettingsRepository.kt": {
-    "mtime": 1793945944.5198672,
-    "seen": 1793945966.820653,
-    "ast_hash": "138c20eae6bfa485550617a50bf052f5",
+    "mtime": 1795137377.6275773,
+    "seen": 1795138150.0135574,
+    "ast_hash": "8e41721350556df6f74443ce55e8ad9f",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/MainActivityLaunchRequests.kt": {
@@ -5634,20 +5634,20 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechConnectionFields.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.468869,
+    "mtime": 1794572957.2934084,
+    "seen": 1794572983.2980788,
     "ast_hash": "89319ffeddb5f4eeac54252c319d33a6",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechTtsProviderFields.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688792,
+    "mtime": 1794572957.2944062,
+    "seen": 1794572983.2980905,
     "ast_hash": "00f3c5a984e1f649dff49a208b66ebfa",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechVoiceFields.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688804,
+    "mtime": 1794572957.2944062,
+    "seen": 1794572983.2980924,
     "ast_hash": "1ff3a40aab2b2c3b7db0852e5f4b0650",
     "semantic_hash": ""
   },
@@ -5700,8 +5700,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/GeminiInteractionsTest.kt": {
-    "mtime": 1794567786.1322663,
-    "seen": 1794568117.4689846,
+    "mtime": 1794572957.3249252,
+    "seen": 1794572983.298208,
     "ast_hash": "6e13d5bb01bc58b2a3c03c0d7ed5d073",
     "semantic_hash": ""
   },
@@ -5802,8 +5802,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/data/repository/GeminiProviderConfigurationTest.kt": {
-    "mtime": 1794567815.892693,
-    "seen": 1794568117.4692607,
+    "mtime": 1794572957.351927,
+    "seen": 1794572983.2984366,
     "ast_hash": "5aba19530bc2caff907da19bb9936e6a",
     "semantic_hash": ""
   },
@@ -5916,9 +5916,9 @@
     "semantic_hash": ""
   },
   "GLOSSARY.md": {
-    "mtime": 1794562884.2053933,
-    "seen": 1794567105.1176,
-    "ast_hash": "536dc18cc718c5f7fab591bad6906cbc",
+    "mtime": 1795136596.5723567,
+    "seen": 1795138150.0148342,
+    "ast_hash": "caf71b3c9c071d6349f767bc3090a1d8",
     "semantic_hash": ""
   },
   "docs/adr/0001-github-skill-subtree-and-origin.md": {
@@ -5988,14 +5988,14 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/subagent/SubagentActivitySnapshot.kt": {
-    "mtime": 1794567129.5690112,
-    "seen": 1794568117.4683254,
+    "mtime": 1794572957.2095616,
+    "seen": 1794572983.2974482,
     "ast_hash": "4e75c29203cf1ceb960fefaa490ebd41",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/subagent/SubagentExecutor.kt": {
-    "mtime": 1794567129.5690112,
-    "seen": 1794568117.4683268,
+    "mtime": 1794572957.2145605,
+    "seen": 1794572983.2974496,
     "ast_hash": "88a1769e554d277cfa222a2457867631",
     "semantic_hash": ""
   },
@@ -6030,8 +6030,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/screens/subagent/SubagentSettingsScreen.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688447,
+    "mtime": 1794572957.2934084,
+    "seen": 1794572983.2980506,
     "ast_hash": "a54389212cdd7f16b514d9e7ab369f2b",
     "semantic_hash": ""
   },
@@ -6054,8 +6054,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/subagent/SubagentTest.kt": {
-    "mtime": 1794567561.8301961,
-    "seen": 1794568117.4690955,
+    "mtime": 1794572957.3319252,
+    "seen": 1794572983.2982886,
     "ast_hash": "e9deb4115daa40aadc5f6a308c264321",
     "semantic_hash": ""
   },
@@ -6156,20 +6156,20 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/CanvasRoutingPolicy.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684155,
+    "mtime": 1794572957.223396,
+    "seen": 1794572983.2975523,
     "ast_hash": "10a7be1d7a131f654498cec3516c311f",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayCommandMain.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.468417,
+    "mtime": 1794572957.2244058,
+    "seen": 1794572983.297554,
     "ast_hash": "1b427417ddfa67c4ec748f02e54e2db8",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayController.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684181,
+    "mtime": 1794572957.2244058,
+    "seen": 1794572983.297555,
     "ast_hash": "979c1e602c12a9a7b3b4c8c6e6357b89",
     "semantic_hash": ""
   },
@@ -6180,8 +6180,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/hook/system/VirtualDisplaySystemHooks.kt": {
-    "mtime": 1794567129.6167443,
-    "seen": 1794568117.4686296,
+    "mtime": 1794572957.2614014,
+    "seen": 1794572983.2978027,
     "ast_hash": "76397fc0720f239f0f8d7aed51388a4b",
     "semantic_hash": ""
   },
@@ -6192,8 +6192,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/virtualdisplay/CanvasRoutingPolicyTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691718,
+    "mtime": 1794572957.332927,
+    "seen": 1794572983.2983577,
     "ast_hash": "5a8d85e2acf8ec624f8aa7984d471b17",
     "semantic_hash": ""
   },
@@ -6270,8 +6270,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplaySessionResources.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684193,
+    "mtime": 1794572957.2244058,
+    "seen": 1794572983.2975562,
     "ast_hash": "8c2f2a0cc715b89e60caf77420e01b70",
     "semantic_hash": ""
   },
@@ -6312,8 +6312,8 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/ChatStatsPopover.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687233,
+    "mtime": 1794572957.2884011,
+    "seen": 1794572983.297913,
     "ast_hash": "b288205590f39ec21a6cecf09c0372fa",
     "semantic_hash": ""
   },
@@ -6378,8 +6378,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/GrokResponsesRequestTest.kt": {
-    "mtime": 1794567129.7124255,
-    "seen": 1794568117.4689963,
+    "mtime": 1794572957.3249252,
+    "seen": 1794572983.2982128,
     "ast_hash": "ec99a10977dc003096471cb1d78e5e27",
     "semantic_hash": ""
   },
@@ -6420,8 +6420,8 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/app/UiStyleThemeAndScreensTest.kt": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4693696,
+    "mtime": 1794572957.3709283,
+    "seen": 1794572983.298519,
     "ast_hash": "771332cf033bbecb1cf7d47737a15fa0",
     "semantic_hash": ""
   },
@@ -6444,135 +6444,183 @@
     "semantic_hash": ""
   },
   "docs/adr/0006-v343-db-v26-realignment-and-compaction-cache-reuse.md": {
-    "mtime": 1794564262.5656118,
-    "seen": 1794567105.1176398,
-    "ast_hash": "b45f499fc82d0e2292f42f366e6ae411",
+    "mtime": 1794572957.389449,
+    "seen": 1794572983.2986338,
+    "ast_hash": "207d2d078ccbad35387d2a99aa9af5b8",
     "semantic_hash": ""
   },
   "docs/v343-integration-plan.md": {
-    "mtime": 1794566809.6758482,
-    "seen": 1794567105.1176467,
-    "ast_hash": "1d8f217704e9dc648dee1a152f3917c2",
+    "mtime": 1794572957.39045,
+    "seen": 1794572983.2986407,
+    "ast_hash": "1ff05391ca04df6c728aaf3026645369",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/ConversationTitleGenerator.kt": {
-    "mtime": 1794567129.52143,
-    "seen": 1794568117.468176,
+    "mtime": 1794572957.1790433,
+    "seen": 1794572983.2972891,
     "ast_hash": "ab0ae4b85c5b5a1a6deafe97df8d9676",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/CouiAssistantSurface.kt": {
-    "mtime": 1794567129.5847545,
-    "seen": 1794568117.4684248,
+    "mtime": 1794572957.2244058,
+    "seen": 1794572983.2975621,
     "ast_hash": "1e5d8d94a19f9d25b2978a18db8fc458",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/MimoSpeechRecognition.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684458,
+    "mtime": 1794572957.2324011,
+    "seen": 1794572983.2975874,
     "ast_hash": "86a128df2f1ac6386ba4dc181bc937d0",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/voice/MimoSpeechSynthesis.kt": {
-    "mtime": 1794567129.6006484,
-    "seen": 1794568117.4684467,
+    "mtime": 1794572957.2324011,
+    "seen": 1794572983.297589,
     "ast_hash": "ef762309b630413584f3789315f43287",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/model/AssistantOverlaySettings.kt": {
-    "mtime": 1794567129.6167443,
-    "seen": 1794568117.4685268,
+    "mtime": 1794572957.2434027,
+    "seen": 1794572983.2976825,
     "ast_hash": "49cbfcd5c971ffc0e1e1fb467054ac01",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/data/model/ConversationTitleSettings.kt": {
-    "mtime": 1794567129.6167443,
-    "seen": 1794568117.4685295,
+    "mtime": 1794572957.2444017,
+    "seen": 1794572983.2976859,
     "ast_hash": "22c35fc767e06c61370d4f5487724c3e",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/ConversationPaneChrome.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687243,
+    "mtime": 1794572957.2884011,
+    "seen": 1794572983.2979143,
     "ast_hash": "2c64a5b20f9a5c53ae91c1a9585d5d8c",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/ConversationPaneIcons.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.468725,
+    "mtime": 1794572957.2884011,
+    "seen": 1794572983.2979155,
     "ast_hash": "c76f179faf974263fcc024c2b06a270f",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/components/OptionalModelPickerContent.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687445,
+    "mtime": 1794572957.2894063,
+    "seen": 1794572983.2979372,
     "ast_hash": "6859c3aa1b72f73d4fe1e26a80763fe1",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/model/CacheUsageDiagnostics.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4687872,
+    "mtime": 1794572957.290406,
+    "seen": 1794572983.2979853,
     "ast_hash": "879f94a3b218c594e37efb9c337a66a4",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/AssistantOverlaySettingsScreen.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.468839,
+    "mtime": 1794572957.292406,
+    "seen": 1794572983.2980437,
     "ast_hash": "cb9b8ab0c46f36ca4b3d0bf6c9c13b06",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/ConversationTitleSettingsScreen.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688396,
+    "mtime": 1794572957.292406,
+    "seen": 1794572983.298045,
     "ast_hash": "d26f9735ac527247275640ca87c072e9",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/ui/voice/SpeechAsrProviderFields.kt": {
-    "mtime": 1794567129.648585,
-    "seen": 1794568117.4688673,
+    "mtime": 1794572957.2934084,
+    "seen": 1794572983.2980769,
     "ast_hash": "12103fcaf1a180d9c1af824d07a9d3f5",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/ConversationTitleGeneratorTest.kt": {
-    "mtime": 1794567129.696479,
-    "seen": 1794568117.4689791,
+    "mtime": 1794572957.319927,
+    "seen": 1794572983.2982035,
     "ast_hash": "d6e892e59a180837ed26e5fcc124400a",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/virtualdisplay/RootVirtualDisplayBridgeDiagnosticTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.469173,
+    "mtime": 1794572957.332927,
+    "seen": 1794572983.2983594,
     "ast_hash": "dad01ae25be973f2ee8c8dec7a1d4a04",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/FileSpeechLifecycleTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691823,
+    "mtime": 1794572957.3339252,
+    "seen": 1794572983.298368,
     "ast_hash": "f3c89337b9649ae498f8c334357b255e",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/MimoSpeechRecognitionTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.469183,
+    "mtime": 1794572957.3339252,
+    "seen": 1794572983.2983696,
     "ast_hash": "ba8dccb19a1b56d0fae7a8a30a82db21",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/voice/MimoSpeechSynthesisTest.kt": {
-    "mtime": 1794567129.7442534,
-    "seen": 1794568117.4691842,
+    "mtime": 1794572957.3339252,
+    "seen": 1794572983.2983708,
     "ast_hash": "e000e348814ca867d5e3e29c342bb9ee",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/components/ConversationPanePanelTest.kt": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4693909,
+    "mtime": 1794572957.3709283,
+    "seen": 1794572983.2985349,
     "ast_hash": "4dc3c7f268b40ec4917ad30c1911dc46",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/ui/model/CacheUsageDiagnosticsTest.kt": {
-    "mtime": 1794567129.7599275,
-    "seen": 1794568117.4694304,
+    "mtime": 1794572957.3719332,
+    "seen": 1794572983.298565,
     "ast_hash": "98af77d5e4f2fec03be7d48588c99f8d",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/io/github/mangi/eta/agent/model/VertexCredentialContracts.kt": {
+    "mtime": 1795136883.3970032,
+    "seen": 1795138150.0128913,
+    "ast_hash": "0919961dccce5bcf9d06caa0999a4c96",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/io/github/mangi/eta/agent/model/VertexCredentialRotation.kt": {
+    "mtime": 1795137053.6892436,
+    "seen": 1795138150.0128937,
+    "ast_hash": "f1b656506aedf4098c3a30c939b72929",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/io/github/mangi/eta/ui/pages/providers/VertexCredentialPoolSection.kt": {
+    "mtime": 1795138023.0085933,
+    "seen": 1795138150.0139532,
+    "ast_hash": "aada605e373e008243681569177c7e5a",
+    "semantic_hash": ""
+  },
+  "app/src/test/kotlin/io/github/mangi/eta/agent/model/GeminiVertexRotationTest.kt": {
+    "mtime": 1795137395.6814709,
+    "seen": 1795138150.0142536,
+    "ast_hash": "a54b7ad3a7549c92221928736ac52ac1",
+    "semantic_hash": ""
+  },
+  "app/src/test/kotlin/io/github/mangi/eta/agent/model/VertexCredentialRotationTest.kt": {
+    "mtime": 1795137083.9110582,
+    "seen": 1795138150.0142832,
+    "ast_hash": "1186ffe0ae7595d38216378b85574e16",
+    "semantic_hash": ""
+  },
+  "app/src/test/kotlin/io/github/mangi/eta/agent/model/VertexWebAndFetcherRotationTest.kt": {
+    "mtime": 1795138027.772722,
+    "seen": 1795138150.0142848,
+    "ast_hash": "33368d53f39e1372a409fd3ecba23cc0",
+    "semantic_hash": ""
+  },
+  "app/src/test/kotlin/io/github/mangi/eta/ui/pages/providers/VertexCredentialPoolUiTest.kt": {
+    "mtime": 1795138025.392484,
+    "seen": 1795138150.0148094,
+    "ast_hash": "c24e763d16108cb318373ad0438c83c0",
+    "semantic_hash": ""
+  },
+  "docs/adr/0007-vertex-credential-pool-and-rotation.md": {
+    "mtime": 1795136596.5734963,
+    "seen": 1795138150.0148919,
+    "ast_hash": "e139a87ef61391f77a8efd0ede300d9d",
     "semantic_hash": ""
   }
 }
