@@ -110,4 +110,15 @@ _Avoid_: Voice model override, secondary global model
 The runtime-switchable visual and interaction system that renders the application in either ColorOS (COUI) or HyperOS (Miuix) native design language while preserving the active navigation stack, unsent drafts, and in-flight background tasks across switches.
 _Avoid_: Skin pack, color theme
 
+### Providers & Credentials
+
+**Vertex Credential Pool**:
+An ordered collection of Google Cloud service account credentials configured on a single Vertex AI provider endpoint, where each credential supplies its own project identity and OAuth2 token while sharing the endpoint's routing host and region settings.
+_Avoid_: Vertex key list, multi-key config, SA array
+
+**Vertex Credential Rotation**:
+The per-request failover policy for a Vertex Credential Pool that advances the endpoint's in-memory active credential to the next entry in circular order after three consecutive HTTP 429 responses on the current credential, resetting backoff on switch and clearing the failure count on any successful response.
+_Avoid_: Key cycling, blind round-robin, quota fallback
+
+
 

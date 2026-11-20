@@ -586,4 +586,142 @@ class VertexAiServiceAccountAuthTest {
             executor.shutdownNow()
         }
     }
+
+    private fun makeSaJson(
+        projectId: String,
+        clientEmail: String,
+        privateKeyId: String? = "kid-$projectId",
+        privateKey: String = "-----BEGIN PRIVATE KEY-----\nMIIBVAIBADANBgkqhkiG9w0BAQEFAASCAT4wggE6AgEAAkEAtest\n-----END PRIVATE KEY-----",
+        location: String? = null,
+    ): String {
+        val obj = JSONObject()
+            .put("type", "service_account")
+            .put("project_id", projectId)
+            .put("client_email", clientEmail)
+            .put("private_key", privateKey)
+        if (privateKeyId != null) {
+            obj.put("private_key_id", privateKeyId)
+        }
+        if (location != null) {
+            obj.put("location", location)
+        }
+        return obj.toString()
+    }
+
+    @Test
+    fun parsesSingleAndArrayCredentialPoolsWithDeduplicationAndBackwardsCompatibleSerialization() {
+        val sa1 = makeSaJson("proj-a", "a@proj-a.iam.gserviceaccount.com", "kid-1")
+        val sa2 = makeSaJson("proj-b", "b@proj-b.iam.gserviceaccount.com", "kid-2")
+        val sa1Dup = makeSaJson("proj-a-renamed", "A@proj-a.iam.gserviceaccount.com", "kid-1")
+
+        assertTrue(VertexAiServiceAccountAuth.looksLikeServiceAccountJson("[$sa1, $sa2]"))
+        assertFalse(VertexAiServiceAccountAuth.looksLikeServiceAccountJson("[]"))
+        assertFalse(VertexAiServiceAccountAuth.looksLikeServiceAccountJson("[\"plain\"]"))
+
+        val singlePool = VertexAiServiceAccountAuth.parseServiceAccountPool(sa1)
+        assertEquals(1, singlePool.size)
+        assertEquals("proj-a", singlePool[0].credentials.projectId)
+        val serializedSingle = VertexAiServiceAccountAuth.serializeServiceAccountPool(singlePool)
+        assertTrue(serializedSingle.trim().startsWith("{"))
+        assertEquals("proj-a", VertexAiServiceAccountAuth.parseServiceAccountJson(serializedSingle).projectId)
+
+        val multiRaw = JSONArray().put(JSONObject(sa1)).put(JSONObject(sa2)).put(JSONObject(sa1Dup)).toString()
+        val multiPool = VertexAiServiceAccountAuth.parseServiceAccountPool(multiRaw)
+        assertEquals(2, multiPool.size)
+        assertEquals("proj-a", multiPool[0].credentials.projectId)
+        assertEquals("proj-b", multiPool[1].credentials.projectId)
+        assertEquals("proj-a", VertexAiServiceAccountAuth.parseServiceAccountJson(multiRaw).projectId)
+
+        val serializedMulti = VertexAiServiceAccountAuth.serializeServiceAccountPool(multiPool)
+        assertTrue(serializedMulti.trim().startsWith("["))
+        assertEquals(2, JSONArray(serializedMulti).length())
+        assertEquals("", VertexAiServiceAccountAuth.serializeServiceAccountPool(emptyList()))
+    }
+
+    @Test
+    fun fingerprintFallsBackToPrivateKeyHashWhenPrivateKeyIdIsBlank() {
+        val creds1 = VertexAiServiceAccountAuth.ServiceAccountCredentials(
+            projectId = "p1",
+            clientEmail = "Sa@Example.iam.gserviceaccount.com",
+            privateKeyPem = "-----BEGIN PRIVATE KEY-----KEY_ONE-----END PRIVATE KEY-----",
+            privateKeyId = null,
+        )
+        val creds2 = creds1.copy(
+            privateKeyPem = "-----BEGIN PRIVATE KEY-----KEY_TWO-----END PRIVATE KEY-----",
+        )
+        val fp1 = VertexAiServiceAccountAuth.credentialFingerprint(creds1)
+        val fp2 = VertexAiServiceAccountAuth.credentialFingerprint(creds2)
+        assertTrue(fp1.startsWith("sa@example.iam.gserviceaccount.com|sha256:"))
+        assertTrue(fp1 != fp2)
+    }
+
+    @Test
+    fun mergeRawCredentialsTalliesAddedDuplicatesInvalidAndCapped() {
+        val existing = VertexAiServiceAccountAuth.parseServiceAccountPool(
+            makeSaJson("proj-0", "0@p.iam.gserviceaccount.com", "kid-0")
+        )
+        val sa1 = makeSaJson("proj-1", "1@p.iam.gserviceaccount.com", "kid-1")
+        val sa2 = makeSaJson("proj-2", "2@p.iam.gserviceaccount.com", "kid-2")
+        val sa3 = makeSaJson("proj-3", "3@p.iam.gserviceaccount.com", "kid-3")
+        val invalid = """{"project_id":"missing-key"}"""
+        val dup0 = makeSaJson("proj-0", "0@p.iam.gserviceaccount.com", "kid-0")
+
+        val merge = VertexAiServiceAccountAuth.mergeRawCredentials(
+            existing = existing,
+            rawInputs = listOf(sa1, "[$dup0, $invalid, $sa2]", sa3, "not json"),
+            maxPoolSize = 3,
+        )
+        assertEquals(3, merge.entries.size)
+        assertEquals(2, merge.addedCount)
+        assertEquals(1, merge.duplicateCount)
+        assertEquals(2, merge.invalidCount)
+        assertEquals(1, merge.cappedCount)
+        assertEquals(listOf("proj-0", "proj-1", "proj-2"), merge.entries.map { it.credentials.projectId })
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun parseServiceAccountPoolRejectsMoreThanMaxPoolSize() {
+        val array = JSONArray()
+        for (i in 0..VertexAiServiceAccountAuth.MAX_CREDENTIAL_POOL_SIZE) {
+            array.put(JSONObject(makeSaJson("proj-$i", "sa$i@p.iam.gserviceaccount.com", "kid-$i")))
+        }
+        VertexAiServiceAccountAuth.parseServiceAccountPool(array.toString())
+    }
+
+    @Test
+    fun buildStreamGenerateContentUrlSubstitutesActiveCredentialProjectIdWhilePreservingProxyAndLocation() {
+        val credsB = VertexAiServiceAccountAuth.ServiceAccountCredentials(
+            projectId = "project-bravo",
+            clientEmail = "sa@project-bravo.iam.gserviceaccount.com",
+            privateKeyPem = "-----BEGIN PRIVATE KEY-----fake-----END PRIVATE KEY-----",
+            defaultLocation = "europe-west4",
+        )
+
+        assertEquals(
+            "https://aiplatform.googleapis.com/v1/projects/project-bravo/locations/us-central1/publishers/google/models/gemini-2.5-pro:streamGenerateContent?alt=sse",
+            VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                baseUrl = "https://aiplatform.googleapis.com/v1/projects/project-alpha/locations/us-central1",
+                model = "gemini-2.5-pro",
+                credentials = credsB,
+            ),
+        )
+
+        assertEquals(
+            "https://proxy.example.com/v1beta1/projects/project-bravo/locations/us-east1/publishers/google/models/gemini-2.5-flash:streamGenerateContent?alt=sse",
+            VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                baseUrl = "https://proxy.example.com/v1beta1/projects/project-alpha/locations/us-east1/publishers/google/models",
+                model = "gemini-2.5-flash",
+                credentials = credsB,
+            ),
+        )
+
+        assertEquals(
+            "https://proxy.example.com/v1beta1/projects/project-bravo/locations/europe-west4/publishers/google/models/gemini-2.5-flash:streamGenerateContent?alt=sse",
+            VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
+                baseUrl = "https://proxy.example.com/v1beta1",
+                model = "gemini-2.5-flash",
+                credentials = credsB,
+            ),
+        )
+    }
 }
