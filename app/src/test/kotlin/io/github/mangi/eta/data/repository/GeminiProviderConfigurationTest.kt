@@ -125,7 +125,7 @@ class GeminiProviderConfigurationTest {
         SettingsDataStore.setOfficialModelCatalogRevision(4)
         ProviderRepository.ensureBuiltInsMerged()
         assertEquals(listOf(carbon), requireNotNull(ProviderRepository.providerById(provider.id)).models)
-        assertEquals(5, SettingsDataStore.officialModelCatalogRevision())
+        assertEquals(OfficialModelCatalog.CURRENT_REVISION, SettingsDataStore.officialModelCatalogRevision())
     }
 
     @Test
@@ -158,7 +158,7 @@ class GeminiProviderConfigurationTest {
         val updated = draft.toProvider(source)
         assertTrue(updated is GeminiProviderSetting)
         assertEquals(draft, ProviderConfigDraft.from(updated))
-        assertEquals("", draft.endpointMode)
+        assertEquals(GeminiEndpointMode.INTERACTIONS, draft.endpointMode)
         assertNull(providerAccountAuthMode(updated))
     }
 
@@ -252,8 +252,18 @@ class GeminiProviderConfigurationTest {
             modelId = "gemini-4-carbon",
             displayName = "Carbon",
         )
+        val defaultConfig = RuntimeConfigRepository.buildRuntimeConfig(
+            GeminiProviderSetting(id = "default-gemini", name = "Gemini"),
+            model,
+        )
+        assertEquals(GeminiEndpointMode.INTERACTIONS, defaultConfig.geminiEndpointMode)
+
         val generateContentConfig = RuntimeConfigRepository.buildRuntimeConfig(
-            GeminiProviderSetting(id = "gen", name = "Gemini"),
+            GeminiProviderSetting(
+                id = "gen",
+                name = "Gemini",
+                endpointMode = GeminiEndpointMode.GENERATE_CONTENT,
+            ),
             model,
         )
         assertEquals(GeminiEndpointMode.GENERATE_CONTENT, generateContentConfig.geminiEndpointMode)
@@ -270,7 +280,58 @@ class GeminiProviderConfigurationTest {
     }
 
     @Test
-    fun officialCatalogEnrichPreservesImageModelsAndUsesConfirmedGeminiReasoning() {
+    fun revision6MigratesOfficialBuiltinGeminiOnceWithoutTouchingCustomOrUserRevert() = runBlocking {
+        val officialBuiltIn = GeminiProviderSetting(
+            id = BuiltinProviders.GEMINI_ID,
+            name = "Gemini",
+            baseUrl = GeminiProviderSetting.DEFAULT_BASE_URL,
+            isBuiltIn = true,
+            endpointMode = GeminiEndpointMode.GENERATE_CONTENT,
+        )
+        val customProxy = GeminiProviderSetting(
+            id = "custom-gemini-proxy",
+            name = "Third-party Relay",
+            baseUrl = "https://relay.example/v1beta",
+            isBuiltIn = false,
+            endpointMode = GeminiEndpointMode.GENERATE_CONTENT,
+        )
+        ProviderRepository.addProvider(officialBuiltIn)
+        ProviderRepository.addProvider(customProxy)
+        SettingsDataStore.setOfficialModelCatalogRevision(5)
+
+        ProviderRepository.ensureBuiltInsMerged()
+
+        val migratedBuiltIn = ProviderRepository.providerById(BuiltinProviders.GEMINI_ID) as GeminiProviderSetting
+        val untouchedProxy = ProviderRepository.providerById(customProxy.id) as GeminiProviderSetting
+        assertEquals(GeminiEndpointMode.INTERACTIONS, migratedBuiltIn.endpointMode)
+        assertEquals(GeminiEndpointMode.GENERATE_CONTENT, untouchedProxy.endpointMode)
+        assertEquals(6, SettingsDataStore.officialModelCatalogRevision())
+
+        // User switching back to generate_content after rev 6 must not be overridden on subsequent merges.
+        ProviderRepository.updateProvider(migratedBuiltIn.copy(endpointMode = GeminiEndpointMode.GENERATE_CONTENT))
+        ProviderRepository.ensureBuiltInsMerged()
+        assertEquals(
+            GeminiEndpointMode.GENERATE_CONTENT,
+            (ProviderRepository.providerById(BuiltinProviders.GEMINI_ID) as GeminiProviderSetting).endpointMode,
+        )
+
+        // Builtin Gemini pointed at a custom third-party host is also preserved untouched during rev 6 migration.
+        ProviderRepository.updateProvider(
+            migratedBuiltIn.copy(
+                baseUrl = "https://custom-gateway.example/v1beta",
+                endpointMode = GeminiEndpointMode.GENERATE_CONTENT,
+            )
+        )
+        SettingsDataStore.setOfficialModelCatalogRevision(5)
+        ProviderRepository.ensureBuiltInsMerged()
+        assertEquals(
+            GeminiEndpointMode.GENERATE_CONTENT,
+            (ProviderRepository.providerById(BuiltinProviders.GEMINI_ID) as GeminiProviderSetting).endpointMode,
+        )
+    }
+
+    @Test
+    fun officialCatalogEnrichPreservesMediaModelsAndUsesConfirmedGeminiReasoning() {
         val provider = GeminiProviderSetting(id = "g", name = "Gemini")
         val input = listOf(
             Model(id = "c", modelId = "gemini-4-carbon", displayName = "gemini-4-carbon"),
@@ -279,6 +340,7 @@ class GeminiProviderConfigurationTest {
             Model(id = "f36", modelId = "gemini-3.6-flash", displayName = "gemini-3.6-flash"),
             Model(id = "img1", modelId = "gemini-3.1-flash-image", displayName = "gemini-3.1-flash-image"),
             Model(id = "img2", modelId = "gemini-3-pro-image", displayName = "gemini-3-pro-image"),
+            Model(id = "vid1", modelId = "gemini-omni-1.2-flash", displayName = "gemini-omni-1.2-flash"),
         )
         val enriched = OfficialModelCatalog.enrich(provider, input).associateBy { it.modelId }
 
@@ -293,11 +355,22 @@ class GeminiProviderConfigurationTest {
             assertEquals(ReasoningEffort.MEDIUM, expectedCaps.defaultEffort)
         }
 
-        for (imgId in listOf("gemini-3.1-flash-image", "gemini-3-pro-image")) {
-            val img = requireNotNull(enriched[imgId])
-            assertEquals(false, img.reasoning)
-            assertNull(img.reasoningCapabilities)
-            assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), img.outputModalities)
-        }
+        val flashImage = requireNotNull(enriched["gemini-3.1-flash-image"])
+        assertEquals(true, flashImage.reasoning)
+        assertEquals(
+            listOf(ReasoningEffort.MINIMAL, ReasoningEffort.HIGH),
+            requireNotNull(flashImage.reasoningCapabilities).supportedEfforts,
+        )
+        assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), flashImage.outputModalities)
+
+        val proImage = requireNotNull(enriched["gemini-3-pro-image"])
+        assertEquals(false, proImage.reasoning)
+        assertNull(proImage.reasoningCapabilities)
+        assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), proImage.outputModalities)
+
+        val omniVideo = requireNotNull(enriched["gemini-omni-1.2-flash"])
+        assertEquals(false, omniVideo.reasoning)
+        assertNull(omniVideo.reasoningCapabilities)
+        assertEquals(listOf("video"), omniVideo.outputModalities)
     }
 }

@@ -9,7 +9,8 @@ import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 
 internal object OfficialModelCatalog {
-    internal const val CURRENT_REVISION = 5
+    // rev 6: 将官方内置 Gemini 服务商的默认协议从 generateContent 迁移至 Interactions。
+    internal const val CURRENT_REVISION = 6
 
     // 旧安装只补入本次新增的模型，避免恢复用户主动删除的旧预设。
     private val additionsByRevision = mapOf(
@@ -391,6 +392,30 @@ internal object OfficialModelCatalog {
 
     val curatedGeminiModels = listOf(
         officialModel(
+            id = "builtin-gemini-4-hydrogen",
+            modelId = "gemini-4-hydrogen",
+            displayName = "Gemini 4 Hydrogen",
+            ownedBy = "google",
+            inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "audio", "video"),
+            outputModalities = listOf(Model.TEXT_MODALITY),
+            toolCall = true,
+            reasoning = true,
+            structuredOutput = true,
+            contextWindow = 1_048_576,
+        ),
+        officialModel(
+            id = "builtin-gemini-4-neon",
+            modelId = "gemini-4-neon",
+            displayName = "Gemini 4 Neon",
+            ownedBy = "google",
+            inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "audio", "video"),
+            outputModalities = listOf(Model.TEXT_MODALITY),
+            toolCall = true,
+            reasoning = true,
+            structuredOutput = true,
+            contextWindow = 1_048_576,
+        ),
+        officialModel(
             id = "builtin-gemini-3-8-flash",
             modelId = "gemini-3.8-flash",
             displayName = "Gemini 3.8 Flash",
@@ -402,6 +427,28 @@ internal object OfficialModelCatalog {
             contextWindow = 1_048_576,
         ),
         officialModel(
+            id = "builtin-gemini-nano-banana-2.1",
+            modelId = "gemini-nano-banana-2.1",
+            displayName = "Gemini Nano Banana 2.1",
+            ownedBy = "google",
+            inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            outputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            toolCall = false,
+            reasoning = true,
+            contextWindow = 128_000,
+        ),
+        officialModel(
+            id = "builtin-gemini-3.1-flash-lite-image",
+            modelId = "gemini-3.1-flash-lite-image",
+            displayName = "Gemini 3.1 Flash-Lite Image",
+            ownedBy = "google",
+            inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            outputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            toolCall = false,
+            reasoning = true,
+            contextWindow = 128_000,
+        ),
+        officialModel(
             id = "builtin-gemini-3.1-flash-image",
             modelId = "gemini-3.1-flash-image",
             displayName = "Gemini 3.1 Flash Image",
@@ -409,7 +456,7 @@ internal object OfficialModelCatalog {
             inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
             outputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
             toolCall = false,
-            reasoning = false,
+            reasoning = true,
             contextWindow = 128_000,
         ),
         officialModel(
@@ -419,6 +466,17 @@ internal object OfficialModelCatalog {
             ownedBy = "google",
             inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
             outputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            toolCall = false,
+            reasoning = false,
+            contextWindow = 128_000,
+        ),
+        officialModel(
+            id = "builtin-gemini-omni-1.2-flash",
+            modelId = "gemini-omni-1.2-flash",
+            displayName = "Gemini Omni 1.2 Flash",
+            ownedBy = "google",
+            inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            outputModalities = listOf("video"),
             toolCall = false,
             reasoning = false,
             contextWindow = 128_000,
@@ -452,37 +510,37 @@ internal object OfficialModelCatalog {
         return models.map { model ->
             val official = officialById[model.modelId.lowercase()]
             val enriched = if (official != null) {
-                model.copy(
-                    displayName = model.displayName
-                        .takeUnless { it.isBlank() || it == model.modelId }
-                        ?: official.displayName,
-                    ownedBy = model.ownedBy ?: official.ownedBy,
-                    contextWindow = model.contextWindow ?: official.contextWindow,
-                    inputModalities = model.inputModalities.ifEmpty { official.inputModalities },
-                    outputModalities = if (model.outputModalities.isEmpty() || (catalogId == ProviderSourceTypes.GEMINI && model.outputModalities == listOf(Model.TEXT_MODALITY))) {
-                        official.outputModalities
-                    } else {
-                        model.outputModalities
-                    },
-                    attachment = model.attachment ?: official.attachment,
-                    toolCall = model.toolCall ?: official.toolCall,
-                    reasoning = model.reasoning ?: official.reasoning,
-                    reasoningCapabilities = if (model.reasoning == false) {
-                        null
-                    } else {
-                        model.reasoningCapabilities
-                            ?: official.withCatalogReasoningCapabilities(catalogId).reasoningCapabilities
-                    },
-                    structuredOutput = model.structuredOutput ?: official.structuredOutput,
-                    supportsTemperature = model.supportsTemperature ?: official.supportsTemperature,
-                )
+                    val resolvedReasoning = model.reasoning ?: official.reasoning
+                    model.copy(
+                        displayName = model.displayName
+                            .takeUnless { it.isBlank() || it == model.modelId }
+                            ?: official.displayName,
+                        ownedBy = model.ownedBy ?: official.ownedBy,
+                        contextWindow = model.contextWindow ?: official.contextWindow,
+                        inputModalities = model.inputModalities.ifEmpty { official.inputModalities },
+                        outputModalities = if (model.outputModalities.isEmpty() || (catalogId == ProviderSourceTypes.GEMINI && model.outputModalities == listOf(Model.TEXT_MODALITY))) {
+                            official.outputModalities
+                        } else {
+                            model.outputModalities
+                        },
+                        attachment = model.attachment ?: official.attachment,
+                        toolCall = model.toolCall ?: official.toolCall,
+                        reasoning = resolvedReasoning,
+                        reasoningCapabilities = if (resolvedReasoning == false) {
+                            null
+                        } else {
+                            model.reasoningCapabilities
+                                ?: official.withCatalogReasoningCapabilities(catalogId).reasoningCapabilities
+                        },
+                        structuredOutput = model.structuredOutput ?: official.structuredOutput,
+                        supportsTemperature = model.supportsTemperature ?: official.supportsTemperature,
+                    )
             } else {
                 model
             }
 
-            val isGeminiImageModel = enriched.modelId.contains("image", ignoreCase = true) ||
-                enriched.modelId.contains("nano-banana", ignoreCase = true)
-            if (MODERN_GEMINI_REGEX.matches(enriched.modelId) && !isGeminiImageModel) {
+            val isGeminiMediaModel = GeminiModelCapabilities.isMediaGenerationModel(enriched.modelId)
+            if (MODERN_GEMINI_REGEX.matches(enriched.modelId) && !isGeminiMediaModel) {
                 val resolvedCapabilities = enriched.reasoningCapabilities
                     ?: ReasoningCapabilityResolver.catalogCapabilities(ProviderSourceTypes.GEMINI, enriched.modelId)
                 enriched.copy(

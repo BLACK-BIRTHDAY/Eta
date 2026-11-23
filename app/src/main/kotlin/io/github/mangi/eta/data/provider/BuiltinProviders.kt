@@ -1,5 +1,6 @@
 package io.github.mangi.eta.data.provider
 
+import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
@@ -132,6 +133,7 @@ internal object BuiltinProviders {
             isBuiltIn = true,
             sortOrder = 11,
             systemPrompt = DEFAULT_SYSTEM_PROMPT,
+            endpointMode = GeminiEndpointMode.INTERACTIONS,
         ),
     )
 

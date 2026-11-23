@@ -8,8 +8,10 @@ import io.github.mangi.eta.agent.media.AgentImageCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentModelRetry
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ProviderTypes
 import io.github.mangi.eta.data.model.ReasoningEffort
 import java.io.File
 import java.io.FileOutputStream
@@ -30,6 +32,36 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33, 36])
 class AgentRuntimeWireTest {
+    @Test
+    fun geminiEndpointModeSurvivesIpcAndDefaultsToInteractionsForLegacyBundles() {
+        for (mode in listOf(GeminiEndpointMode.INTERACTIONS, GeminiEndpointMode.GENERATE_CONTENT)) {
+            val request = AgentRuntimeWire.RunRequest(
+                runId = "gemini-mode-$mode",
+                prompt = "测试",
+                images = emptyList(),
+                config = AgentModelClient.ModelConfig(
+                    providerType = ProviderTypes.GEMINI,
+                    baseUrl = "https://generativelanguage.googleapis.com",
+                    apiKey = "fixture",
+                    model = "gemini-4-hydrogen",
+                    systemPrompt = "",
+                    geminiEndpointMode = mode,
+                    thinkingEnabled = true,
+                    reasoningEffort = ReasoningEffort.DEFAULT,
+                ),
+            )
+            val bundle = AgentRuntimeWire.toLegacyBundle(request)
+            assertEquals(mode, bundle.getString("gemini_endpoint_mode"))
+            assertEquals(request, AgentRuntimeWire.runRequestFromBundle(bundle))
+
+            bundle.remove("gemini_endpoint_mode")
+            assertEquals(
+                GeminiEndpointMode.INTERACTIONS,
+                AgentRuntimeWire.runRequestFromBundle(bundle).config.geminiEndpointMode,
+            )
+        }
+    }
+
     @Test
     fun searchSuggestionsCapabilityIsOptionalAndHtmlIsNeverDurable() {
         val request = AgentRuntimeWire.RunRequest(

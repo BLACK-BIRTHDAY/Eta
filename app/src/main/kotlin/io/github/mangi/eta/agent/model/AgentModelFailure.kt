@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.core.AndroidAgentLogger
 import org.json.JSONObject
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -27,6 +28,11 @@ internal class AgentModelFailure(
         private val invalidApiKeyReasons = setOf("API_KEY_INVALID", "API_KEY_EXPIRED")
 
         fun http(status: Int, body: String, includeParameterDetails: Boolean = false): AgentModelFailure {
+            if (status in 400..499) {
+                runCatching {
+                    AndroidAgentLogger.warn(ProviderParameterDiagnostics.redactedErrorSummary(status, body))
+                }
+            }
             val error = try {
                 JSONObject(body).optJSONObject("error")
             } catch (_: org.json.JSONException) {

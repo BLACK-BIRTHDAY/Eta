@@ -58,15 +58,15 @@ class LocaleResourcesTest {
         assertEquals("全局浮窗助手", localizedString("zh-CN", R.string.assistant_overlay_settings_title))
         assertEquals("全域浮窗助手", localizedString("zh-TW", R.string.assistant_overlay_settings_title))
         assertEquals(
-            "Use GenerateContent API (supports Vertex AI, proxy gateways, and official API)",
+            "Use GenerateContent API (for third-party gateways, official API, and image/video generation)",
             localizedString("en-US", R.string.ui_gemini_endpoint_generate_content_summary),
         )
         assertEquals(
-            "使用 GenerateContent API (支持 Vertex AI / 网关反代 / 官方 API)",
+            "使用 GenerateContent API (适用于第三方网关、官方 API 及图像/视频生成)",
             localizedString("zh-CN", R.string.ui_gemini_endpoint_generate_content_summary),
         )
         assertEquals(
-            "使用 GenerateContent API (支援 Vertex AI / 閘道反代 / 官方 API)",
+            "使用 GenerateContent API (適用於第三方閘道、官方 API 及圖像/影片生成)",
             localizedString("zh-TW", R.string.ui_gemini_endpoint_generate_content_summary),
         )
         assertEquals(

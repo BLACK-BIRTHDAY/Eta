@@ -310,7 +310,7 @@ internal object RuntimeConfigRepository {
             anthropicVersion = (provider as? AnthropicProviderSetting)?.anthropicVersion
                 ?: AnthropicProviderSetting.DEFAULT_ANTHROPIC_VERSION,
             openAiEndpointMode = endpointMode,
-            geminiEndpointMode = (provider as? GeminiProviderSetting)?.endpointMode ?: GeminiEndpointMode.GENERATE_CONTENT,
+            geminiEndpointMode = (provider as? GeminiProviderSetting)?.endpointMode ?: GeminiEndpointMode.INTERACTIONS,
             hostedWebSearchEnabled = provider.hostedWebSearchEnabled,
             thinkingEnabled = reasoningCapabilities != null,
             reasoningEffort = reasoningCapabilities?.let { ReasoningEffort.DEFAULT }

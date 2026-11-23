@@ -5,6 +5,8 @@ import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ConversationTitleSettings
 import io.github.mangi.eta.data.model.CustomHeader
+import io.github.mangi.eta.data.model.GeminiEndpointMode
+import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
@@ -249,5 +251,24 @@ class RuntimeConfigRepositoryTest {
         )
         assertEquals(ReasoningEffort.LOW, explicitLow.reasoningEffort)
         assertEquals(true, explicitLow.thinkingEnabled)
+    }
+
+    @Test
+    fun runtimeConfigDefaultsGeminiEndpointModeToInteractions() {
+        val openAiConfig = RuntimeConfigRepository.buildRuntimeConfig(
+            OpenAiCompatibleProviderSetting(
+                id = "p1",
+                name = "OpenAI",
+                baseUrl = "https://api.openai.com/v1",
+            ),
+            Model(id = "m1", modelId = "gpt-5.5", displayName = "GPT-5.5"),
+        )
+        assertEquals(GeminiEndpointMode.INTERACTIONS, openAiConfig.geminiEndpointMode)
+
+        val geminiConfig = RuntimeConfigRepository.buildRuntimeConfig(
+            GeminiProviderSetting(id = "g1", name = "Gemini"),
+            Model(id = "m2", modelId = "gemini-4-hydrogen", displayName = "Hydrogen"),
+        )
+        assertEquals(GeminiEndpointMode.INTERACTIONS, geminiConfig.geminiEndpointMode)
     }
 }

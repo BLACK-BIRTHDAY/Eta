@@ -14,9 +14,12 @@ internal object GeminiModelCapabilities {
     )
 
     private val lowToHigh = listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH)
+    private val lowToXHigh = lowToHigh + ReasoningEffort.XHIGH
     private val minimalToHigh = listOf(ReasoningEffort.MINIMAL) + lowToHigh
-    val configurableEfforts: List<ReasoningEffort> = minimalToHigh
+    val configurableEfforts: List<ReasoningEffort> = minimalToHigh + ReasoningEffort.XHIGH
     private val knownModels = mapOf(
+        "gemini-4-hydrogen" to capabilities(lowToXHigh, ReasoningEffort.HIGH, hostedSearch = true),
+        "gemini-4-neon" to capabilities(lowToXHigh, ReasoningEffort.HIGH, hostedSearch = true),
         "gemini-4-carbon" to capabilities(lowToHigh, ReasoningEffort.MEDIUM, hostedSearch = true),
         "gemini-4-argon" to capabilities(lowToHigh, ReasoningEffort.MEDIUM, hostedSearch = true),
         "gemini-3.8-flash" to capabilities(lowToHigh, ReasoningEffort.MEDIUM, hostedSearch = true),
@@ -26,6 +29,21 @@ internal object GeminiModelCapabilities {
         "gemini-3-flash-preview" to capabilities(minimalToHigh, ReasoningEffort.HIGH, hostedSearch = true),
         "gemini-3-pro-preview" to capabilities(
             listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH), ReasoningEffort.HIGH, hostedSearch = true,
+        ),
+        "gemini-nano-banana-2.1" to capabilities(
+            listOf(ReasoningEffort.MINIMAL, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+            ReasoningEffort.MEDIUM,
+            hostedSearch = false,
+        ),
+        "gemini-3.1-flash-lite-image" to capabilities(
+            listOf(ReasoningEffort.MINIMAL, ReasoningEffort.HIGH),
+            ReasoningEffort.MINIMAL,
+            hostedSearch = false,
+        ),
+        "gemini-3.1-flash-image" to capabilities(
+            listOf(ReasoningEffort.MINIMAL, ReasoningEffort.HIGH),
+            ReasoningEffort.MINIMAL,
+            hostedSearch = false,
         ),
     )
 
@@ -43,7 +61,26 @@ internal object GeminiModelCapabilities {
     fun requestReasoningCapabilities(modelId: String): ModelReasoningCapabilities =
         reasoningCapabilities(modelId) ?: ModelReasoningCapabilities()
 
-    fun supportsHostedSearch(modelId: String): Boolean = knownModels[normalize(modelId)]?.hostedSearch == true
+    fun isImageGenerationModel(modelId: String): Boolean {
+        val normalized = normalize(modelId)
+        return normalized.contains("image") || normalized.contains("nano-banana")
+    }
+
+    fun isVideoGenerationModel(modelId: String): Boolean {
+        val normalized = normalize(modelId)
+        return normalized.contains("gemini-omni") ||
+            normalized.contains("omni-flash") ||
+            normalized.contains("veo")
+    }
+
+    fun isMediaGenerationModel(modelId: String): Boolean =
+        isImageGenerationModel(modelId) || isVideoGenerationModel(modelId)
+
+    fun supportsHostedSearch(modelId: String): Boolean {
+        val normalized = normalize(modelId)
+        if (isMediaGenerationModel(normalized) || isNonSearchSpecializedModel(normalized)) return false
+        return knownModels[normalized]?.hostedSearch == true || isModernGemini(normalized)
+    }
 
     fun isModernGemini(modelId: String): Boolean {
         val normalized = normalize(modelId).substringAfterLast('/')
@@ -51,6 +88,11 @@ internal object GeminiModelCapabilities {
     }
 
     fun normalize(modelId: String): String = modelId.trim().removePrefix("models/").lowercase()
+
+    private fun isNonSearchSpecializedModel(normalizedModelId: String): Boolean =
+        normalizedModelId.contains("-tts") ||
+            normalizedModelId.contains("-live") ||
+            normalizedModelId.contains("embedding")
 
     private fun capabilities(
         efforts: List<ReasoningEffort>,

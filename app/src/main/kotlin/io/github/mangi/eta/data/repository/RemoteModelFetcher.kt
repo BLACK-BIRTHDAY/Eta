@@ -5,12 +5,8 @@ import io.github.mangi.eta.agent.auth.ProviderCredentialBinding
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.model.AgentModelFailure
 import io.github.mangi.eta.agent.model.AuthorizedProviderHttp
-import io.github.mangi.eta.agent.model.CustomHeaderFilter
 import io.github.mangi.eta.agent.model.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.ProviderUrls
-import io.github.mangi.eta.agent.model.VertexAiServiceAccountAuth
-import io.github.mangi.eta.agent.model.VertexCredentialRotation
-import io.github.mangi.eta.agent.model.VertexRotationOutcome
 import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -42,15 +38,9 @@ import kotlinx.serialization.json.intOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-internal class VertexRateLimitedException(message: String) : IllegalStateException(message)
-
 internal object RemoteModelFetcher {
     private const val MAX_CATALOG_BYTES = 4 * 1024 * 1024L
     private val json = Json { ignoreUnknownKeys = true }
-    private val DEFAULT_VERTEX_CATALOG_URLS = listOf(
-        "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000" to "获取 Gemini 模型失败",
-        "https://aiplatform.googleapis.com/v1beta1/publishers/google/models?pageSize=300" to "获取 Vertex AI 模型失败",
-    )
 
     suspend fun fetch(provider: ProviderSetting): Result<List<Model>> =
         fetchCatalog(provider).map(RemoteModelCatalog::models)
@@ -71,16 +61,10 @@ internal object RemoteModelFetcher {
                 val profile = ProviderConnectionProfile.forAuthMode(provider.authMode)
                 val binding = profile?.let { credentials.binding(provider.id, provider.authMode) }
                 val fetched = when {
-                    provider is GeminiProviderSetting -> {
-                        if (VertexAiServiceAccountAuth.looksLikeServiceAccountJson(provider.apiKey)) {
-                            fetchVertexGemini(provider, controller, client)
-                        } else {
-                            GeminiModelCatalog.fetch(
-                                provider, controller, maxBytes = MAX_CATALOG_BYTES,
-                            ) { request, maxBytes ->
-                                executeJson(request, provider, controller, client, credentials, maxBytes)
-                            }
-                        }
+                    provider is GeminiProviderSetting -> GeminiModelCatalog.fetch(
+                        provider, controller, maxBytes = MAX_CATALOG_BYTES,
+                    ) { request, maxBytes ->
+                        executeJson(request, provider, controller, client, credentials, maxBytes)
                     }
                     profile == null && provider is AnthropicProviderSetting -> fetchAnthropic(provider, controller, client, credentials)
                     else -> fetchOpenAiCompatible(provider, controller, client, credentials)
@@ -134,134 +118,6 @@ internal object RemoteModelFetcher {
             element.jsonObjectOrNull()?.toAnthropicModel()
                 ?: error("Anthropic 模型目录包含无效模型项")
         }
-
-    internal fun parseGeminiModels(body: String): List<Model> {
-        val root = json.parseToJsonElement(body).jsonObjectOrNull() ?: return emptyList()
-        val data = root["models"]?.jsonArrayOrNull()
-            ?: root["publisherModels"]?.jsonArrayOrNull()
-            ?: return emptyList()
-        val isPublisherCatalog = "publisherModels" in root ||
-            data.any { it.jsonObjectOrNull()?.string("name")?.contains("publishers/google/models/") == true }
-        return data.mapNotNull { element ->
-            val obj = element.jsonObjectOrNull() ?: return@mapNotNull null
-            val rawName = obj.string("name", "id") ?: return@mapNotNull null
-            val modelId = VertexAiServiceAccountAuth.normalizeVertexModelId(rawName)
-            if (modelId.isBlank()) return@mapNotNull null
-            val supportedMethods = obj.stringList("supportedGenerationMethods").orEmpty()
-            val isImageModel = modelId.contains("image", ignoreCase = true) ||
-                modelId.contains("nano-banana", ignoreCase = true)
-            val isSupportedMethod = "generateContent" in supportedMethods ||
-                "generateImages" in supportedMethods ||
-                (isPublisherCatalog && supportedMethods.isEmpty() && modelId.startsWith("gemini-", ignoreCase = true))
-            if (!isImageModel && !isSupportedMethod) return@mapNotNull null
-            val displayName = obj.string("displayName") ?: modelId
-            Model(
-                id = UUID.randomUUID().toString(),
-                modelId = modelId,
-                displayName = displayName,
-                ownedBy = "google",
-                source = ModelSource.REMOTE,
-                contextWindow = obj.positiveInt("inputTokenLimit"),
-                toolCall = !isImageModel,
-                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
-                outputModalities = if (isImageModel) {
-                    listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY)
-                } else {
-                    listOf(Model.TEXT_MODALITY)
-                },
-            )
-        }
-    }
-
-    internal fun fetchVertexGemini(
-        provider: GeminiProviderSetting,
-        controller: AgentRunController,
-        client: OkHttpClient = AgentHttpClient.client,
-        catalogUrls: List<Pair<String, String>> = DEFAULT_VERTEX_CATALOG_URLS,
-        waitDelay: (Long) -> Unit = { controller.awaitRetryDelay(it) },
-    ): List<Model> {
-        val pool = VertexAiServiceAccountAuth.parseServiceAccountPool(provider.apiKey)
-        val poolKey = VertexCredentialRotation.poolKey(provider.id, pool)
-        val collected = linkedMapOf<String, Model>()
-        var lastRateLimitFailure: VertexRateLimitedException? = null
-
-        for ((url, errorPrefix) in catalogUrls) {
-            try {
-                val body = VertexCredentialRotation.executeWithRotation(
-                    poolKey = poolKey,
-                    pool = pool,
-                    checkCancelled = { controller.throwIfCancelled() },
-                    waitDelay = waitDelay,
-                    exhaustedFailure = { size, _ ->
-                        VertexRateLimitedException("所有 $size 个 Vertex AI 服务账号凭据均连续触发限流（HTTP 429）。")
-                    },
-                ) { activeEntry ->
-                    val accessToken = VertexAiServiceAccountAuth.getAccessToken(activeEntry.credentials)
-                    val headers = okhttp3.Headers.Builder()
-                        .add("Accept", "application/json")
-                        .add("Authorization", "Bearer $accessToken")
-                        .add("x-goog-user-project", activeEntry.credentials.projectId)
-                        .apply {
-                            CustomHeaderFilter.mergeInto(this, provider.customHeaders)
-                        }
-                        .build()
-                    val req = Request.Builder()
-                        .url(url)
-                        .headers(headers)
-                        .get()
-                        .build()
-                    val call = client.newCall(req)
-                    val binding = controller.register { call.cancel() }
-                    try {
-                        controller.throwIfCancelled()
-                        call.execute().use { response ->
-                            controller.throwIfCancelled()
-                            when {
-                                response.code == 429 -> VertexRotationOutcome.RateLimited429 {
-                                    VertexRateLimitedException("$errorPrefix: HTTP 429")
-                                }
-                                !response.isSuccessful -> throw IllegalStateException("$errorPrefix: HTTP ${response.code}")
-                                else -> VertexRotationOutcome.Success(response.body.string())
-                            }
-                        }
-                    } finally {
-                        binding.close()
-                    }
-                }
-                parseGeminiModels(body).forEach { model ->
-                    val key = model.modelId.lowercase()
-                    if (key !in collected) {
-                        collected[key] = model
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (cancelled: AgentRunCancelledException) {
-                throw cancelled
-            } catch (rateLimited: VertexRateLimitedException) {
-                controller.throwIfCancelled()
-                lastRateLimitFailure = rateLimited
-            } catch (_: Exception) {
-                controller.throwIfCancelled()
-                // 保留非 429（如 IAM 403）对下一目录及官方预置目录的回退能力
-            }
-        }
-
-        // 若当前服务账号被 IAM 限制了 models.list，确保至少返回官方预置 Gemini 目录；若全部凭据因 429 耗尽则抛出限流异常
-        if (collected.isEmpty()) {
-            if (lastRateLimitFailure != null) {
-                throw lastRateLimitFailure
-            }
-            OfficialModelCatalog.modelsForProvider(provider).forEach { model ->
-                collected[model.modelId.lowercase()] = model.copy(
-                    id = UUID.randomUUID().toString(),
-                    source = ModelSource.REMOTE,
-                )
-            }
-        }
-
-        return OfficialModelCatalog.enrich(provider, collected.values.toList())
-    }
 
     private fun modelArray(body: String, field: String): JsonArray {
         val root = try {
@@ -368,7 +224,12 @@ internal object RemoteModelFetcher {
      */
     internal fun isChatCapableModel(model: Model): Boolean {
         val id = model.modelId.lowercase()
-        if (id == "gemini-3.1-flash-image" || id == "gemini-3-pro-image" || (id.startsWith("gemini-") && id.contains("image"))) {
+        if (id == "gemini-3.1-flash-image" ||
+            id == "gemini-3-pro-image" ||
+            (id.startsWith("gemini-") && id.contains("image")) ||
+            id.contains("nano-banana") ||
+            id.contains("gemini-omni")
+        ) {
             return true
         }
         if (model.outputModalities.isNotEmpty() &&

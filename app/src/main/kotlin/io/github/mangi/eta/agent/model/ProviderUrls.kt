@@ -19,31 +19,52 @@ internal object ProviderUrls {
    fun anthropicModelsUrl(baseUrl: String): String =
        appendPath(baseUrl, "v1/models")
 
-    fun isVertexAiEndpoint(baseUrl: String): Boolean =
-        baseUrl.contains("aiplatform.googleapis.com", ignoreCase = true) ||
-            baseUrl.contains("/publishers/google/models", ignoreCase = true) ||
-            Regex("""/projects/[^/?#]+/locations/[^/?#]+""", RegexOption.IGNORE_CASE).containsMatchIn(baseUrl)
-
-    fun vertexStreamGenerateContentUrl(baseUrl: String, model: String): String =
-        VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(baseUrl, model)
-
-    fun geminiStreamGenerateContentUrl(baseUrl: String, model: String): String =
-        appendPath(baseUrl, "v1beta/models/$model:streamGenerateContent?alt=sse")
-
-    fun geminiInteractionsUrl(baseUrl: String): String =
-        appendPath(baseUrl, "interactions")
-
-    fun geminiInteractionModelUrl(baseUrl: String, model: String): String =
-        appendPath(baseUrl, "models/$model")
-
-    fun geminiModelsUrl(baseUrl: String): String {
+    fun normalizeGeminiApiBase(baseUrl: String): String {
         val normalized = normalizeBaseUrl(baseUrl)
-        return if (normalized.endsWith("/v1beta")) {
-            appendPath(normalized, "models")
+        return if (normalized.endsWith("/v1beta", ignoreCase = true) ||
+            normalized.endsWith("/v1", ignoreCase = true)
+        ) {
+            normalized
         } else {
-            appendPath(normalized, "v1beta/models")
+            appendPath(normalized, "v1beta")
         }
     }
+
+    fun geminiStreamGenerateContentUrl(baseUrl: String, model: String): String {
+        val cleanModel = model.trim().removePrefix("models/")
+        return appendPath(normalizeGeminiApiBase(baseUrl), "models/$cleanModel:streamGenerateContent?alt=sse")
+    }
+
+    fun geminiInteractionsUrl(baseUrl: String): String =
+        appendPath(normalizeGeminiApiBase(baseUrl), "interactions")
+
+    fun geminiInteractionGetUrl(baseUrl: String, interactionId: String): String {
+        val cleanId = interactionId.trim().removePrefix("/").removePrefix("interactions/")
+        return appendPath(normalizeGeminiApiBase(baseUrl), "interactions/$cleanId")
+    }
+
+    fun geminiInteractionCancelUrl(baseUrl: String, interactionId: String): String {
+        val cleanId = interactionId.trim().removePrefix("/").removePrefix("interactions/")
+        return appendPath(normalizeGeminiApiBase(baseUrl), "interactions/$cleanId/cancel")
+    }
+
+    fun geminiFileUrl(baseUrl: String, fileId: String): String {
+        val cleanId = fileId.trim().removePrefix("/").removePrefix("files/")
+        return appendPath(normalizeGeminiApiBase(baseUrl), "files/$cleanId")
+    }
+
+    fun geminiFileDownloadUrl(baseUrl: String, fileId: String): String {
+        val cleanId = fileId.trim().removePrefix("/").removePrefix("files/")
+        return appendPath(normalizeGeminiApiBase(baseUrl), "files/$cleanId:download?alt=media")
+    }
+
+    fun geminiInteractionModelUrl(baseUrl: String, model: String): String {
+        val cleanModel = model.trim().removePrefix("models/")
+        return appendPath(normalizeGeminiApiBase(baseUrl), "models/$cleanModel")
+    }
+
+    fun geminiModelsUrl(baseUrl: String): String =
+        appendPath(normalizeGeminiApiBase(baseUrl), "models")
 
     fun geminiModelsUrl(baseUrl: String, apiKey: String): String {
         val base = geminiModelsUrl(baseUrl)

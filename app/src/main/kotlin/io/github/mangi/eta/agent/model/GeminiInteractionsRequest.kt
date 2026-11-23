@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -8,11 +9,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object GeminiInteractionsRequest {
+    private val SUPPORTED_THINKING_LEVELS = setOf("minimal", "low", "medium", "high", "xhigh")
     private val protectedFields = setOf(
         "model", "input", "system_instruction", "tools", "stream", "store", "previous_interaction_id",
         "background", "agent", "agent_config", "environment", "environment_id", "webhook_config",
     )
     private val COMPACTION_EXTRA_BLOCKED_FIELDS = setOf("messages", "instructions", "system", "tool_choice")
+
+    fun usesBackgroundPolling(config: AgentModelClient.ModelConfig): Boolean =
+        GeminiModelCapabilities.isVideoGenerationModel(config.model)
 
     fun build(
         config: AgentModelClient.ModelConfig,
@@ -20,6 +25,10 @@ internal object GeminiInteractionsRequest {
         tools: JSONArray,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     ): JSONObject {
+        val isVideo = GeminiModelCapabilities.isVideoGenerationModel(config.model)
+        val isImage = GeminiModelCapabilities.isImageGenerationModel(config.model)
+        val background = usesBackgroundPolling(config)
+
         val body = JSONObject()
         if (config.extraBodyJson.isNotBlank()) {
             val extra = JSONObject(config.extraBodyJson)
@@ -35,48 +44,89 @@ internal object GeminiInteractionsRequest {
                 it.key in protectedFields || (purpose == ProviderRequestPurpose.COMPACTION && it.key in COMPACTION_EXTRA_BLOCKED_FIELDS)
             },
         )
-        body.put("model", config.model.removePrefix("models/"))
+        body.put("model", config.model.trim().removePrefix("models/"))
             .put("input", GeminiInteractionHistory.input(messages))
-            .put("stream", true)
-            .put("store", false)
+        if (background) {
+            body.put("background", true)
+                .put("store", true)
+                .put("stream", false)
+        } else {
+            body.put("stream", true)
+                .put("store", false)
+        }
         val system = (0 until messages.length()).mapNotNull { index ->
             messages.optJSONObject(index)?.takeIf { it.optString("role") == "system" }
                 ?.let { providerMessageText(it.opt("content")) }?.takeIf(String::isNotBlank)
         }.joinToString("\n\n")
         if (system.isNotBlank()) body.put("system_instruction", system)
 
-        val converted = JSONArray()
-        for (index in 0 until tools.length()) {
-            val function = tools.optJSONObject(index)?.optJSONObject("function") ?: continue
-            converted.put(JSONObject().put("type", "function")
-                .put("name", function.getString("name"))
-                .put("description", function.optString("description"))
-                .put("parameters", GeminiToolSchema.project(function.optJSONObject("parameters") ?: JSONObject().put("type", "object"))))
+        if (isVideo) {
+            if (!body.has("response_format")) {
+                body.put("response_format", JSONObject().put("type", "video"))
+            }
+        } else if (isImage) {
+            if (!body.has("response_format")) {
+                body.put(
+                    "response_format",
+                    JSONArray()
+                        .put(JSONObject().put("type", "text"))
+                        .put(JSONObject().put("type", "image")),
+                )
+            }
         }
+
+        val converted = JSONArray()
         val searchEnabled = config.usesHostedWebSearch
-        if (searchEnabled) converted.put(JSONObject().put("type", "google_search"))
-        if (converted.length() > 0) body.put("tools", converted)
+        if (!isVideo && !isImage) {
+            for (index in 0 until tools.length()) {
+                val function = tools.optJSONObject(index)?.optJSONObject("function") ?: continue
+                converted.put(JSONObject().put("type", "function")
+                    .put("name", function.getString("name"))
+                    .put("description", function.optString("description"))
+                    .put("parameters", GeminiToolSchema.project(function.optJSONObject("parameters") ?: JSONObject().put("type", "object"))))
+            }
+            if (searchEnabled) converted.put(JSONObject().put("type", "google_search"))
+            if (converted.length() > 0) body.put("tools", converted)
+        }
 
         val generation = body.optJSONObject("generation_config") ?: JSONObject()
         // 工具选择与思考档位由运行配置决定，自定义 JSON 不能绕过入口能力与开关。
         generation.remove("tool_choice")
         generation.remove("thinking_level")
         generation.remove("thinking_summaries")
-        if (purpose == ProviderRequestPurpose.COMPACTION && converted.length() > 0) {
-            generation.put("tool_choice", "none")
-        } else if (searchEnabled && tools.length() > 0) {
-            generation.put("tool_choice", "validated")
-        }
-        val effort = config.effectiveReasoningEffort
-        if (effort != ReasoningEffort.DEFAULT) {
-            require(effort != ReasoningEffort.OFF) { "当前 Gemini 模型不支持关闭思考，请选择 Default 或支持的思考档位。" }
-            require(effort.wireValue in setOf("minimal", "low", "medium", "high")) {
-                "Gemini Interactions 协议不支持所选思考档位。"
+
+        if (isVideo) {
+            if (generation.length() > 0) body.put("generation_config", generation) else body.remove("generation_config")
+        } else if (isImage) {
+            val effort = config.effectiveReasoningEffort
+            val supportsThinking = GeminiModelCapabilities.reasoningCapabilities(config.model) != null
+            if (effort != ReasoningEffort.DEFAULT && effort != ReasoningEffort.OFF) {
+                require(effort.wireValue in SUPPORTED_THINKING_LEVELS) {
+                    "Gemini Interactions 协议不支持所选思考档位。"
+                }
+                generation.put("thinking_level", effort.wireValue)
+                generation.put("thinking_summaries", "auto")
+            } else if (supportsThinking && effort == ReasoningEffort.DEFAULT) {
+                generation.put("thinking_summaries", "auto")
             }
-            generation.put("thinking_level", effort.wireValue)
+            if (generation.length() > 0) body.put("generation_config", generation) else body.remove("generation_config")
+        } else {
+            if (purpose == ProviderRequestPurpose.COMPACTION && converted.length() > 0) {
+                generation.put("tool_choice", "none")
+            } else if (searchEnabled && tools.length() > 0) {
+                generation.put("tool_choice", "validated")
+            }
+            val effort = config.effectiveReasoningEffort
+            if (effort != ReasoningEffort.DEFAULT) {
+                require(effort != ReasoningEffort.OFF) { "当前 Gemini 模型不支持关闭思考，请选择 Default 或支持的思考档位。" }
+                require(effort.wireValue in SUPPORTED_THINKING_LEVELS) {
+                    "Gemini Interactions 协议不支持所选思考档位。"
+                }
+                generation.put("thinking_level", effort.wireValue)
+            }
+            generation.put("thinking_summaries", "auto")
+            body.put("generation_config", generation)
         }
-        generation.put("thinking_summaries", "auto")
-        body.put("generation_config", generation)
         return body
     }
 }

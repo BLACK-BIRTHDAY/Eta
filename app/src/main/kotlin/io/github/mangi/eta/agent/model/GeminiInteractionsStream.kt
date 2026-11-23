@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.media.GeneratedImageStore
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.runtime.SearchSuggestionsBudget
@@ -14,13 +15,20 @@ import org.json.JSONObject
 internal class GeminiInteractionsStream(
     private val onEvent: (ProviderEvent) -> Unit,
     private val pendingSuggestions: JSONArray = JSONArray(),
+    private val mediaUriResolver: ((uri: String, mimeType: String) -> String?)? = null,
 ) {
+    private sealed class RenderedPart {
+        class Text(val item: JSONObject) : RenderedPart()
+        class Media(val markdown: String) : RenderedPart()
+    }
+
     private data class StepState(
         val index: Int,
         val step: JSONObject,
         val arguments: StringBuilder = StringBuilder(),
         var hasArgumentDelta: Boolean = false,
         var stopped: Boolean = false,
+        val renderedParts: MutableList<RenderedPart> = mutableListOf(),
     ) {
         val type: String get() = step.getString("type")
         val kind: AssistantBlockKind? get() = when (type) {
@@ -91,13 +99,37 @@ internal class GeminiInteractionsStream(
         val state = StepState(index, step)
         steps[index] = state
         when (type) {
-            "model_output", "thought" -> {
-                val field = if (type == "thought") "summary" else "content"
-                val items = step.optJSONArray(field) ?: JSONArray().also { step.put(field, it) }
+            "thought" -> {
+                val items = step.optJSONArray("summary") ?: JSONArray().also { step.put("summary", it) }
                 validateTextContents(items)
-                onEvent(ProviderEvent.BlockStart(state.kind!!, index))
+                onEvent(ProviderEvent.BlockStart(AssistantBlockKind.THINKING, index))
                 val initial = plainText(items)
-                if (initial.isNotEmpty()) onEvent(ProviderEvent.BlockDelta(state.kind!!, index, initial))
+                if (initial.isNotEmpty()) onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, index, initial))
+            }
+            "model_output" -> {
+                val incoming = step.optJSONArray("content") ?: JSONArray()
+                validateModelOutputContents(incoming)
+                val stored = JSONArray()
+                step.put("content", stored)
+                onEvent(ProviderEvent.BlockStart(AssistantBlockKind.TEXT, index))
+                for (itemIndex in 0 until incoming.length()) {
+                    val item = incoming.getJSONObject(itemIndex)
+                    when (item.getString("type")) {
+                        "text" -> {
+                            val textItem = JSONObject(item.toString())
+                            stored.put(textItem)
+                            state.renderedParts += RenderedPart.Text(textItem)
+                            val value = textItem.getString("text")
+                            if (value.isNotEmpty()) onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TEXT, index, value))
+                        }
+                        in MEDIA_TYPES -> {
+                            val markdown = resolveMediaMarkdown(item, mediaUriResolver)
+                            state.renderedParts += RenderedPart.Media(markdown)
+                            lightweightMediaStepItem(item)?.let(stored::put)
+                            onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TEXT, index, markdown))
+                        }
+                    }
+                }
             }
             "function_call" -> {
                 val id = string(step, "id")
@@ -122,22 +154,30 @@ internal class GeminiInteractionsStream(
 
     private fun delta(index: Int, delta: JSONObject) {
         val state = steps[index]?.takeUnless { it.stopped } ?: malformed()
-        when (string(delta, "type")) {
+        when (val deltaType = string(delta, "type")) {
             "text" -> {
                 requireType(state, "model_output")
                 val value = string(delta, "text", allowEmpty = true)
-                val part = lastText(state.step, "content")
+                val part = lastTextPart(state)
                 part.put("text", part.getString("text") + value)
                 onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TEXT, index, value))
             }
             "text_annotation_delta" -> {
                 requireType(state, "model_output")
                 val incoming = delta.optJSONArray("annotations") ?: malformed()
-                val part = lastText(state.step, "content")
+                val part = lastTextPart(state)
                 val annotations = part.optJSONArray("annotations") ?: JSONArray().also { part.put("annotations", it) }
                 for (item in 0 until incoming.length()) {
                     annotations.put(incoming.optJSONObject(item) ?: malformed())
                 }
+            }
+            in MEDIA_TYPES -> {
+                requireType(state, "model_output")
+                validateMediaItem(delta)
+                val markdown = resolveMediaMarkdown(delta, mediaUriResolver)
+                state.renderedParts += RenderedPart.Media(markdown)
+                lightweightMediaStepItem(delta)?.let { state.step.getJSONArray("content").put(it) }
+                onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TEXT, index, markdown))
             }
             "thought_summary" -> {
                 requireType(state, "thought")
@@ -161,7 +201,7 @@ internal class GeminiInteractionsStream(
                 onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TOOL_CALL, index, value))
             }
             "google_search_call", "google_search_result" -> {
-                requireType(state, delta.getString("type"))
+                requireType(state, deltaType)
                 validateSignature(delta)
                 val fields = if (state.type == "google_search_call") setOf("arguments", "signature")
                     else setOf("result", "is_error", "signature")
@@ -201,7 +241,7 @@ internal class GeminiInteractionsStream(
                 blockId = state.step.optString("id").ifBlank { null },
                 name = state.step.optString("name").ifBlank { null },
                 content = when (kind) {
-                    AssistantBlockKind.TEXT -> formattedText(state.step.getJSONArray("content"))
+                    AssistantBlockKind.TEXT -> formattedContent(state)
                     AssistantBlockKind.THINKING -> plainText(state.step.getJSONArray("summary"))
                     AssistantBlockKind.TOOL_CALL -> state.step.getJSONObject("arguments").toString()
                 },
@@ -215,7 +255,10 @@ internal class GeminiInteractionsStream(
         interaction.optJSONObject("usage")?.let(::mergeUsage)
         if (status == "failed" || status == "cancelled") {
             val errors = interaction.optJSONArray("errors")
-            throw AgentModelFailure.stream(errors?.optJSONObject(0) ?: JSONObject(), "Gemini 请求未成功完成。")
+            throw AgentModelFailure.stream(
+                errors?.optJSONObject(0) ?: interaction.optJSONObject("error") ?: JSONObject(),
+                "Gemini 请求未成功完成。",
+            )
         }
         if (status !in setOf("completed", "requires_action", "incomplete", "budget_exceeded")) malformed()
         // 累计用量可能先于正文到达；终态统一发布，确保展示层已有对应的正文块。
@@ -247,7 +290,7 @@ internal class GeminiInteractionsStream(
         for (state in steps.values) {
             rawSteps.put(state.step)
             when (state.type) {
-                "model_output" -> texts += formattedText(state.step.getJSONArray("content"))
+                "model_output" -> texts += formattedContent(state)
                 "thought" -> thoughts += plainText(state.step.getJSONArray("summary"))
             }
         }
@@ -268,7 +311,7 @@ internal class GeminiInteractionsStream(
     }
 
     private fun emitSuggestions(assistant: JSONObject) {
-        val textSteps = steps.values.filter { it.type == "model_output" && plainText(it.step.getJSONArray("content")).isNotBlank() }
+        val textSteps = steps.values.filter { it.type == "model_output" && hasVisibleContent(it) }
         val budget = SearchSuggestionsBudget()
         val seen = mutableSetOf<String>()
         val deferred = JSONArray()
@@ -291,19 +334,7 @@ internal class GeminiInteractionsStream(
     }
 
     private fun mergeUsage(raw: JSONObject) {
-        fun token(key: String, previous: Int?): Int? {
-            if (!raw.has(key)) return previous
-            val value = raw.opt(key) as? Number ?: malformed()
-            return value.toLong().takeIf { it in 0..Int.MAX_VALUE.toLong() && it.toDouble() == value.toDouble() }
-                ?.toInt() ?: malformed()
-        }
-        usage = AgentTokenUsage(
-            contextTokens = token("total_tokens", usage.contextTokens),
-            inputTokens = token("total_input_tokens", usage.inputTokens),
-            outputTokens = token("total_output_tokens", usage.outputTokens),
-            reasoningTokens = token("total_thought_tokens", usage.reasoningTokens),
-            cachedTokens = token("total_cached_tokens", usage.cachedTokens),
-        )
+        usage = mergeUsageSnapshot(raw, usage, strict = true)
     }
 
     private fun validateSearchResults(step: JSONObject) {
@@ -331,17 +362,52 @@ internal class GeminiInteractionsStream(
         }
     }
 
-    private fun lastText(step: JSONObject, key: String): JSONObject {
-        val items = step.getJSONArray(key)
-        return items.optJSONObject(items.length() - 1) ?: JSONObject().put("type", "text").put("text", "").also(items::put)
+    private fun validateModelOutputContents(items: JSONArray) {
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: malformed()
+            when (string(item, "type")) {
+                "text" -> string(item, "text", allowEmpty = true)
+                in MEDIA_TYPES -> validateMediaItem(item)
+                else -> malformed("GEMINI_UNSUPPORTED_OUTPUT")
+            }
+        }
     }
 
-    private fun formattedText(items: JSONArray): String = (0 until items.length()).joinToString("") {
-        val item = items.getJSONObject(it)
-        GeminiCitationFormatter.apply(item.getString("text"), item.optJSONArray("annotations") ?: JSONArray())
+    private fun validateMediaItem(item: JSONObject) {
+        if (item.has("mime_type") && item.opt("mime_type") !is String) malformed()
+        if (item.has("mimeType") && item.opt("mimeType") !is String) malformed()
+        if (item.has("data") && item.opt("data") !is String) malformed()
+        if (item.has("uri") && item.opt("uri") !is String) malformed()
     }
 
-    private fun plainText(items: JSONArray): String = (0 until items.length()).joinToString("") { items.getJSONObject(it).getString("text") }
+    private fun lastTextPart(state: StepState): JSONObject {
+        val last = state.renderedParts.lastOrNull()
+        if (last is RenderedPart.Text) return last.item
+        val part = JSONObject().put("type", "text").put("text", "")
+        state.step.getJSONArray("content").put(part)
+        state.renderedParts += RenderedPart.Text(part)
+        return part
+    }
+
+    private fun formattedContent(state: StepState): String = state.renderedParts.joinToString("") { part ->
+        when (part) {
+            is RenderedPart.Text -> GeminiCitationFormatter.apply(
+                part.item.getString("text"),
+                part.item.optJSONArray("annotations") ?: JSONArray(),
+            )
+            is RenderedPart.Media -> part.markdown
+        }
+    }
+
+    private fun hasVisibleContent(state: StepState): Boolean = state.renderedParts.any { part ->
+        when (part) {
+            is RenderedPart.Text -> part.item.optString("text").isNotBlank()
+            is RenderedPart.Media -> part.markdown.isNotBlank()
+        }
+    }
+
+    private fun plainText(items: JSONArray): String =
+        (0 until items.length()).joinToString("") { items.getJSONObject(it).getString("text") }
 
     private fun index(event: JSONObject): Int {
         val value = event.opt("index") as? Number ?: malformed()
@@ -365,17 +431,319 @@ internal class GeminiInteractionsStream(
         malformed()
     }
 
-    private fun malformed(code: String = "GEMINI_STREAM_INVALID"): Nothing =
-        throw AgentModelFailure(code, false, when (code) {
-            "GEMINI_UNSUPPORTED_OUTPUT" -> "Gemini 返回了当前不支持的输出类型。"
-            "GEMINI_SEARCH_SUGGESTIONS_LIMIT" -> "Gemini 搜索建议超过展示容量限制。"
-            else -> "Gemini 流式响应格式无效或超过容量限制。"
-        })
+    internal companion object {
+        private val MEDIA_TYPES = setOf("image", "video", "audio")
+        private val PARSEABLE_POLL_STATUSES = setOf(
+            "completed", "incomplete", "requires_action", "idle", "requires_continuation",
+        )
+        private val ERROR_POLL_STATUSES = setOf("failed", "cancelled", "budget_exceeded")
+        private const val MAX_EVENT_CHARS = 32 * 1024 * 1024
+        private const val MAX_STREAM_CHARS = 64 * 1024 * 1024
+        private const val MAX_ARGUMENT_CHARS = 1024 * 1024
+        private const val MAX_STEPS = 2048
 
-    private companion object {
-        const val MAX_EVENT_CHARS = 2 * 1024 * 1024
-        const val MAX_STREAM_CHARS = 16 * 1024 * 1024
-        const val MAX_ARGUMENT_CHARS = 1024 * 1024
-        const val MAX_STEPS = 2048
+        fun parseCompletedInteraction(
+            interaction: JSONObject,
+            onEvent: (ProviderEvent) -> Unit,
+            pendingSuggestions: JSONArray = JSONArray(),
+            mediaUriResolver: ((uri: String, mimeType: String) -> String?)? = null,
+        ): JSONObject {
+            val status = (interaction.opt("status") as? String)?.trim()?.lowercase().orEmpty()
+            if (status in ERROR_POLL_STATUSES) {
+                val errorObj = interaction.optJSONArray("errors")?.optJSONObject(0)
+                    ?: interaction.optJSONObject("error")
+                    ?: JSONObject()
+                val message = when (status) {
+                    "cancelled" -> "Gemini 后台任务已取消。"
+                    "budget_exceeded" -> "Gemini 后台任务超出执行预算。"
+                    else -> "Gemini 后台任务执行失败。"
+                }
+                throw AgentModelFailure.stream(errorObj, message)
+            }
+            if (status !in PARSEABLE_POLL_STATUSES) {
+                malformed("GEMINI_STREAM_INVALID")
+            }
+
+            val usage = interaction.optJSONObject("usage")
+                ?.let { mergeUsageSnapshot(it, AgentTokenUsage(), strict = false) }
+                ?: AgentTokenUsage()
+
+            val responseSteps = extractResponseSteps(interaction)
+            val rawSteps = JSONArray()
+            val texts = mutableListOf<String>()
+            val thoughts = mutableListOf<String>()
+            val calls = mutableListOf<JSONObject>()
+            val textBlockIndices = mutableListOf<Int>()
+            val collectedSuggestions = mutableListOf<Pair<Int, String>>()
+            var blockIndex = 0
+
+            for (step in responseSteps) {
+                when (step.optString("type")) {
+                    "thought" -> {
+                        val summaryText = extractSummaryText(step)
+                        rawSteps.put(JSONObject(step.toString()))
+                        if (summaryText.isNotEmpty()) {
+                            onEvent(ProviderEvent.BlockStart(AssistantBlockKind.THINKING, blockIndex))
+                            onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, blockIndex, summaryText))
+                            onEvent(ProviderEvent.BlockEnd(AssistantBlockKind.THINKING, blockIndex, content = summaryText))
+                            thoughts += summaryText
+                            blockIndex++
+                        }
+                    }
+                    "model_output" -> {
+                        val (rendered, lightweightStep) = renderModelOutputStep(step, mediaUriResolver)
+                        rawSteps.put(lightweightStep)
+                        if (rendered.isNotEmpty()) {
+                            onEvent(ProviderEvent.BlockStart(AssistantBlockKind.TEXT, blockIndex))
+                            onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TEXT, blockIndex, rendered))
+                            onEvent(
+                                ProviderEvent.BlockEnd(
+                                    AssistantBlockKind.TEXT,
+                                    blockIndex,
+                                    content = rendered,
+                                    replaceContent = true,
+                                )
+                            )
+                            texts += rendered
+                            textBlockIndices += blockIndex
+                            blockIndex++
+                        }
+                    }
+                    "function_call" -> {
+                        val name = step.optString("name").trim()
+                        if (name.isBlank()) continue
+                        val id = step.optString("id").ifBlank { "call_${calls.size}" }
+                        val argsObj = step.optJSONObject("arguments")
+                            ?: step.optString("arguments").takeIf { it.isNotBlank() }?.let { rawArgs ->
+                                runCatching { JSONObject(rawArgs) }.getOrNull()
+                            }
+                            ?: JSONObject()
+                        val normalizedStep = JSONObject(step.toString())
+                            .put("id", id)
+                            .put("name", name)
+                            .put("arguments", argsObj)
+                        rawSteps.put(normalizedStep)
+                        calls += JSONObject()
+                            .put("id", id)
+                            .put("type", "function")
+                            .put("function", JSONObject().put("name", name).put("arguments", argsObj.toString()))
+                        onEvent(ProviderEvent.BlockStart(AssistantBlockKind.TOOL_CALL, blockIndex, id, name))
+                        onEvent(
+                            ProviderEvent.BlockEnd(
+                                AssistantBlockKind.TOOL_CALL,
+                                blockIndex,
+                                blockId = id,
+                                name = name,
+                                content = argsObj.toString(),
+                            )
+                        )
+                        blockIndex++
+                    }
+                    "google_search_call" -> rawSteps.put(JSONObject(step.toString()))
+                    "google_search_result" -> {
+                        rawSteps.put(JSONObject(step.toString()))
+                        val results = step.optJSONArray("result")
+                        if (results != null) {
+                            for (i in 0 until results.length()) {
+                                val html = results.optJSONObject(i)?.optString("search_suggestions").orEmpty()
+                                if (html.isNotBlank() && SearchSuggestionsPayload.isValidHtml(html)) {
+                                    collectedSuggestions += (blockIndex to html)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!usage.isEmpty) onEvent(ProviderEvent.Usage(usage))
+
+            val reason = when {
+                calls.isNotEmpty() || status == "requires_action" -> "tool_calls"
+                status == "incomplete" -> "length"
+                else -> "stop"
+            }
+            val result = JSONObject()
+                .put("role", "assistant")
+                .put("content", texts.joinToString("\n"))
+                .put("finish_reason", reason)
+            if (thoughts.any(String::isNotEmpty)) {
+                result.put("reasoning_content", thoughts.joinToString("\n"))
+            }
+            if (calls.isNotEmpty()) {
+                result.put("tool_calls", JSONArray().also { arr -> calls.forEach(arr::put) })
+            }
+            if (rawSteps.length() > 0) {
+                GeminiEphemeralState.attachSteps(result, rawSteps)
+            }
+
+            val budget = SearchSuggestionsBudget()
+            val seen = mutableSetOf<String>()
+            val deferred = JSONArray()
+            fun publishSuggestion(afterBlock: Int, html: String) {
+                if (html.isBlank() || !SearchSuggestionsPayload.isValidHtml(html) || !seen.add(html)) return
+                val target = textBlockIndices.firstOrNull { it >= afterBlock } ?: textBlockIndices.lastOrNull()
+                if (!budget.accept(0, target ?: 0, html)) return
+                if (target != null) onEvent(ProviderEvent.SearchSuggestions(target, html))
+                else deferred.put(html)
+            }
+            for (index in 0 until pendingSuggestions.length()) {
+                publishSuggestion(-1, pendingSuggestions.optString(index))
+            }
+            for ((afterBlock, html) in collectedSuggestions) {
+                publishSuggestion(afterBlock, html)
+            }
+            GeminiEphemeralState.attachPendingSuggestions(result, deferred)
+            return result
+        }
+
+        private fun extractResponseSteps(interaction: JSONObject): List<JSONObject> {
+            val stepsArray = interaction.optJSONArray("steps")
+            if (stepsArray != null && stepsArray.length() > 0) {
+                val allSteps = (0 until stepsArray.length()).mapNotNull { stepsArray.optJSONObject(it) }
+                val lastInputIndex = allSteps.indexOfLast {
+                    val stepType = it.optString("type")
+                    stepType == "user_input" || stepType == "function_result"
+                }
+                val fromSteps = if (lastInputIndex >= 0) allSteps.drop(lastInputIndex + 1) else allSteps
+                if (fromSteps.isNotEmpty() || interaction.optJSONArray("outputs") == null) {
+                    return fromSteps
+                }
+            }
+            val outputsArray = interaction.optJSONArray("outputs") ?: return emptyList()
+            val coerced = mutableListOf<JSONObject>()
+            var pendingContent = JSONArray()
+            fun flushContent() {
+                if (pendingContent.length() == 0) return
+                coerced += JSONObject().put("type", "model_output").put("content", pendingContent)
+                pendingContent = JSONArray()
+            }
+            for (index in 0 until outputsArray.length()) {
+                val item = outputsArray.optJSONObject(index) ?: continue
+                when (item.optString("type")) {
+                    "thought", "function_call", "model_output", "google_search_call", "google_search_result" -> {
+                        flushContent()
+                        coerced += item
+                    }
+                    "text", in MEDIA_TYPES -> pendingContent.put(item)
+                }
+            }
+            flushContent()
+            return coerced
+        }
+
+        private fun extractSummaryText(thoughtStep: JSONObject): String {
+            val summary = thoughtStep.optJSONArray("summary") ?: return ""
+            return buildString {
+                for (index in 0 until summary.length()) {
+                    val item = summary.optJSONObject(index) ?: continue
+                    if (item.optString("type").let { it.isEmpty() || it == "text" }) {
+                        append(item.optString("text"))
+                    }
+                }
+            }
+        }
+
+        private fun renderModelOutputStep(
+            step: JSONObject,
+            mediaUriResolver: ((uri: String, mimeType: String) -> String?)?,
+        ): Pair<String, JSONObject> {
+            val storedContent = JSONArray()
+            val rendered = StringBuilder()
+            val contentArray = step.optJSONArray("content")
+            if (contentArray != null) {
+                for (index in 0 until contentArray.length()) {
+                    val item = contentArray.optJSONObject(index) ?: continue
+                    when (item.optString("type")) {
+                        "text" -> {
+                            val text = item.optString("text")
+                            val annotations = item.optJSONArray("annotations") ?: JSONArray()
+                            rendered.append(GeminiCitationFormatter.apply(text, annotations))
+                            storedContent.put(JSONObject(item.toString()))
+                        }
+                        in MEDIA_TYPES -> {
+                            rendered.append(resolveMediaMarkdown(item, mediaUriResolver))
+                            lightweightMediaStepItem(item)?.let(storedContent::put)
+                        }
+                    }
+                }
+            } else if (step.has("text")) {
+                val text = step.optString("text")
+                val annotations = step.optJSONArray("annotations") ?: JSONArray()
+                rendered.append(GeminiCitationFormatter.apply(text, annotations))
+                storedContent.put(JSONObject().put("type", "text").put("text", text))
+            }
+            val lightweight = JSONObject().put("type", "model_output").put("content", storedContent)
+            if (step.has("signature")) lightweight.put("signature", step.optString("signature"))
+            return rendered.toString() to lightweight
+        }
+
+        internal fun resolveMediaMarkdown(
+            item: JSONObject,
+            mediaUriResolver: ((uri: String, mimeType: String) -> String?)?,
+        ): String {
+            val type = item.optString("type").lowercase()
+            val mimeType = item.optString("mime_type")
+                .ifBlank { item.optString("mimeType") }
+                .ifBlank { defaultMimeType(type) }
+            val data = item.optString("data")
+            val uri = item.optString("uri")
+            val persistedUri = when {
+                data.isNotBlank() -> GeneratedImageStore.persistBase64(mimeType, data)
+                uri.isNotBlank() -> mediaUriResolver?.invoke(uri, mimeType)
+                else -> null
+            }
+            val isVideo = type == "video" || GeneratedImageStore.isVideoMedia(mimeType, persistedUri)
+            val isAudio = !isVideo && (type == "audio" || mimeType.startsWith("audio/", ignoreCase = true))
+            return when {
+                isVideo -> if (persistedUri != null) "\n\n![Generated Video]($persistedUri)\n\n" else "\n\n[Generated Video]\n\n"
+                isAudio -> if (persistedUri != null) "\n\n[Generated Audio]($persistedUri)\n\n" else "\n\n[Generated Audio]\n\n"
+                else -> if (persistedUri != null) "\n\n![Generated Image]($persistedUri)\n\n" else "\n\n[Generated Image]\n\n"
+            }
+        }
+
+        private fun lightweightMediaStepItem(item: JSONObject): JSONObject? {
+            val uri = item.optString("uri")
+            if (uri.isBlank()) return null
+            val type = item.optString("type")
+            val mimeType = item.optString("mime_type").ifBlank { item.optString("mimeType") }
+            return JSONObject().put("type", type).put("uri", uri).apply {
+                if (mimeType.isNotBlank()) put("mime_type", mimeType)
+            }
+        }
+
+        private fun defaultMimeType(type: String): String = when (type) {
+            "video" -> "video/mp4"
+            "audio" -> "audio/wav"
+            else -> "image/png"
+        }
+
+        private fun mergeUsageSnapshot(
+            raw: JSONObject,
+            current: AgentTokenUsage,
+            strict: Boolean,
+        ): AgentTokenUsage {
+            fun token(key: String, previous: Int?): Int? {
+                if (!raw.has(key)) return previous
+                val value = raw.opt(key) as? Number ?: if (strict) malformed() else return previous
+                val parsed = value.toLong()
+                    .takeIf { it in 0..Int.MAX_VALUE.toLong() && it.toDouble() == value.toDouble() }
+                    ?.toInt()
+                return parsed ?: if (strict) malformed() else previous
+            }
+            return AgentTokenUsage(
+                contextTokens = token("total_tokens", current.contextTokens),
+                inputTokens = token("total_input_tokens", current.inputTokens),
+                outputTokens = token("total_output_tokens", current.outputTokens),
+                reasoningTokens = token("total_thought_tokens", current.reasoningTokens),
+                cachedTokens = token("total_cached_tokens", current.cachedTokens),
+            )
+        }
+
+        private fun malformed(code: String = "GEMINI_STREAM_INVALID"): Nothing =
+            throw AgentModelFailure(code, false, when (code) {
+                "GEMINI_UNSUPPORTED_OUTPUT" -> "Gemini 返回了当前不支持的输出类型。"
+                "GEMINI_SEARCH_SUGGESTIONS_LIMIT" -> "Gemini 搜索建议超过展示容量限制。"
+                else -> "Gemini 流式响应格式无效或超过容量限制。"
+            })
     }
 }

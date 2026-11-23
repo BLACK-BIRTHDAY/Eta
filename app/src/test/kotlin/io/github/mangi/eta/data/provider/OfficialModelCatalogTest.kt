@@ -69,6 +69,8 @@ class OfficialModelCatalogTest {
             Model(id = "m1-legacy", modelId = "gemini-3.8-flash-tiered", displayName = ""),
             Model(id = "m2", modelId = "gemini-3.1-flash-image", displayName = ""),
             Model(id = "m3", modelId = "gemini-3-pro-image", displayName = ""),
+            Model(id = "m4", modelId = "gemini-omni-1.2-flash", displayName = ""),
+            Model(id = "m5", modelId = "gemini-4-hydrogen", displayName = ""),
         )
         val enriched = OfficialModelCatalog.enrich(io.github.mangi.eta.data.model.ProviderSourceTypes.GEMINI, rawModels).associateBy { it.modelId }
 
@@ -89,13 +91,39 @@ class OfficialModelCatalogTest {
         val flashImage = enriched.getValue("gemini-3.1-flash-image")
         assertEquals(128_000, flashImage.contextWindow)
         assertFalse(flashImage.toolCall == true)
-        assertFalse(flashImage.reasoning == true)
+        assertTrue(flashImage.reasoning == true)
+        assertEquals(
+            listOf(io.github.mangi.eta.data.model.ReasoningEffort.MINIMAL, io.github.mangi.eta.data.model.ReasoningEffort.HIGH),
+            requireNotNull(flashImage.reasoningCapabilities).supportedEfforts,
+        )
         assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), flashImage.outputModalities)
 
         val proImage = enriched.getValue("gemini-3-pro-image")
         assertEquals(128_000, proImage.contextWindow)
         assertFalse(proImage.toolCall == true)
         assertFalse(proImage.reasoning == true)
+        assertNull(proImage.reasoningCapabilities)
         assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), proImage.outputModalities)
+
+        val omniVideo = enriched.getValue("gemini-omni-1.2-flash")
+        assertEquals(128_000, omniVideo.contextWindow)
+        assertFalse(omniVideo.toolCall == true)
+        assertFalse(omniVideo.reasoning == true)
+        assertNull(omniVideo.reasoningCapabilities)
+        assertEquals(listOf("video"), omniVideo.outputModalities)
+
+        val hydrogen = enriched.getValue("gemini-4-hydrogen")
+        assertEquals(1_048_576, hydrogen.contextWindow)
+        assertTrue(hydrogen.toolCall == true)
+        assertTrue(hydrogen.reasoning == true)
+        assertEquals(
+            listOf(
+                io.github.mangi.eta.data.model.ReasoningEffort.LOW,
+                io.github.mangi.eta.data.model.ReasoningEffort.MEDIUM,
+                io.github.mangi.eta.data.model.ReasoningEffort.HIGH,
+                io.github.mangi.eta.data.model.ReasoningEffort.XHIGH,
+            ),
+            requireNotNull(hydrogen.reasoningCapabilities).supportedEfforts,
+        )
     }
 }

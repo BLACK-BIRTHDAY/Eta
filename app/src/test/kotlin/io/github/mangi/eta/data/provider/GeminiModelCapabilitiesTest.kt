@@ -72,16 +72,56 @@ class GeminiModelCapabilitiesTest {
     }
 
     @Test
-    fun searchCapabilitiesRequireConfirmedModelIdentity() {
+    fun searchCapabilitiesCoverModernGeminiExcludingMediaAndSpecializedModels() {
         for (id in listOf(
-            "gemini-4-carbon", "gemini-4-argon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-4-argon",
+            "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite",
             "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-3-pro-preview",
+            "gemini-4-unknown",
         )) {
-            assertTrue(GeminiModelCapabilities.supportsHostedSearch(" models/$id "))
+            assertTrue(id, GeminiModelCapabilities.supportsHostedSearch(" models/$id "))
         }
-        for (id in listOf("gemini-4-unknown", "gemini-3.8-flash-tts", "gemini-3.8-live", "gemini-2.5-pro")) {
-            assertFalse(GeminiModelCapabilities.supportsHostedSearch(id))
-            assertNull(GeminiModelCapabilities.reasoningCapabilities(id))
+        for (id in listOf(
+            "gemini-3.8-flash-tts", "gemini-3.8-live", "gemini-2.5-pro", "gemini-unknown",
+            "gemini-3.1-flash-image", "gemini-nano-banana-2.1", "gemini-omni-1.2-flash", "veo-3.0-generate",
+        )) {
+            assertFalse(id, GeminiModelCapabilities.supportsHostedSearch(id))
+        }
+        assertNull(GeminiModelCapabilities.reasoningCapabilities("gemini-4-unknown"))
+        assertNull(GeminiModelCapabilities.reasoningCapabilities("gemini-2.5-pro"))
+    }
+
+    @Test
+    fun gemini4XHighAndMediaModelClassificationCapabilitiesMatchSpec() {
+        assertTrue(ReasoningEffort.XHIGH in GeminiModelCapabilities.configurableEfforts)
+        for (id in listOf("gemini-4-hydrogen", "gemini-4-neon")) {
+            val caps = requireNotNull(GeminiModelCapabilities.reasoningCapabilities(id))
+            assertEquals(
+                listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH, ReasoningEffort.XHIGH),
+                caps.supportedEfforts,
+            )
+            assertEquals(ReasoningEffort.HIGH, caps.defaultEffort)
+            assertTrue(caps.mandatory)
+            assertFalse(GeminiModelCapabilities.isMediaGenerationModel(id))
+        }
+
+        val banana = requireNotNull(GeminiModelCapabilities.reasoningCapabilities("gemini-nano-banana-2.1"))
+        assertEquals(listOf(ReasoningEffort.MINIMAL, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH), banana.supportedEfforts)
+        assertEquals(ReasoningEffort.MEDIUM, banana.defaultEffort)
+
+        for (id in listOf("gemini-3.1-flash-lite-image", "gemini-3.1-flash-image")) {
+            val caps = requireNotNull(GeminiModelCapabilities.reasoningCapabilities(id))
+            assertEquals(listOf(ReasoningEffort.MINIMAL, ReasoningEffort.HIGH), caps.supportedEfforts)
+            assertEquals(ReasoningEffort.MINIMAL, caps.defaultEffort)
+            assertTrue(GeminiModelCapabilities.isImageGenerationModel(id))
+            assertFalse(GeminiModelCapabilities.isVideoGenerationModel(id))
+            assertTrue(GeminiModelCapabilities.isMediaGenerationModel(id))
+        }
+
+        for (id in listOf("models/gemini-omni-1.2-flash", "omni-flash-preview", "veo-3.0")) {
+            assertTrue(id, GeminiModelCapabilities.isVideoGenerationModel(id))
+            assertFalse(id, GeminiModelCapabilities.isImageGenerationModel(id))
+            assertTrue(id, GeminiModelCapabilities.isMediaGenerationModel(id))
         }
     }
 }

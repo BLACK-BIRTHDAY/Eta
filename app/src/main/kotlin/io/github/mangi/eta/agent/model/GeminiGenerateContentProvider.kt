@@ -4,7 +4,6 @@ import io.github.mangi.eta.agent.media.GeneratedImageStore
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.runtime.SearchSuggestionsPayload
-import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import java.io.BufferedReader
@@ -18,7 +17,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object GeminiGenerateContentProvider : AgentProviderClient {
-    private const val MAX_ERROR_CHARS = 600
     internal const val MAX_THOUGHT_SIGNATURE_CHARS = 65_536
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val COMPACTION_PROTECTED_FIELDS = setOf(
@@ -31,7 +29,10 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
     )
 
     private fun isValidThoughtSignature(sig: String): Boolean =
-        sig.isNotBlank() && sig != "skip_thought_signature_validator" && sig.length <= MAX_THOUGHT_SIGNATURE_CHARS
+        sig.isNotBlank() && sig.length <= MAX_THOUGHT_SIGNATURE_CHARS
+
+    private fun isOfficialGoogleBaseUrl(baseUrl: String): Boolean =
+        baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
 
     override val id: String = "gemini_generate_content"
 
@@ -50,26 +51,10 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         request: ProviderRequest,
         runController: AgentRunController,
         onEvent: (ProviderEvent) -> Unit
-    ): ProviderResponse = completeWithWait(
-        request = request,
-        runController = runController,
-        onEvent = onEvent,
-    )
-
-    internal fun completeWithWait(
-        request: ProviderRequest,
-        runController: AgentRunController,
-        waitDelay: (Long) -> Unit = { runController.awaitRetryDelay(it) },
-        onEvent: (ProviderEvent) -> Unit,
     ): ProviderResponse {
         val config = request.effectiveConfig
         val effectiveTools = request.effectiveTools
-        val isServiceAccount = VertexAiServiceAccountAuth.looksLikeServiceAccountJson(config.apiKey)
-        val isVertexBaseUrl = config.baseUrl.contains("aiplatform.googleapis.com", ignoreCase = true) ||
-            config.baseUrl.contains("/publishers/google/models", ignoreCase = true) ||
-            Regex("""/projects/[^/?#]+/locations/[^/?#]+""", RegexOption.IGNORE_CASE).containsMatchIn(config.baseUrl)
-        val fallbackSignature = extractLatestSignature(request.messages)
-        val isOfficialGoogle = config.baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
+        val isOfficialGoogle = isOfficialGoogleBaseUrl(config.baseUrl)
 
         var currentCall: okhttp3.Call? = null
         val binding = runController.register { currentCall?.cancel() }
@@ -77,142 +62,7 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             runController.throwIfCancelled()
             onEvent(ProviderEvent.RequestStarted)
 
-            var ignoreThoughtSignatures = false
-            var ignoreHostedWebSearch = false
-
-            fun executeAttempt(url: String, headers: Headers): VertexRotationOutcome<ProviderResponse> {
-                for (attempt in 0..2) {
-                    val payload = buildRequestJson(
-                        config = config,
-                        messages = request.messages,
-                        tools = effectiveTools,
-                        fallbackSignature = if (ignoreThoughtSignatures) null else fallbackSignature,
-                        ignoreThoughtSignatures = ignoreThoughtSignatures,
-                        ignoreHostedWebSearch = ignoreHostedWebSearch,
-                        purpose = request.purpose,
-                    )
-                    val httpRequest = Request.Builder()
-                        .url(url)
-                        .headers(headers)
-                        .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-                        .build()
-
-                    val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
-                    currentCall = call
-
-                    var shouldRetry = false
-                    var failureToThrow: Throwable? = null
-                    var rateLimitedOutcome: VertexRotationOutcome.RateLimited429? = null
-                    var successfulResponse: ProviderResponse? = null
-
-                    call.execute().use { response ->
-                        onEvent(ProviderEvent.ResponseHeaders(response.code))
-                        runController.throwIfCancelled()
-                        if (!response.isSuccessful) {
-                            val errorBody = response.peekBody(16_384).string()
-                            if (response.code == 429) {
-                                rateLimitedOutcome = VertexRotationOutcome.RateLimited429 {
-                                    AgentModelFailure.http(429, errorBody, includeParameterDetails = true)
-                                }
-                            } else {
-                                val canRetry = attempt < 2
-                                val isThoughtSignatureError = response.code == 400 && (
-                                    errorBody.contains("thought signature", ignoreCase = true) ||
-                                    errorBody.contains("thought_signature", ignoreCase = true)
-                                )
-                                val isHostedSearchMixError = response.code == 400 && (
-                                    errorBody.contains("include_server_side_tool_invocations", ignoreCase = true) ||
-                                    errorBody.contains("Built-in tools", ignoreCase = true)
-                                )
-                                if (canRetry && !ignoreThoughtSignatures && isThoughtSignatureError) {
-                                    ignoreThoughtSignatures = true
-                                    shouldRetry = true
-                                } else if (canRetry && !ignoreHostedWebSearch && isHostedSearchMixError) {
-                                    ignoreHostedWebSearch = true
-                                    shouldRetry = true
-                                } else {
-                                    failureToThrow = AgentModelFailure.http(response.code, errorBody, includeParameterDetails = true)
-                                }
-                            }
-                        } else {
-                            val assistant = readStreamingAssistantMessage(
-                                response.body.byteStream(),
-                                runController,
-                                onEvent,
-                                if (ignoreThoughtSignatures) null else fallbackSignature
-                            )
-                            onEvent(ProviderEvent.Completed(assistant.optString("finish_reason").ifBlank { null }))
-                            successfulResponse = ProviderResponse(assistant)
-                        }
-                    }
-
-                    if (successfulResponse != null) {
-                        return VertexRotationOutcome.Success(successfulResponse)
-                    }
-                    if (rateLimitedOutcome != null) {
-                        return rateLimitedOutcome
-                    }
-                    if (shouldRetry) {
-                        runController.throwIfCancelled()
-                        continue
-                    }
-                    if (failureToThrow != null) {
-                        throw failureToThrow
-                    }
-                }
-                error("Unreachable: loop completed without response or exception")
-            }
-
-            if (isServiceAccount) {
-                val pool = VertexAiServiceAccountAuth.parseServiceAccountPool(config.apiKey)
-                val poolKey = VertexCredentialRotation.poolKey(config.providerId, pool)
-                return VertexCredentialRotation.executeWithRotation(
-                    poolKey = poolKey,
-                    pool = pool,
-                    checkCancelled = { runController.throwIfCancelled() },
-                    waitDelay = waitDelay,
-                    exhaustedFailure = { poolSize, _ ->
-                        AgentModelFailure(
-                            code = "HTTP_429",
-                            retryable = false,
-                            message = "所有 $poolSize 个 Vertex AI 服务账号凭据均连续触发限流（HTTP 429），已全部轮换尝试仍未恢复。",
-                        )
-                    },
-                    onRotated = { _, to, poolSize ->
-                        runCatching {
-                            AndroidAgentLogger.info(
-                                "Vertex credential rotated: poolSize=$poolSize projectId=${to.credentials.projectId}"
-                            )
-                        }
-                    },
-                ) { activeEntry ->
-                    val credentials = activeEntry.credentials
-                    val url = VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
-                        baseUrl = config.baseUrl,
-                        model = config.model,
-                        credentials = credentials,
-                    )
-                    val accessToken = VertexAiServiceAccountAuth.getAccessToken(credentials)
-                    val headers = Headers.Builder()
-                        .add("Accept", "text/event-stream")
-                        .add("Authorization", "Bearer $accessToken")
-                        .add("x-goog-user-project", credentials.projectId)
-                        .add("X-Session-Id", request.sessionId)
-                        .apply { CustomHeaderFilter.mergeInto(this, config.customHeaders) }
-                        .build()
-                    executeAttempt(url, headers)
-                }
-            }
-
-            val url = if (isVertexBaseUrl) {
-                VertexAiServiceAccountAuth.buildStreamGenerateContentUrl(
-                    baseUrl = config.baseUrl,
-                    model = config.model,
-                    credentials = null,
-                )
-            } else {
-                ProviderUrls.geminiStreamGenerateContentUrl(config.baseUrl, config.model)
-            }
+            val url = ProviderUrls.geminiStreamGenerateContentUrl(config.baseUrl, config.model)
             val headers = Headers.Builder()
                 .add("Accept", "text/event-stream")
                 .apply {
@@ -226,9 +76,36 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                     CustomHeaderFilter.mergeInto(this, config.customHeaders)
                 }
                 .build()
-            return when (val outcome = executeAttempt(url, headers)) {
-                is VertexRotationOutcome.Success -> outcome.value
-                is VertexRotationOutcome.RateLimited429 -> throw outcome.createFailure()
+
+            val payload = buildRequestJson(
+                config = config,
+                messages = request.messages,
+                tools = effectiveTools,
+                purpose = request.purpose,
+            )
+            val httpRequest = Request.Builder()
+                .url(url)
+                .headers(headers)
+                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
+            val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
+            currentCall = call
+
+            call.execute().use { response ->
+                onEvent(ProviderEvent.ResponseHeaders(response.code))
+                runController.throwIfCancelled()
+                if (!response.isSuccessful) {
+                    val errorBody = response.peekBody(16_384).string()
+                    throw AgentModelFailure.http(response.code, errorBody, includeParameterDetails = true)
+                }
+                val assistant = readStreamingAssistantMessage(
+                    stream = response.body.byteStream(),
+                    runController = runController,
+                    onEvent = onEvent,
+                )
+                onEvent(ProviderEvent.Completed(assistant.optString("finish_reason").ifBlank { null }))
+                return ProviderResponse(assistant)
             }
         } catch (throwable: Throwable) {
             runCatching { runController.throwIfCancelled() }
@@ -246,14 +123,16 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         messages: JSONArray = JSONArray(),
         tools: JSONArray = JSONArray(),
         fallbackSignature: String? = null,
-        ignoreThoughtSignatures: Boolean = false,
-        ignoreHostedWebSearch: Boolean = false,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     ): JSONObject {
         val contents = JSONArray()
         val systemParts = mutableListOf<String>()
+        val isOfficialGoogle = isOfficialGoogleBaseUrl(config.baseUrl)
+        val isImageGenerationModel = GeminiModelCapabilities.isImageGenerationModel(config.model)
+        val isMediaGenerationModel = GeminiModelCapabilities.isMediaGenerationModel(config.model)
 
-        if (config.thinkingEnabled &&
+        if (!isMediaGenerationModel &&
+            config.thinkingEnabled &&
             (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION)
         ) {
             systemParts.add(
@@ -266,26 +145,37 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             )
         }
 
-        // 1. Build toolNamesById from all assistant messages
+        // 1. Build toolNamesById and serverFunctionCallIds from assistant messages
         val toolNamesById = mutableMapOf<String, String>()
+        val serverFunctionCallIds = mutableSetOf<String>()
         for (i in 0 until messages.length()) {
             val msg = messages.optJSONObject(i) ?: continue
-            val rawCalls = msg.optJSONArray("tool_calls") ?: continue
-            for (j in 0 until rawCalls.length()) {
-                val call = rawCalls.optJSONObject(j) ?: continue
-                val id = call.optString("id")
-                val fnName = call.optJSONObject("function")?.optString("name")
-                if (id.isNotBlank() && !fnName.isNullOrBlank()) {
-                    toolNamesById[id] = fnName
+            val rawCalls = msg.optJSONArray("tool_calls")
+            if (rawCalls != null) {
+                for (j in 0 until rawCalls.length()) {
+                    val call = rawCalls.optJSONObject(j) ?: continue
+                    val id = call.optString("id")
+                    val fnName = call.optJSONObject("function")?.optString("name")
+                    if (id.isNotBlank() && !fnName.isNullOrBlank()) {
+                        toolNamesById[id] = fnName
+                    }
+                }
+            }
+            val nativeParts = GeminiEphemeralState.contentParts(msg)
+            if (nativeParts != null) {
+                for (j in 0 until nativeParts.length()) {
+                    val fnCall = nativeParts.optJSONObject(j)?.optJSONObject("functionCall") ?: continue
+                    val serverId = fnCall.optString("id").trim()
+                    if (serverId.isNotEmpty()) {
+                        serverFunctionCallIds += serverId
+                        val fnName = fnCall.optString("name")
+                        if (fnName.isNotBlank()) {
+                            toolNamesById.putIfAbsent(serverId, fnName)
+                        }
+                    }
                 }
             }
         }
-
-        val isServiceAccount = VertexAiServiceAccountAuth.looksLikeServiceAccountJson(config.apiKey)
-        val isVertexEndpoint = isServiceAccount ||
-            config.baseUrl.contains("aiplatform.googleapis.com", ignoreCase = true) ||
-            config.baseUrl.contains("/publishers/google/models", ignoreCase = true) ||
-            Regex("""/projects/[^/?#]+/locations/[^/?#]+""", RegexOption.IGNORE_CASE).containsMatchIn(config.baseUrl)
 
         // 2. Group into alternating user and model turns
         var currentRole: String? = null
@@ -311,13 +201,7 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             }
         }
 
-        var runningSignature: String? = if (ignoreThoughtSignatures) {
-            null
-        } else {
-            fallbackSignature?.takeIf {
-                config.model.isBlank() || isCompatibleThoughtSignature(it, isVertexEndpoint, config.model)
-            }
-        }
+        var runningSignature: String? = fallbackSignature?.takeIf(::isValidThoughtSignature)
         for (index in 0 until messages.length()) {
             val message = messages.optJSONObject(index) ?: continue
             val role = message.optString("role")
@@ -327,11 +211,10 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                     if (text.isNotBlank()) systemParts.add(text)
                 }
                 "user" -> {
-                    // 当上一条是 tool (functionResponse) 且紧接着因为超时/重试中断后用户输入新指令（如“继续”），
-                    // 若将 user text 与 functionResponse 合并进同一个 user turn，Vertex AI 会把整条视为纯粹的
-                    // 工具返回并报 400: "Requests ending with a model turn are not supported."。
-                    // 因此需要在 functionResponse 与后续新 user 消息之间插入过渡 model turn。
-                    if (currentRole == "user" && hasFunctionResponsePart(currentParts)) {
+                    val isObservation = message.optBoolean("_eta_observation")
+                    // 瞬时工具观察图片（_eta_observation=true）直接附着在同一个 user turn 内紧跟 functionResponse，
+                    // 避免插入无签名的伪造 model turn；仅在中断后的真实新用户输入紧跟 functionResponse 时插入过渡 model turn。
+                    if (!isObservation && currentRole == "user" && hasFunctionResponsePart(currentParts)) {
                         flushCurrentTurn()
                         contents.put(
                             JSONObject()
@@ -351,22 +234,14 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                     }
                 }
                 "assistant" -> {
-                    val ownSig = if (ignoreThoughtSignatures) {
-                        null
-                    } else {
-                        extractThoughtSignature(message)?.takeIf {
-                            config.model.isBlank() || isCompatibleThoughtSignature(it, isVertexEndpoint, config.model)
-                        }
-                    }
+                    val ownSig = extractThoughtSignature(message)
                     if (!ownSig.isNullOrBlank()) {
                         runningSignature = ownSig
                     }
                     val parts = convertAssistantContent(
                         message = message,
                         sessionFallbackSig = runningSignature,
-                        isVertexEndpoint = isVertexEndpoint,
-                        ignoreThoughtSignatures = ignoreThoughtSignatures,
-                        model = config.model,
+                        isOfficialGoogle = isOfficialGoogle,
                     )
                     if (parts.length() > 0) {
                         ensureTurn("model")
@@ -383,14 +258,15 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                     val responseObj = runCatching { JSONObject(contentStr) }.getOrElse {
                         JSONObject().put("output", contentStr)
                     }
-                    currentParts.put(
-                        JSONObject().put(
-                            "functionResponse",
-                            JSONObject()
-                                .put("name", name)
-                                .put("response", responseObj)
-                        )
-                    )
+                    val fnResponse = JSONObject()
+                        .put("name", name)
+                        .put("response", responseObj)
+                        .also { obj ->
+                            if (callId.isNotBlank() && callId in serverFunctionCallIds) {
+                                obj.put("id", callId)
+                            }
+                        }
+                    currentParts.put(JSONObject().put("functionResponse", fnResponse))
                 }
             }
         }
@@ -420,23 +296,19 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         }
 
         val generationConfig = JSONObject()
-        val isImageGenerationModel = config.model.contains("image", ignoreCase = true) ||
-            config.model.contains("nano-banana", ignoreCase = true)
 
-        if (!isImageGenerationModel) {
+        if (!isMediaGenerationModel) {
             val thinkingConfig = buildThinkingConfig(config)
             generationConfig.put("thinkingConfig", thinkingConfig)
         }
-        // 若是生图模型（modelId 含 image / nano-banana）：
         if (isImageGenerationModel) {
             generationConfig.put("responseModalities", JSONArray().put("TEXT").put("IMAGE"))
-            generationConfig.put("imageConfig", JSONObject().apply {
-                put("aspectRatio", "1:1")
-                // Vertex AI (aiplatform.googleapis.com) 的 imageConfig 不支持 outputMimeType 字段，传了会报 400
-                if (!isVertexEndpoint) {
-                    put("outputMimeType", "image/png")
-                }
-            })
+            generationConfig.put(
+                "imageConfig",
+                JSONObject()
+                    .put("aspectRatio", "1:1")
+                    .put("outputMimeType", "image/png"),
+            )
         }
 
         return JSONObject()
@@ -449,9 +321,8 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                         JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system)))
                     )
                 }
-                val isOfficialGoogle = config.baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
                 val toolsArray = JSONArray()
-                if (!isImageGenerationModel) {
+                if (!isMediaGenerationModel) {
                     when {
                         purpose == ProviderRequestPurpose.COMPACTION -> {
                             val converted = convertTools(tools)
@@ -472,7 +343,7 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                         purpose.allowsTools -> {
                             val converted = convertTools(tools)
                             converted?.let { toolsArray.put(it) }
-                            if (config.hostedWebSearchEnabled && !ignoreHostedWebSearch && !hasGoogleSearchTool(toolsArray)) {
+                            if (config.usesHostedWebSearch && !hasGoogleSearchTool(toolsArray)) {
                                 if (toolsArray.length() == 0 || isOfficialGoogle) {
                                     toolsArray.put(JSONObject().put("google_search", JSONObject()))
                                 }
@@ -535,18 +406,6 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         return null
     }
 
-    private fun extractLatestSignature(messages: JSONArray): String? {
-        var latest: String? = null
-        for (i in 0 until messages.length()) {
-            val msg = messages.optJSONObject(i) ?: continue
-            val sig = extractThoughtSignature(msg)
-            if (!sig.isNullOrBlank()) {
-                latest = sig
-            }
-        }
-        return latest
-    }
-
     private fun hasFunctionResponsePart(parts: JSONArray): Boolean {
         for (i in 0 until parts.length()) {
             val part = parts.optJSONObject(i) ?: continue
@@ -560,21 +419,20 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
     internal fun convertAssistantContent(
         message: JSONObject,
         sessionFallbackSig: String? = null,
-        isVertexEndpoint: Boolean = false,
-        ignoreThoughtSignatures: Boolean = false,
-        model: String = "",
+        isOfficialGoogle: Boolean = false,
     ): JSONArray {
-        val parts = JSONArray()
-
-        // 1. 提取当前轮次真实有效签名；多步工具调用中若当前轮次未生成新签名，无缝继承前序有效签名
-        val rawSig = if (ignoreThoughtSignatures) {
-            null
-        } else {
-            val s = extractThoughtSignature(message) ?: sessionFallbackSig
-            s?.takeIf { model.isBlank() || isCompatibleThoughtSignature(it, isVertexEndpoint, model) }
+        // 同轮官方 Google 响应严格按原始 parts 原样回传（完整保真 toolCall/toolResponse/functionCall/每 part 签名与顺序）
+        if (isOfficialGoogle) {
+            val preserved = GeminiEphemeralState.contentParts(message)
+            if (preserved != null && preserved.length() > 0) {
+                return JSONArray(preserved.toString())
+            }
         }
 
-        // 2. 还原历史思考块（对齐 Google 官方规范：思考块本身不带签名）
+        val parts = JSONArray()
+        val rawSig = extractThoughtSignature(message) ?: sessionFallbackSig?.takeIf(::isValidThoughtSignature)
+
+        // 1. 还原历史思考块（思考块本身不带签名）
         val reasoning = message.optString("reasoning")
             .ifBlank { message.optString("reasoning_content") }
         if (reasoning.isNotBlank()) {
@@ -587,13 +445,25 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
 
         val toolCalls = message.optJSONArray("tool_calls")
         val hasToolCalls = toolCalls != null && toolCalls.length() > 0
+        val rawText = providerMessageText(message.opt("content"))
+            .takeIf { it.isNotBlank() && it != "null" }
+        val textPart = rawText?.let { raw ->
+            val text = GeneratedImageStore.sanitizeMarkdownImagesForContext(raw)
+            JSONObject().put("text", text).also { obj ->
+                if (!hasToolCalls && !rawSig.isNullOrBlank()) {
+                    obj.put("thoughtSignature", rawSig)
+                }
+            }
+        }
 
-        // 3. 权威锚点保真与顺序对齐：
-        // 【关键】Google 铁律：有 functionCall 时，签名必须挂在首个 functionCall 上！
-        // 若先放 text，网关 v4.8.4 会误将 text 判为唯一锚点，把签名挂在 text 上并暴力清空 functionCall 的签名，
-        // 从而引发 Google 400: "Function call is missing a thought_signature in functionCall parts"。
-        // 因此当存在 tool_calls 时，必须优先注入 functionCall，确保首个非思考 Part 即为带有签名的 functionCall！
+        // 官方接口无同轮原始 parts 时（如数据库恢复的历史回合），保持自然顺序 [thought, text, functionCall]；
+        // 第三方代理网关保留 functionCall 置前锚点策略，避免干扰第三方网关的签名挂靠逻辑。
+        if (isOfficialGoogle && textPart != null) {
+            parts.put(textPart)
+        }
+
         if (hasToolCalls) {
+            var firstTcSig: String? = null
             for (index in 0 until toolCalls.length()) {
                 val toolCall = toolCalls.optJSONObject(index) ?: continue
                 val function = toolCall.optJSONObject("function") ?: continue
@@ -603,58 +473,28 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                 val fnCallObj = JSONObject().put("name", name).put("args", args)
                 val partObj = JSONObject().put("functionCall", fnCallObj)
 
-                val tcSig = if (ignoreThoughtSignatures) {
-                    "skip_thought_signature_validator".takeIf { isVertexEndpoint && index == 0 }
-                } else {
-                    val directTcSig = toolCall.optString("thoughtSignature")
-                        .ifBlank { toolCall.optString("thought_signature") }
-                        .takeIf(::isValidThoughtSignature)
-                        ?.takeIf { model.isBlank() || isCompatibleThoughtSignature(it, isVertexEndpoint, model) }
+                val directTcSig = toolCall.optString("thoughtSignature")
+                    .ifBlank { toolCall.optString("thought_signature") }
+                    .takeIf(::isValidThoughtSignature)
 
-                    directTcSig
-                        ?: rawSig
-                        ?: "skip_thought_signature_validator".takeIf { isVertexEndpoint && index == 0 }
-                }
-
-                // 首个 functionCall 作为权威锚点，必须携带真实签名（自身或继承）或豁免哨兵
-                if (!tcSig.isNullOrBlank() && index == 0) {
-                    partObj.put("thoughtSignature", tcSig)
+                if (index == 0) {
+                    val tcSig = directTcSig ?: rawSig
+                    firstTcSig = tcSig
+                    if (!tcSig.isNullOrBlank()) {
+                        partObj.put("thoughtSignature", tcSig)
+                    }
+                } else if (isOfficialGoogle && !directTcSig.isNullOrBlank() && directTcSig != firstTcSig) {
+                    partObj.put("thoughtSignature", directTcSig)
                 }
                 parts.put(partObj)
             }
         }
 
-        // 4. 普通文本：
-        // 若无工具调用，普通文本即为权威锚点，携带签名；
-        // 若有工具调用，普通文本作为动作意图附注排在工具调用之后，不抢占锚点位置。
-        val rawText = providerMessageText(message.opt("content"))
-            .takeIf { it.isNotBlank() && it != "null" }
-        if (rawText != null) {
-            val text = GeneratedImageStore.sanitizeMarkdownImagesForContext(rawText)
-            val textPart = JSONObject().put("text", text)
-            if (!hasToolCalls && !ignoreThoughtSignatures && !rawSig.isNullOrBlank()) {
-                textPart.put("thoughtSignature", rawSig)
-            }
+        if (!isOfficialGoogle && textPart != null) {
             parts.put(textPart)
         }
 
         return parts
-    }
-
-    internal fun isCompatibleThoughtSignature(
-        sig: String,
-        isVertexEndpoint: Boolean,
-        model: String,
-    ): Boolean {
-        val trimmed = sig.trim()
-        if (!isValidThoughtSignature(trimmed)) return false
-        val canonicalModel = VertexAiServiceAccountAuth.normalizeVertexModelId(model).lowercase()
-        val isVertexGemini4 = isVertexEndpoint && (canonicalModel.startsWith("gemini-4") || canonicalModel.contains("gemini-4"))
-        return if (isVertexGemini4) {
-            trimmed.startsWith("AY89a1")
-        } else {
-            !trimmed.startsWith("AY89a1")
-        }
     }
 
     private fun convertImageBlock(block: JSONObject): JSONObject? {
@@ -779,15 +619,15 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         stream: InputStream,
         runController: AgentRunController,
         onEvent: (ProviderEvent) -> Unit,
-        fallbackSignature: String? = null,
     ): JSONObject {
         val fullText = StringBuilder()
         val fullReasoning = StringBuilder()
+        val rawParts = JSONArray()
         val toolCalls = JSONArray()
         val seenSuggestions = mutableSetOf<String>()
         val pendingSuggestions = JSONArray()
         val citationAnnotations = JSONArray()
-        var turnThoughtSignature: String = fallbackSignature.orEmpty()
+        var turnThoughtSignature = ""
         var finishReason: String? = null
         var usage: AgentTokenUsage? = null
 
@@ -963,20 +803,25 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                         }
                     }
 
+                    var isVideoInlineData = false
                     val inlineData = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data")
                     if (inlineData != null) {
                         val mimeType = inlineData.optString("mimeType").ifBlank { inlineData.optString("mime_type") }
                         val imgData = inlineData.optString("data")
                         if (mimeType.isNotBlank() && imgData.isNotBlank()) {
                             val mediaUri = GeneratedImageStore.persistBase64(mimeType, imgData)
-                            val isVideo = GeneratedImageStore.isVideoMedia(mimeType, mediaUri)
-                            val label = if (isVideo) "Generated Video" else "Generated Image"
+                            isVideoInlineData = GeneratedImageStore.isVideoMedia(mimeType, mediaUri)
+                            val label = if (isVideoInlineData) "Generated Video" else "Generated Image"
                             val mediaMd = if (mediaUri != null) "\n\n![$label]($mediaUri)\n\n" else "\n\n[$label]\n\n"
                             ensureBlock(AssistantBlockKind.TEXT)
                             fullText.append(mediaMd)
                             onEvent(ProviderEvent.BlockDelta(kind = AssistantBlockKind.TEXT, index = blockIndex, delta = mediaMd))
+                        } else {
+                            isVideoInlineData = GeneratedImageStore.isVideoMedia(mimeType)
                         }
                     }
+
+                    appendRawPart(rawParts, part, isVideoInlineData)
 
                     val functionCall = part.optJSONObject("functionCall")
                     if (functionCall != null) {
@@ -1001,24 +846,24 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                             }
                             else -> JSONObject()
                         }
-                        var thoughtSig = turnThoughtSignature.ifBlank {
-                            part.optString("thoughtSignature")
-                                .ifBlank { part.optString("thought_signature") }
-                        }
+                        val ownPartSig = part.optString("thoughtSignature")
+                            .ifBlank { part.optString("thought_signature") }
+                        var thoughtSig = ownPartSig.ifBlank { turnThoughtSignature }
                         if (!isValidThoughtSignature(thoughtSig)) {
                             for (sp in 0 until parts.length()) {
                                 val item = parts.optJSONObject(sp) ?: continue
-                                val candidateCandidate = item.optString("thoughtSignature")
+                                val siblingSig = item.optString("thoughtSignature")
                                     .ifBlank { item.optString("thought_signature") }
-                                if (isValidThoughtSignature(candidateCandidate)) {
-                                    thoughtSig = candidateCandidate
-                                    turnThoughtSignature = candidateCandidate
+                                if (isValidThoughtSignature(siblingSig)) {
+                                    thoughtSig = siblingSig
+                                    turnThoughtSignature = siblingSig
                                     break
                                 }
                             }
                         }
                         val effectiveSig = thoughtSig.takeIf(::isValidThoughtSignature)
-                        val toolCallId = "call_${toolCalls.length()}_${System.currentTimeMillis()}"
+                        val serverCallId = functionCall.optString("id").trim()
+                        val toolCallId = serverCallId.ifBlank { "call_${toolCalls.length()}_${System.currentTimeMillis()}" }
                         val toolCall = JSONObject()
                             .put("id", toolCallId)
                             .put("type", "function")
@@ -1062,6 +907,9 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             .put("role", "assistant")
             .put("content", finalContent)
             .also { assistant ->
+                if (rawParts.length() > 0) {
+                    GeminiEphemeralState.attachContentParts(assistant, rawParts)
+                }
                 if (pendingSuggestions.length() > 0) {
                     GeminiEphemeralState.attachPendingSuggestions(assistant, pendingSuggestions)
                 }
@@ -1085,6 +933,64 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             }
     }
 
+    private fun isCoalescableTextPart(part: JSONObject): Boolean {
+        if (!part.has("text") || part.opt("text") !is String) return false
+        val keys = part.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key != "text" && key != "thought") return false
+        }
+        return true
+    }
+
+    private fun stripInvalidThoughtSignatures(part: JSONObject) {
+        if (part.has("thoughtSignature") && !isValidThoughtSignature(part.optString("thoughtSignature"))) {
+            part.remove("thoughtSignature")
+        }
+        if (part.has("thought_signature") && !isValidThoughtSignature(part.optString("thought_signature"))) {
+            part.remove("thought_signature")
+        }
+    }
+
+    private fun appendRawPart(rawParts: JSONArray, part: JSONObject, isVideoInlineData: Boolean) {
+        if (part.has("inlineData") || part.has("inline_data")) {
+            val stripped = JSONObject(part.toString()).apply {
+                remove("inlineData")
+                remove("inline_data")
+                stripInvalidThoughtSignatures(this)
+            }
+            val hasRemainingSignature = stripped.optString("thoughtSignature").isNotBlank() ||
+                stripped.optString("thought_signature").isNotBlank()
+            val hasRemainingPayload = stripped.has("text") || stripped.has("functionCall") ||
+                stripped.has("toolCall") || stripped.has("toolResponse")
+            if (hasRemainingSignature || hasRemainingPayload) {
+                if (!hasRemainingPayload) {
+                    stripped.put("text", if (isVideoInlineData) "[Generated Video]" else "[Generated Image]")
+                }
+                rawParts.put(stripped)
+            }
+            return
+        }
+
+        if (isCoalescableTextPart(part)) {
+            val text = part.optString("text")
+            if (text.isEmpty()) return
+            val isThought = part.optBoolean("thought", false)
+            val prev = if (rawParts.length() > 0) rawParts.optJSONObject(rawParts.length() - 1) else null
+            if (prev != null && isCoalescableTextPart(prev) && prev.optBoolean("thought", false) == isThought) {
+                prev.put("text", prev.optString("text") + text)
+            } else {
+                rawParts.put(JSONObject(part.toString()))
+            }
+            return
+        }
+
+        val cloned = JSONObject(part.toString()).also(::stripInvalidThoughtSignatures)
+        if (cloned.length() > 0) {
+            rawParts.put(cloned)
+        }
+    }
+
     private fun AgentTokenUsage.toJson(): JSONObject =
         JSONObject().also { json ->
             contextTokens?.let { json.put("total_tokens", it) }
@@ -1099,21 +1005,16 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             runCatching { JSONObject(it) }.getOrNull()
         } ?: JSONObject()
 
-    private fun String.compactError(): String =
-        replace('\n', ' ')
-            .replace('\r', ' ')
-            .let { if (it.length > MAX_ERROR_CHARS) it.take(MAX_ERROR_CHARS) + "..." else it }
-
     private fun isModernGemini(model: String): Boolean =
-        GeminiModelCapabilities.isModernGemini(VertexAiServiceAccountAuth.normalizeVertexModelId(model))
+        GeminiModelCapabilities.isModernGemini(GeminiModelCapabilities.normalize(model))
 
     private fun buildThinkingConfig(
         config: AgentModelClient.ModelConfig,
     ): JSONObject {
         val thinkingConfig = JSONObject()
-        val normalizedModel = VertexAiServiceAccountAuth.normalizeVertexModelId(config.model).lowercase()
-        // 所有现代 Gemini 3.x / 4.x 模型（涵盖官方 v1beta、Vertex AI 及第三方代理网关如 Antigravity Manager）
-        // 均使用 thinkingLevel，且严格禁止传 thinkingBudget；而传统的 Gemini 2.5 系列使用 thinkingBudget。
+        val normalizedModel = GeminiModelCapabilities.normalize(config.model)
+        // 所有现代 Gemini 3.x / 4.x 模型（涵盖官方 v1beta 及第三方代理网关）
+        // 均使用 thinkingLevel，且严格禁止传 thinkingBudget；传统的 Gemini 2.5 系列使用 thinkingBudget。
         val usesThinkingLevel = isModernGemini(normalizedModel)
 
         if (!config.thinkingEnabled || config.effectiveReasoningEffort == ReasoningEffort.OFF) {
@@ -1126,18 +1027,21 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
 
         thinkingConfig.put("includeThoughts", true)
         if (usesThinkingLevel) {
-            val level = when (config.effectiveReasoningEffort) {
-                ReasoningEffort.MINIMAL -> "MINIMAL"
-                ReasoningEffort.LOW -> "LOW"
-                ReasoningEffort.MEDIUM -> "MEDIUM"
-                ReasoningEffort.HIGH, ReasoningEffort.XHIGH, ReasoningEffort.MAX -> "HIGH"
+            val effort = config.effectiveReasoningEffort
+            val level = when (effort) {
+                ReasoningEffort.MINIMAL,
+                ReasoningEffort.LOW,
+                ReasoningEffort.MEDIUM,
+                ReasoningEffort.HIGH,
+                ReasoningEffort.XHIGH -> effort.wireValue.uppercase()
+                ReasoningEffort.MAX -> "HIGH"
                 ReasoningEffort.DEFAULT, ReasoningEffort.OFF -> null
             }
             if (level != null) {
                 thinkingConfig.put("thinkingLevel", level)
             }
         } else {
-            // 精准对齐 Antigravity Manager 网关及 Gemini 2.5 的 thinkingBudget 阈值：
+            // 精准对齐第三方网关及 Gemini 2.5 的 thinkingBudget 阈值：
             // b < 2000 -> Low (0.25)
             // 2000 <= b < 7000 -> Medium (0.50)
             // b >= 7000 -> High (1.00)

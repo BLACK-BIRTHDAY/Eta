@@ -5,6 +5,7 @@ import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.CustomHeader
+import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderTypes
 import io.github.mangi.eta.data.model.ReasoningEffort
@@ -13,14 +14,21 @@ import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.net.InetSocketAddress
+import java.net.URI
+import java.util.Base64
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -219,7 +227,7 @@ class GeminiInteractionsTest {
     @Test
     fun unknownEventsAreIgnoredButUnsupportedOutputAndMalformedEventsFail() {
         assertEquals("好", read(event(JSONObject().put("event_type", "future.event")) + textResponse("好")).getString("content"))
-        assertFailure("GEMINI_UNSUPPORTED_OUTPUT", start(0, """{"type":"model_output"}""") + delta(0, """{"type":"audio","data":"redacted"}"""))
+        assertFailure("GEMINI_UNSUPPORTED_OUTPUT", start(0, """{"type":"model_output"}""") + delta(0, """{"type":"unsupported_widget","data":"redacted"}"""))
         assertFailure("GEMINI_STREAM_INVALID", "data: {broken fixture}\n\n")
         assertFailure("GEMINI_STREAM_INVALID", delta(0, """{"type":"text","text":"孤立"}"""))
         assertFailure("GEMINI_STREAM_INVALID", start(0, """{"type":"thought","signature":7}"""))
@@ -349,7 +357,10 @@ class GeminiInteractionsTest {
         val unlisted = GeminiInteractionsRequest.build(cfg.copy(model = "gemini-future",
             reasoningEffort = ReasoningEffort.MINIMAL), JSONArray(), JSONArray())
         assertEquals("minimal", unlisted.getJSONObject("generation_config").getString("thinking_level"))
-        for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.XHIGH, ReasoningEffort.MAX)) {
+        val xhigh = GeminiInteractionsRequest.build(cfg.copy(model = "gemini-4-hydrogen",
+            reasoningEffort = ReasoningEffort.XHIGH), JSONArray(), JSONArray())
+        assertEquals("xhigh", xhigh.getJSONObject("generation_config").getString("thinking_level"))
+        for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MAX)) {
             try {
                 GeminiInteractionsRequest.build(cfg.copy(reasoningEffort = effort), JSONArray(), JSONArray())
                 fail("不支持的档位必须拒绝")
@@ -417,6 +428,389 @@ class GeminiInteractionsTest {
                 assertFalse(failure.toString().contains("private-error-fixture"))
             }
         }
+    }
+
+    @Test
+    fun streamingImageVideoAndAudioPersistAndInterleaveWithText() {
+        val pngBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val mp4Bytes = byteArrayOf(0x00, 0x00, 0x00, 0x18, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 'm'.code.toByte(), 'p'.code.toByte(), '4'.code.toByte(), '2'.code.toByte())
+        val wavBytes = "RIFF0000WAVE".toByteArray()
+        val pngB64 = Base64.getEncoder().encodeToString(pngBytes)
+        val mp4B64 = Base64.getEncoder().encodeToString(mp4Bytes)
+        val wavB64 = Base64.getEncoder().encodeToString(wavBytes)
+
+        val events = mutableListOf<ProviderEvent>()
+        val stream = start(
+            0,
+            JSONObject().put("type", "model_output").put(
+                "content",
+                JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", "前置说明"))
+                    .put(JSONObject().put("type", "image").put("mime_type", "image/png").put("data", pngB64)),
+            ).toString(),
+        ) +
+            delta(0, JSONObject().put("type", "video").put("mime_type", "video/mp4").put("data", mp4B64)) +
+            delta(0, JSONObject().put("type", "audio").put("mime_type", "audio/wav").put("data", wavB64)) +
+            delta(0, JSONObject().put("type", "text").put("text", "后置说明")) +
+            stop(0) +
+            complete("completed")
+
+        val result = read(stream, events)
+        val content = result.getString("content")
+        val imgMatch = Regex("""!\[Generated Image]\((file:[^)]+)\)""").find(content)
+        val vidMatch = Regex("""!\[Generated Video]\((file:[^)]+)\)""").find(content)
+        val audMatch = Regex("""\[Generated Audio]\((file:[^)]+)\)""").find(content)
+        assertTrue("Expected image markdown in: $content", imgMatch != null)
+        assertTrue("Expected video markdown in: $content", vidMatch != null)
+        assertTrue("Expected audio markdown in: $content", audMatch != null)
+        assertTrue(content.indexOf("前置说明") < imgMatch!!.range.first)
+        assertTrue(imgMatch.range.last < vidMatch!!.range.first)
+        assertTrue(vidMatch.range.last < audMatch!!.range.first)
+        assertTrue(audMatch.range.last < content.indexOf("后置说明"))
+        assertArrayEquals(pngBytes, File(URI(imgMatch.groupValues[1])).readBytes())
+        assertArrayEquals(mp4Bytes, File(URI(vidMatch.groupValues[1])).readBytes())
+        assertArrayEquals(wavBytes, File(URI(audMatch.groupValues[1])).readBytes())
+        val blockEnd = events.filterIsInstance<ProviderEvent.BlockEnd>().single()
+        assertEquals(content, blockEnd.content)
+        assertTrue(blockEnd.replaceContent)
+    }
+
+    @Test
+    fun mediaRequestRulesConfigureBackgroundVideoImageResponseFormatAndCustomOverride() {
+        val tools = JSONArray("""[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]""")
+        val messages = JSONArray().put(AgentConversationCodec.userTextMessage("生成一段海浪视频"))
+
+        val videoCfg = config().copy(
+            model = "models/gemini-omni-1.2-flash",
+            hostedWebSearchEnabled = true,
+            reasoningEffort = ReasoningEffort.HIGH,
+        )
+        assertTrue(GeminiInteractionsRequest.usesBackgroundPolling(videoCfg))
+        val videoBody = GeminiInteractionsRequest.build(videoCfg, messages, tools)
+        assertEquals("gemini-omni-1.2-flash", videoBody.getString("model"))
+        assertTrue(videoBody.getBoolean("background"))
+        assertTrue(videoBody.getBoolean("store"))
+        assertFalse(videoBody.getBoolean("stream"))
+        assertEquals("video", videoBody.getJSONObject("response_format").getString("type"))
+        assertFalse(videoBody.has("tools"))
+        assertFalse(videoBody.has("generation_config"))
+
+        val customVideoBody = GeminiInteractionsRequest.build(
+            videoCfg.copy(extraBodyJson = """{"response_format":{"type":"video","resolution":"1080p","duration":"6s"}}"""),
+            messages,
+            tools,
+        )
+        assertEquals("1080p", customVideoBody.getJSONObject("response_format").getString("resolution"))
+        assertEquals("6s", customVideoBody.getJSONObject("response_format").getString("duration"))
+
+        val imageCfg = config().copy(
+            model = "gemini-nano-banana-2.1",
+            hostedWebSearchEnabled = true,
+            reasoningEffort = ReasoningEffort.HIGH,
+        )
+        assertFalse(GeminiInteractionsRequest.usesBackgroundPolling(imageCfg))
+        val imageBody = GeminiInteractionsRequest.build(imageCfg, messages, tools)
+        assertTrue(imageBody.getBoolean("stream"))
+        assertFalse(imageBody.getBoolean("store"))
+        assertFalse(imageBody.has("background"))
+        assertFalse(imageBody.has("tools"))
+        val formats = imageBody.getJSONArray("response_format")
+        assertEquals(listOf("text", "image"), listOf(formats.getJSONObject(0).getString("type"), formats.getJSONObject(1).getString("type")))
+        assertEquals("high", imageBody.getJSONObject("generation_config").getString("thinking_level"))
+
+        val plainImageBody = GeminiInteractionsRequest.build(
+            config().copy(model = "gemini-3-pro-image", reasoningEffort = ReasoningEffort.DEFAULT),
+            messages,
+            tools,
+        )
+        assertFalse(plainImageBody.has("generation_config"))
+    }
+
+    @Test
+    fun backgroundPollingResolvesFilesUriAndNeverLeaksApiKeyToExternalHost() {
+        val mp4Bytes = byteArrayOf(0x00, 0x00, 0x00, 0x18, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 'm'.code.toByte(), 'p'.code.toByte(), '4'.code.toByte(), '2'.code.toByte())
+        val pngBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val externalApiKey = AtomicReference<String?>("sentinel")
+        val externalServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        externalServer.createContext("/external.png") { exchange ->
+            externalApiKey.set(exchange.requestHeaders.getFirst("x-goog-api-key"))
+            exchange.responseHeaders.add("Content-Type", "image/png")
+            exchange.sendResponseHeaders(200, pngBytes.size.toLong())
+            exchange.responseBody.use { it.write(pngBytes) }
+        }
+        externalServer.start()
+
+        val postBody = AtomicReference<String>()
+        val postAccept = AtomicReference<String>()
+        val pollCount = AtomicInteger()
+        val fileMetaCount = AtomicInteger()
+        val fileKeySeen = AtomicReference<String?>()
+        val downloadKeySeen = AtomicReference<String?>()
+        val geminiServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        geminiServer.createContext("/v1beta/interactions") { exchange ->
+            val path = exchange.requestURI.path
+            when {
+                exchange.requestMethod == "POST" && path == "/v1beta/interactions" -> {
+                    postBody.set(exchange.requestBody.use { it.readBytes().toString(Charsets.UTF_8) })
+                    postAccept.set(exchange.requestHeaders.getFirst("Accept"))
+                    val resp = """{"id":"v1_vid_1","status":"in_progress"}""".toByteArray()
+                    exchange.responseHeaders.add("Content-Type", "application/json")
+                    exchange.sendResponseHeaders(200, resp.size.toLong())
+                    exchange.responseBody.use { it.write(resp) }
+                }
+                exchange.requestMethod == "GET" && path == "/v1beta/interactions/v1_vid_1" -> {
+                    val respJson = if (pollCount.incrementAndGet() == 1) {
+                        """{"id":"v1_vid_1","status":"queued"}"""
+                    } else {
+                        """{
+                            "id":"v1_vid_1",
+                            "status":"completed",
+                            "steps":[
+                                {"type":"user_input","content":[{"type":"text","text":"生成视频"}]},
+                                {"type":"model_output","content":[
+                                    {"type":"text","text":"已生成视频"},
+                                    {"type":"video","mime_type":"video/mp4","uri":"files/vid_abc"},
+                                    {"type":"image","mime_type":"image/png","uri":"http://127.0.0.1:${externalServer.address.port}/external.png"}
+                                ]}
+                            ],
+                            "usage":{"total_tokens":42,"total_input_tokens":10,"total_output_tokens":32}
+                        }"""
+                    }
+                    val resp = respJson.toByteArray()
+                    exchange.responseHeaders.add("Content-Type", "application/json")
+                    exchange.sendResponseHeaders(200, resp.size.toLong())
+                    exchange.responseBody.use { it.write(resp) }
+                }
+                else -> {
+                    exchange.sendResponseHeaders(404, 0)
+                    exchange.responseBody.close()
+                }
+            }
+        }
+        geminiServer.createContext("/v1beta/files") { exchange ->
+            val path = exchange.requestURI.path
+            val query = exchange.requestURI.rawQuery.orEmpty()
+            if (path == "/v1beta/files/vid_abc") {
+                fileKeySeen.set(exchange.requestHeaders.getFirst("x-goog-api-key"))
+                val state = if (fileMetaCount.incrementAndGet() == 1) "PROCESSING" else "ACTIVE"
+                val resp = """{"name":"files/vid_abc","state":"$state","mimeType":"video/mp4"}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, resp.size.toLong())
+                exchange.responseBody.use { it.write(resp) }
+            } else if (path == "/v1beta/files/vid_abc:download" && query == "alt=media") {
+                downloadKeySeen.set(exchange.requestHeaders.getFirst("x-goog-api-key"))
+                exchange.responseHeaders.add("Content-Type", "video/mp4")
+                exchange.sendResponseHeaders(200, mp4Bytes.size.toLong())
+                exchange.responseBody.use { it.write(mp4Bytes) }
+            } else {
+                exchange.sendResponseHeaders(404, 0)
+                exchange.responseBody.close()
+            }
+        }
+        geminiServer.start()
+
+        try {
+            val delays = mutableListOf<Long>()
+            val events = mutableListOf<ProviderEvent>()
+            // Base URL intentionally omits /v1beta to verify automatic normalization!
+            val baseWithoutV1Beta = "http://127.0.0.1:${geminiServer.address.port}"
+            val response = GeminiInteractionsProvider.completeWithOptions(
+                request = ProviderRequest(
+                    config = config().copy(baseUrl = baseWithoutV1Beta, model = "gemini-omni-1.2-flash"),
+                    messages = JSONArray().put(AgentConversationCodec.userTextMessage("生成视频")),
+                    tools = JSONArray(),
+                ),
+                runController = AgentRunController(),
+                onEvent = events::add,
+                pollDelay = { delays += it },
+            )
+            val sent = JSONObject(postBody.get())
+            assertTrue(sent.getBoolean("background"))
+            assertTrue(sent.getBoolean("store"))
+            assertFalse(sent.getBoolean("stream"))
+            assertEquals("application/json", postAccept.get())
+            assertEquals(listOf(2_000L, 3_000L, 1_500L), delays)
+            assertEquals("test-key", fileKeySeen.get())
+            assertEquals("test-key", downloadKeySeen.get())
+            assertNull("External host must never receive x-goog-api-key", externalApiKey.get())
+
+            val content = response.assistantMessage.getString("content")
+            assertTrue(content.contains("已生成视频"))
+            val vidUri = requireNotNull(Regex("""!\[Generated Video]\((file:[^)]+)\)""").find(content)).groupValues[1]
+            val imgUri = requireNotNull(Regex("""!\[Generated Image]\((file:[^)]+)\)""").find(content)).groupValues[1]
+            assertArrayEquals(mp4Bytes, File(URI(vidUri)).readBytes())
+            assertArrayEquals(pngBytes, File(URI(imgUri)).readBytes())
+            assertEquals(42, events.filterIsInstance<ProviderEvent.Usage>().single().usage.contextTokens)
+            assertEquals("stop", events.filterIsInstance<ProviderEvent.Completed>().single().reason)
+        } finally {
+            geminiServer.stop(0)
+            externalServer.stop(0)
+        }
+    }
+
+    @Test
+    fun fileDownloadRedirectToExternalHostStripsApiKeyHeader() {
+        val mp4Bytes = byteArrayOf(0x00, 0x00, 0x00, 0x18, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 'm'.code.toByte(), 'p'.code.toByte(), '4'.code.toByte(), '2'.code.toByte())
+        val externalApiKey = AtomicReference<String?>("sentinel")
+        val externalServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        externalServer.createContext("/signed/video.mp4") { exchange ->
+            externalApiKey.set(exchange.requestHeaders.getFirst("x-goog-api-key"))
+            exchange.responseHeaders.add("Content-Type", "video/mp4")
+            exchange.sendResponseHeaders(200, mp4Bytes.size.toLong())
+            exchange.responseBody.use { it.write(mp4Bytes) }
+        }
+        externalServer.start()
+
+        val geminiKeySeen = AtomicReference<String?>()
+        val geminiServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        geminiServer.createContext("/v1beta/files") { exchange ->
+            val path = exchange.requestURI.path
+            val query = exchange.requestURI.rawQuery.orEmpty()
+            if (path == "/v1beta/files/vid_redir") {
+                val resp = """{"name":"files/vid_redir","state":"ACTIVE","mimeType":"video/mp4"}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, resp.size.toLong())
+                exchange.responseBody.use { it.write(resp) }
+            } else if (path == "/v1beta/files/vid_redir:download" && query == "alt=media") {
+                geminiKeySeen.set(exchange.requestHeaders.getFirst("x-goog-api-key"))
+                exchange.responseHeaders.add("Location", "http://127.0.0.1:${externalServer.address.port}/signed/video.mp4")
+                exchange.sendResponseHeaders(302, -1)
+                exchange.responseBody.close()
+            } else {
+                exchange.sendResponseHeaders(404, 0)
+                exchange.responseBody.close()
+            }
+        }
+        geminiServer.start()
+
+        try {
+            val persistedUri = GeminiInteractionsProvider.resolveMediaUri(
+                uri = "files/vid_redir",
+                mimeType = "video/mp4",
+                config = config().copy(baseUrl = "http://127.0.0.1:${geminiServer.address.port}"),
+                sessionId = "redir-session",
+                runController = AgentRunController(),
+                pollDelay = {},
+            )
+            assertEquals("test-key", geminiKeySeen.get())
+            assertNull("Redirected external host must never receive x-goog-api-key", externalApiKey.get())
+            assertTrue("Expected persisted file URI, got $persistedUri", persistedUri != null && persistedUri.startsWith("file:"))
+            assertArrayEquals(mp4Bytes, File(URI(persistedUri!!)).readBytes())
+        } finally {
+            geminiServer.stop(0)
+            externalServer.stop(0)
+        }
+    }
+
+    @Test
+    fun backgroundPollingCancellationPostsCancelEndpointBeforeRethrowing() {
+        val cancelCalled = AtomicInteger()
+        val cancelKey = AtomicReference<String?>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1beta/interactions") { exchange ->
+            val path = exchange.requestURI.path
+            when {
+                exchange.requestMethod == "POST" && path == "/v1beta/interactions" -> {
+                    val resp = """{"id":"v1_cancel_1","status":"in_progress"}""".toByteArray()
+                    exchange.responseHeaders.add("Content-Type", "application/json")
+                    exchange.sendResponseHeaders(200, resp.size.toLong())
+                    exchange.responseBody.use { it.write(resp) }
+                }
+                exchange.requestMethod == "POST" && path == "/v1beta/interactions/v1_cancel_1/cancel" -> {
+                    cancelCalled.incrementAndGet()
+                    cancelKey.set(exchange.requestHeaders.getFirst("x-goog-api-key"))
+                    val resp = """{"id":"v1_cancel_1","status":"cancelled"}""".toByteArray()
+                    exchange.responseHeaders.add("Content-Type", "application/json")
+                    exchange.sendResponseHeaders(200, resp.size.toLong())
+                    exchange.responseBody.use { it.write(resp) }
+                }
+                else -> {
+                    exchange.sendResponseHeaders(404, 0)
+                    exchange.responseBody.close()
+                }
+            }
+        }
+        server.start()
+        try {
+            val controller = AgentRunController()
+            try {
+                GeminiInteractionsProvider.completeWithOptions(
+                    request = ProviderRequest(
+                        config = config().copy(
+                            baseUrl = "http://127.0.0.1:${server.address.port}",
+                            model = "gemini-omni-1.2-flash",
+                        ),
+                        messages = JSONArray().put(AgentConversationCodec.userTextMessage("取消测试")),
+                        tools = JSONArray(),
+                    ),
+                    runController = controller,
+                    onEvent = {},
+                    pollDelay = {
+                        controller.cancel()
+                        controller.throwIfCancelled()
+                    },
+                )
+                fail("取消必须抛出 AgentRunCancelledException")
+            } catch (_: AgentRunCancelledException) {
+                assertEquals(1, cancelCalled.get())
+                assertEquals("test-key", cancelKey.get())
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun backgroundHttp400NeverRetriesAndHostKeyPolicyProtectsApiKey() {
+        val requests = AtomicInteger()
+        withServer(400, """{"error":{"status":"INVALID_ARGUMENT","message":"bad field"}}""", { _, _ ->
+            requests.incrementAndGet()
+        }) { base ->
+            try {
+                GeminiInteractionsProvider.completeWithOptions(
+                    request = ProviderRequest(
+                        config = config().copy(baseUrl = base, model = "gemini-omni-1.2-flash"),
+                        messages = JSONArray().put(AgentConversationCodec.userTextMessage("视频")),
+                        tools = JSONArray(),
+                    ),
+                    runController = AgentRunController(),
+                    onEvent = {},
+                    pollDelay = {},
+                )
+                fail("HTTP 400 必须立即失败")
+            } catch (failure: AgentModelFailure) {
+                assertEquals("HTTP_400", failure.code)
+                assertFalse(failure.retryable)
+                assertEquals(1, requests.get())
+            }
+        }
+
+        assertTrue(
+            GeminiInteractionsProvider.shouldAttachGeminiApiKey(
+                "https://generativelanguage.googleapis.com/v1beta/files/1:download?alt=media".toHttpUrl(),
+                "https://generativelanguage.googleapis.com",
+            )
+        )
+        assertFalse(
+            GeminiInteractionsProvider.shouldAttachGeminiApiKey(
+                "http://generativelanguage.googleapis.com/v1beta/files/1:download?alt=media".toHttpUrl(),
+                "https://generativelanguage.googleapis.com",
+            )
+        )
+        assertFalse(
+            GeminiInteractionsProvider.shouldAttachGeminiApiKey(
+                "https://generativelanguage.googleapis.com.evil.example/file".toHttpUrl(),
+                "https://generativelanguage.googleapis.com",
+            )
+        )
+        assertEquals(
+            GeminiInteractionsProvider,
+            ProviderClientFactory.getClient(config().copy(geminiEndpointMode = GeminiEndpointMode.INTERACTIONS)),
+        )
+        assertEquals(
+            GeminiGenerateContentProvider,
+            ProviderClientFactory.getClient(config().copy(geminiEndpointMode = GeminiEndpointMode.GENERATE_CONTENT)),
+        )
     }
 
     private fun config() = AgentModelClient.ModelConfig(

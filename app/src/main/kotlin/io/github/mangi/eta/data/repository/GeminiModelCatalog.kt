@@ -39,13 +39,20 @@ internal object GeminiModelCatalog {
             val modelId = row.string("name")?.trim()?.removePrefix("models/")
                 ?.takeIf(String::isNotBlank) ?: error("Gemini 模型目录缺少模型名称")
             val methods = row.stringList("supportedGenerationMethods").orEmpty()
-            val isImageModel = modelId.contains("image", ignoreCase = true) ||
-                modelId.contains("nano-banana", ignoreCase = true)
-            if (methods.isNotEmpty() && !isImageModel && "generateContent" !in methods && "interactions" !in methods && "generateImages" !in methods) {
+            val isImageModel = GeminiModelCapabilities.isImageGenerationModel(modelId)
+            val isVideoModel = GeminiModelCapabilities.isVideoGenerationModel(modelId)
+            val isMediaModel = isImageModel || isVideoModel
+            if (methods.isNotEmpty() && !isMediaModel && "generateContent" !in methods && "interactions" !in methods && "generateImages" !in methods) {
                 return@mapNotNull null
             }
-            val capabilities = if (isImageModel) null else GeminiModelCapabilities.reasoningCapabilities(modelId)
+            val capabilities = if (isVideoModel) null else GeminiModelCapabilities.reasoningCapabilities(modelId)
             val thinking = (row["thinking"] as? JsonPrimitive)?.booleanOrNull
+            val resolvedCapabilities = capabilities.takeUnless { thinking == false }
+            val resolvedReasoning = when {
+                isVideoModel -> false
+                isImageModel -> resolvedCapabilities != null
+                else -> thinking ?: true.takeIf { capabilities != null }
+            }
             Model(
                 id = UUID.randomUUID().toString(),
                 modelId = modelId,
@@ -54,11 +61,19 @@ internal object GeminiModelCatalog {
                 ownedBy = "google",
                 contextWindow = row.positiveInt("inputTokenLimit"),
                 contextWindowOverride = row.positiveInt("inputTokenLimit"),
-                inputModalities = if (capabilities != null) listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY) else emptyList(),
-                outputModalities = if (isImageModel) listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY) else listOf(Model.TEXT_MODALITY),
-                toolCall = true.takeIf { capabilities != null },
-                reasoning = if (isImageModel) false else (thinking ?: true.takeIf { capabilities != null }),
-                reasoningCapabilities = if (isImageModel) null else capabilities.takeUnless { thinking == false },
+                inputModalities = if (isMediaModel || capabilities != null) {
+                    listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY)
+                } else {
+                    emptyList()
+                },
+                outputModalities = when {
+                    isVideoModel -> listOf("video")
+                    isImageModel -> listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY)
+                    else -> listOf(Model.TEXT_MODALITY)
+                },
+                toolCall = if (isMediaModel) false else true.takeIf { capabilities != null },
+                reasoning = resolvedReasoning,
+                reasoningCapabilities = resolvedCapabilities,
             )
         }
         val token = root["nextPageToken"]?.let { value ->

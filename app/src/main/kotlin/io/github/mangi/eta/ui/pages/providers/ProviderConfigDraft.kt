@@ -3,7 +3,6 @@ package io.github.mangi.eta.ui.pages.providers
 import androidx.compose.runtime.saveable.mapSaver
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.CustomHeaderFilter
-import io.github.mangi.eta.agent.model.VertexAiServiceAccountAuth
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.CustomProviderSetting
@@ -202,19 +201,11 @@ internal fun ProviderConfigDraft.withAuthMode(mode: String, provider: ProviderSe
     )
 }
 
-internal fun validateProviderDraftServiceAccount(apiKey: String): String? {
-    if (!VertexAiServiceAccountAuth.looksLikeServiceAccountJson(apiKey)) return null
-    return runCatching { VertexAiServiceAccountAuth.parseServiceAccountPool(apiKey) }
-        .exceptionOrNull()
-        ?.let { it.message ?: "无效的服务账号 JSON" }
-}
-
 internal fun validateProviderDraft(context: android.content.Context, draft: ProviderConfigDraft): String? {
     if (draft.name.isBlank()) return context.getString(R.string.page_name_cannot_be_empty_ca8984)
     val uri = runCatching { java.net.URI(draft.baseUrl.trim()) }.getOrNull()
     if (uri == null || uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
         return context.getString(R.string.page_base_url_must_be_a_valid_http_s_address_0e7d58)
     }
-    validateProviderDraftServiceAccount(draft.apiKey)?.let { return it }
     return CustomHeaderFilter.validationError(draft.headers.map { it.header })
 }

@@ -31,6 +31,42 @@ class ProviderUrlsTest {
             ProviderUrls.geminiInteractionsUrl(" https://generativelanguage.googleapis.com/v1beta/ "),
         )
         assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            ProviderUrls.geminiInteractionsUrl("https://generativelanguage.googleapis.com"),
+        )
+        assertEquals(
+            "https://proxy.example/v1/interactions",
+            ProviderUrls.geminiInteractionsUrl("https://proxy.example/v1/"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/interactions/v1_abc",
+            ProviderUrls.geminiInteractionGetUrl("https://generativelanguage.googleapis.com", "interactions/v1_abc"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/interactions/v1_abc/cancel",
+            ProviderUrls.geminiInteractionCancelUrl("https://generativelanguage.googleapis.com/v1beta/", "v1_abc"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/files/file-1",
+            ProviderUrls.geminiFileUrl("https://generativelanguage.googleapis.com", "files/file-1"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/files/file-1:download?alt=media",
+            ProviderUrls.geminiFileDownloadUrl("https://generativelanguage.googleapis.com/v1beta", "file-1"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse",
+            ProviderUrls.geminiStreamGenerateContentUrl("https://generativelanguage.googleapis.com", "models/gemini-4-hydrogen"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse",
+            ProviderUrls.geminiStreamGenerateContentUrl("https://generativelanguage.googleapis.com/v1beta/", "gemini-4-hydrogen"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash",
+            ProviderUrls.geminiInteractionModelUrl("https://generativelanguage.googleapis.com", "models/gemini-3.8-flash"),
+        )
+        assertEquals(
             "https://antigravity-manager.example.run.app/v1beta/models",
             ProviderUrls.geminiModelsUrl("https://antigravity-manager.example.run.app"),
         )

@@ -2,8 +2,6 @@
 
 package io.github.mangi.eta.ui.pages.providers
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +43,6 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.model.VertexCredentialRotation
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.CustomProviderSetting
@@ -367,12 +364,6 @@ private fun ProviderConfigTab(
                         val added = ProviderRepository.addProvider(
                             built.withId(ProviderRepository.newId()),
                         )
-                        if (added is GeminiProviderSetting) {
-                            VertexCredentialRotation.reconcilePool(
-                                added.id,
-                                parseDraftCredentialPool(added.apiKey),
-                            )
-                        }
                         if (added.isEnabled) {
                             RuntimeConfigRepository.setSelectedProviderId(added.id)
                         }
@@ -384,12 +375,6 @@ private fun ProviderConfigTab(
                         onCreated(added.id)
                     } else {
                         ProviderRepository.updateProvider(built)
-                        if (built is GeminiProviderSetting) {
-                            VertexCredentialRotation.reconcilePool(
-                                built.id,
-                                parseDraftCredentialPool(built.apiKey),
-                            )
-                        }
                         if (built.isEnabled) {
                             RuntimeConfigRepository.setSelectedProviderId(built.id)
                         }
@@ -412,31 +397,6 @@ private fun ProviderConfigTab(
                     isWorking = false
                 }
             }
-        }
-    }
-
-    val serviceAccountImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        runCatching {
-            val rawInputs = uris.map { uri ->
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    stream.bufferedReader(Charsets.UTF_8).readText()
-                }.orEmpty()
-            }
-            val (updatedDraft, merge) = applyVertexCredentialImport(
-                draft = draft,
-                rawInputs = rawInputs,
-                providerId = provider.id,
-            )
-            onDraftChange(updatedDraft)
-            testStatus = formatVertexCredentialMergeSummary(context, merge)
-        }.onFailure { throwable ->
-            testStatus = context.getString(
-                R.string.provider_error,
-                throwable.message ?: "导入 JSON 服务账号失败",
-            )
         }
     }
 
@@ -476,24 +436,12 @@ private fun ProviderConfigTab(
                     onCancel = loginStore::cancel,
                 )
                 if (provider is GeminiProviderSetting) {
-                    VertexCredentialPoolSection(
-                        providerId = provider.id,
-                        draft = draft,
-                        enabled = !isWorking && !loginState.isBusy,
-                        onDraftChange = onDraftChange,
-                        onImportFilesClick = {
-                            serviceAccountImportLauncher.launch(
-                                arrayOf("application/json", "text/plain", "*/*")
-                            )
-                        },
-                        onStatusMessage = { message -> testStatus = message },
-                    )
                     if (uiStyle == AppearanceUiStyle.COUI) {
                         Divider()
                         CouiDropdownPreference(
                             title = stringResource(R.string.ui_endpoint_mode_3c8546),
                             items = listOf(
-                                "GenerateContent (v1beta / Vertex AI)",
+                                "GenerateContent (v1beta)",
                                 "Gemini Interactions",
                             ),
                             selectedIndex = if (draft.endpointMode == GeminiEndpointMode.INTERACTIONS) 1 else 0,
@@ -516,7 +464,7 @@ private fun ProviderConfigTab(
                     } else {
                         WindowSpinnerPreference(
                             items = listOf(
-                                DropdownItem(text = "GenerateContent (v1beta / Vertex AI)"),
+                                DropdownItem(text = "GenerateContent (v1beta)"),
                                 DropdownItem(text = "Gemini Interactions"),
                             ),
                             selectedIndex = if (draft.endpointMode == GeminiEndpointMode.INTERACTIONS) 1 else 0,
@@ -704,7 +652,6 @@ private fun ProviderConfigTab(
                 isWorking = true
                 try {
                     ProviderRepository.deleteProvider(provider.id)
-                    VertexCredentialRotation.reconcilePool(provider.id, emptyList())
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                     showDeleteDialog = false
                     onDeleted()
@@ -762,7 +709,6 @@ private fun ProviderConfigTab(
                 isWorking = true
                 try {
                     ProviderRepository.resetBuiltIn(provider.id)
-                    VertexCredentialRotation.reconcilePool(provider.id, emptyList())
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                     status = context.getString(R.string.page_reset_a0cc65)
                     showResetDialog = false

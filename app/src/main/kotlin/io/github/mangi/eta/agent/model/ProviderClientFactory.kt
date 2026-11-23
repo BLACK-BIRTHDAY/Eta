@@ -20,15 +20,9 @@ internal object ProviderClientFactory {
                 else -> OpenAiChatCompletionsProvider
             }
             ProviderTypes.ANTHROPIC -> AnthropicMessagesProvider
-            ProviderTypes.GEMINI -> {
-                if (config.geminiEndpointMode == GeminiEndpointMode.INTERACTIONS &&
-                    !VertexAiServiceAccountAuth.isServiceAccountJson(config.apiKey) &&
-                    !ProviderUrls.isVertexAiEndpoint(config.baseUrl)
-                ) {
-                    GeminiInteractionsProvider
-                } else {
-                    GeminiGenerateContentProvider
-                }
+            ProviderTypes.GEMINI -> when (config.geminiEndpointMode) {
+                GeminiEndpointMode.INTERACTIONS -> GeminiInteractionsProvider
+                else -> GeminiGenerateContentProvider
             }
             else -> error("不支持的 Provider 协议类型：${config.providerType}")
         }

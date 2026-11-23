@@ -2,8 +2,6 @@ package io.github.mangi.eta.data.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal object ProviderTypes {
     const val OPENAI_COMPATIBLE = "openai_compatible"
@@ -127,7 +125,7 @@ data class GeminiProviderSetting(
     override val customHeaders: List<CustomHeader> = emptyList(),
     override val customBody: List<CustomBody> = emptyList(),
     override val createdAt: Long = System.currentTimeMillis(),
-    val endpointMode: String = GeminiEndpointMode.GENERATE_CONTENT,
+    val endpointMode: String = GeminiEndpointMode.INTERACTIONS,
     override val hostedWebSearchEnabled: Boolean = false,
     override val authMode: String = ProviderAuthModes.API_KEY,
 ) : ProviderSetting {
@@ -177,40 +175,12 @@ internal val ProviderSetting.displayApiKeySummary: String
     get() {
         val trimmed = apiKey.trim()
         if (trimmed.isBlank()) return "未填写"
-        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-            runCatching { JSONObject(trimmed) }.getOrNull()?.let { obj ->
-                formatSingleServiceAccountSummary(obj)?.let { return it }
-            }
-        }
-        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-            val objects = runCatching { JSONArray(trimmed) }.getOrNull()?.let { array ->
-                (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-            }.orEmpty()
-            if (objects.size == 1) {
-                formatSingleServiceAccountSummary(objects.single())?.let { return it }
-            } else if (objects.size > 1) {
-                val count = objects.size
-                val firstEmail = objects.first().optString("client_email").trim()
-                return if (firstEmail.isNotBlank()) {
-                    "$firstEmail 等 $count 个凭据"
-                } else {
-                    "Vertex AI 凭据池（$count 个）"
-                }
-            }
-        }
         return if (trimmed.length <= 8) {
             "*".repeat(trimmed.length)
         } else {
             "${trimmed.take(4)}${"*".repeat(trimmed.length - 8)}${trimmed.takeLast(4)}"
         }
     }
-
-private fun formatSingleServiceAccountSummary(obj: JSONObject): String? {
-    val email = obj.optString("client_email").trim()
-    if (email.isBlank()) return null
-    val project = obj.optString("project_id").trim()
-    return if (project.isNotBlank()) "$email ($project)" else email
-}
 
 internal fun ProviderSetting.withModels(models: List<Model>): ProviderSetting =
     when (this) {

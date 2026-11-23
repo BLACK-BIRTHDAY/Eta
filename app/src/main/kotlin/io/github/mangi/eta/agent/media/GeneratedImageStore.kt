@@ -68,9 +68,13 @@ internal object GeneratedImageStore {
         val bytes = runCatching {
             Base64.getMimeDecoder().decode(base64Data.trim())
         }.getOrNull() ?: return null
+        return persistBytes(mimeType, bytes, rootDir)
+    }
 
+    fun persistBytes(mimeType: String, bytes: ByteArray, rootDir: File? = null): String? {
         val lowerMime = mimeType.lowercase()
         val isVideo = lowerMime.startsWith("video/") || isVideoBytes(bytes)
+        val isAudio = !isVideo && lowerMime.startsWith("audio/")
         val maxBytes = if (isVideo) MAX_GENERATED_VIDEO_BYTES else MAX_GENERATED_IMAGE_BYTES
         if (bytes.isEmpty() || bytes.size > maxBytes) {
             return null
@@ -85,21 +89,34 @@ internal object GeneratedImageStore {
             val hashBytes = MessageDigest.getInstance("SHA-256").digest(bytes)
             val hash = hashBytes.joinToString("") { "%02x".format(it) }.take(24)
 
-            val (prefix, ext) = if (isVideo) {
-                val videoExt = when {
-                    lowerMime.contains("webm") || isWebmBytes(bytes) -> "webm"
-                    lowerMime.contains("quicktime") -> "mov"
-                    else -> "mp4"
+            val (prefix, ext) = when {
+                isVideo -> {
+                    val videoExt = when {
+                        lowerMime.contains("webm") || isWebmBytes(bytes) -> "webm"
+                        lowerMime.contains("quicktime") -> "mov"
+                        else -> "mp4"
+                    }
+                    "vid" to videoExt
                 }
-                "vid" to videoExt
-            } else {
-                val imageExt = when {
-                    lowerMime.contains("png") -> "png"
-                    lowerMime.contains("webp") -> "webp"
-                    lowerMime.contains("gif") -> "gif"
-                    else -> "jpg"
+                isAudio -> {
+                    val audioExt = when {
+                        lowerMime.contains("mpeg") || lowerMime.contains("mp3") -> "mp3"
+                        lowerMime.contains("ogg") -> "ogg"
+                        lowerMime.contains("flac") -> "flac"
+                        lowerMime.contains("mp4") || lowerMime.contains("m4a") || lowerMime.contains("aac") -> "m4a"
+                        else -> "wav"
+                    }
+                    "aud" to audioExt
                 }
-                "img" to imageExt
+                else -> {
+                    val imageExt = when {
+                        lowerMime.contains("png") -> "png"
+                        lowerMime.contains("webp") -> "webp"
+                        lowerMime.contains("gif") -> "gif"
+                        else -> "jpg"
+                    }
+                    "img" to imageExt
+                }
             }
 
             val file = File(dir, "$prefix-$hash.$ext")

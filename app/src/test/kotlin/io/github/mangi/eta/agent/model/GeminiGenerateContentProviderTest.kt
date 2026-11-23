@@ -33,9 +33,9 @@ class GeminiGenerateContentProviderTest {
             systemPrompt = "",
         )
 
-        // 1. Default GENERATE_CONTENT routes to GeminiGenerateContentProvider
+        // 1. Default INTERACTIONS routes to GeminiInteractionsProvider
         val clientDefault = ProviderClientFactory.getClient(baseConfig)
-        assertEquals(GeminiGenerateContentProvider, clientDefault)
+        assertEquals(GeminiInteractionsProvider, clientDefault)
 
         // 2. Explicit GENERATE_CONTENT routes to GeminiGenerateContentProvider
         val clientGenContent = ProviderClientFactory.getClient(
@@ -43,29 +43,11 @@ class GeminiGenerateContentProviderTest {
         )
         assertEquals(GeminiGenerateContentProvider, clientGenContent)
 
-        // 3. INTERACTIONS mode routes to GeminiInteractionsProvider
+        // 3. Explicit INTERACTIONS mode routes to GeminiInteractionsProvider
         val clientInteractions = ProviderClientFactory.getClient(
             baseConfig.copy(geminiEndpointMode = GeminiEndpointMode.INTERACTIONS)
         )
         assertEquals(GeminiInteractionsProvider, clientInteractions)
-
-        // 4. INTERACTIONS mode with Service Account JSON forces GeminiGenerateContentProvider
-        val clientSa = ProviderClientFactory.getClient(
-            baseConfig.copy(
-                geminiEndpointMode = GeminiEndpointMode.INTERACTIONS,
-                apiKey = """{"type":"service_account","project_id":"p","private_key":"k","client_email":"e"}""",
-            )
-        )
-        assertEquals(GeminiGenerateContentProvider, clientSa)
-
-        // 5. INTERACTIONS mode with Vertex AI URL forces GeminiGenerateContentProvider
-        val clientVertex = ProviderClientFactory.getClient(
-            baseConfig.copy(
-                geminiEndpointMode = GeminiEndpointMode.INTERACTIONS,
-                baseUrl = "https://us-central1-aiplatform.googleapis.com",
-            )
-        )
-        assertEquals(GeminiGenerateContentProvider, clientVertex)
     }
 
     @Test
@@ -261,19 +243,15 @@ class GeminiGenerateContentProviderTest {
                 )
             )
 
-        // 通过反射调用 private 的 convertAssistantContent
-        val method = GeminiGenerateContentProvider::class.java.getDeclaredMethod(
-            "convertAssistantContent",
-            JSONObject::class.java,
-            String::class.java,
-            Boolean::class.javaPrimitiveType,
+        val parts = GeminiGenerateContentProvider.convertAssistantContent(
+            message = message,
+            sessionFallbackSig = null,
+            isOfficialGoogle = false,
         )
-        method.isAccessible = true
-        val parts = method.invoke(GeminiGenerateContentProvider, message, null, false) as JSONArray
 
-        // 验证 parts 结构：
+        // 验证第三方代理网关 parts 结构：
         // 1. 思考块：thought=true, text="内部权衡过程", 无签名（对齐官方）
-        // 2. 权威锚点：首个非思考 Part 必须是 functionCall，且 thoughtSignature=testSig
+        // 2. 权威锚点：首个非思考 Part 为 functionCall，且 thoughtSignature=testSig
         // 3. 动作意图文本块：text="正在为您检索相关信息..."
         assertEquals(3, parts.length())
 
@@ -317,14 +295,11 @@ class GeminiGenerateContentProviderTest {
                 )
             )
 
-        val method = GeminiGenerateContentProvider::class.java.getDeclaredMethod(
-            "convertAssistantContent",
-            JSONObject::class.java,
-            String::class.java,
-            Boolean::class.javaPrimitiveType,
+        val parts = GeminiGenerateContentProvider.convertAssistantContent(
+            message = message,
+            sessionFallbackSig = null,
+            isOfficialGoogle = false,
         )
-        method.isAccessible = true
-        val parts = method.invoke(GeminiGenerateContentProvider, message, null, false) as JSONArray
 
         assertEquals(2, parts.length())
         val fnPart = parts.getJSONObject(0)
@@ -352,14 +327,11 @@ class GeminiGenerateContentProviderTest {
                 )
             )
 
-        val method = GeminiGenerateContentProvider::class.java.getDeclaredMethod(
-            "convertAssistantContent",
-            JSONObject::class.java,
-            String::class.java,
-            Boolean::class.javaPrimitiveType,
+        val parts = GeminiGenerateContentProvider.convertAssistantContent(
+            message = round2Message,
+            sessionFallbackSig = sessionSig,
+            isOfficialGoogle = false,
         )
-        method.isAccessible = true
-        val parts = method.invoke(GeminiGenerateContentProvider, round2Message, sessionSig, false) as JSONArray
 
         assertEquals(1, parts.length())
         val fnPart = parts.getJSONObject(0)
@@ -425,14 +397,16 @@ class GeminiGenerateContentProviderTest {
     }
 
     @Test
-    fun buildRequestJsonIncludesGoogleSearchWhenHostedWebSearchEnabled() {
+    fun buildRequestJsonIncludesGoogleSearchOnlyWhenUsesHostedWebSearchIsTrue() {
         val baseConfig = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
             providerSourceType = "gemini",
             baseUrl = "https://generativelanguage.googleapis.com",
             apiKey = "test-key",
             model = "gemini-3.8-flash",
             systemPrompt = "",
             hostedWebSearchEnabled = true,
+            supportsSearchSuggestions = true,
         )
 
         val requestWithoutTools = GeminiGenerateContentProvider.buildRequestJson(
@@ -443,7 +417,7 @@ class GeminiGenerateContentProviderTest {
         assertEquals(1, toolsArr.length())
         assertTrue(toolsArr.getJSONObject(0).has("google_search"))
 
-        // When function tools are also present, both functionDeclarations and google_search should be in tools
+        // When function tools are also present on official Google, both functionDeclarations and google_search are included
         val tools = JSONArray("""[
             {
                 "type": "function",
@@ -463,11 +437,48 @@ class GeminiGenerateContentProviderTest {
         assertTrue(toolsArr2.getJSONObject(1).has("google_search"))
         val toolConfig = requestWithTools.getJSONObject("toolConfig")
         assertTrue(toolConfig.getBoolean("includeServerSideToolInvocations"))
+
+        // Subagent config (supportsSearchSuggestions = false) on modern Gemini 4 still has usesHostedWebSearch = true
+        val subagentConfig = baseConfig.copy(
+            model = "gemini-4-hydrogen",
+            supportsSearchSuggestions = false,
+        )
+        assertTrue(subagentConfig.usesHostedWebSearch)
+        val subagentRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = subagentConfig,
+            tools = tools,
+        )
+        assertEquals(2, subagentRequest.getJSONArray("tools").length())
+        assertTrue(subagentRequest.getJSONArray("tools").getJSONObject(1).has("google_search"))
+        assertTrue(subagentRequest.getJSONObject("toolConfig").getBoolean("includeServerSideToolInvocations"))
+
+        // When usesHostedWebSearch == false (hostedWebSearchEnabled = false): never injects google_search
+        val disabledConfig = baseConfig.copy(hostedWebSearchEnabled = false)
+        assertFalse(disabledConfig.usesHostedWebSearch)
+        val disabledRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = disabledConfig,
+            tools = tools,
+        )
+        assertEquals(1, disabledRequest.getJSONArray("tools").length())
+        assertFalse(disabledRequest.getJSONArray("tools").getJSONObject(0).has("google_search"))
+        assertFalse(disabledRequest.getJSONObject("toolConfig").has("includeServerSideToolInvocations"))
+
+        // When usesHostedWebSearch == false (unsupported legacy model even if hostedWebSearchEnabled = true): never injects google_search
+        val legacyUnsupportedConfig = baseConfig.copy(model = "gemini-2.5-pro")
+        assertFalse(legacyUnsupportedConfig.usesHostedWebSearch)
+        val legacyRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = legacyUnsupportedConfig,
+            tools = tools,
+        )
+        assertEquals(1, legacyRequest.getJSONArray("tools").length())
+        assertFalse(legacyRequest.getJSONArray("tools").getJSONObject(0).has("google_search"))
+        assertFalse(legacyRequest.getJSONObject("toolConfig").has("includeServerSideToolInvocations"))
     }
 
     @Test
     fun proxyGatewayOmitsGoogleSearchWhenFunctionDeclarationsPresent() {
         val proxyConfig = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
             providerSourceType = "gemini",
             baseUrl = "https://proxy.example/v1beta",
             apiKey = "test-key",
@@ -507,66 +518,12 @@ class GeminiGenerateContentProviderTest {
         val toolConfig = requestWithTools.getJSONObject("toolConfig")
         assertFalse(toolConfig.has("includeServerSideToolInvocations"))
 
-        // 3. ignoreHostedWebSearch = true omits google_search even without tools
-        val requestIgnored = GeminiGenerateContentProvider.buildRequestJson(
-            config = proxyConfig,
+        // 3. hostedWebSearchEnabled = false omits google_search even without tools
+        val requestDisabled = GeminiGenerateContentProvider.buildRequestJson(
+            config = proxyConfig.copy(hostedWebSearchEnabled = false),
             tools = JSONArray(),
-            ignoreHostedWebSearch = true,
         )
-        assertFalse(requestIgnored.has("tools"))
-    }
-
-    @Test
-    fun ignoreThoughtSignaturesStripsSignaturesOnNonVertexAndUsesSentinelOnVertex() {
-        val testSig = "EpoGCpcGAXLI2nxRealCryptographicSignatureFromGoogle"
-        val message = JSONObject()
-            .put("role", "assistant")
-            .put("content", "意图说明")
-            .put("thoughtSignature", testSig)
-            .put(
-                "tool_calls",
-                JSONArray()
-                    .put(
-                        JSONObject()
-                            .put("id", "call_1")
-                            .put("function", JSONObject().put("name", "fn1").put("arguments", "{}"))
-                            .put("thoughtSignature", testSig)
-                    )
-                    .put(
-                        JSONObject()
-                            .put("id", "call_2")
-                            .put("function", JSONObject().put("name", "fn2").put("arguments", "{}"))
-                            .put("thoughtSignature", testSig)
-                    )
-            )
-
-        // 1. 非 Vertex 且 ignoreThoughtSignatures = true：
-        // 彻底剔除所有签名，绝不注入 skip_thought_signature_validator
-        val nonVertexParts = GeminiGenerateContentProvider.convertAssistantContent(
-            message = message,
-            sessionFallbackSig = testSig,
-            isVertexEndpoint = false,
-            ignoreThoughtSignatures = true,
-            model = "gemini-3.8-flash-tiered",
-        )
-        assertEquals(3, nonVertexParts.length()) // fn1, fn2, text
-        assertFalse(nonVertexParts.getJSONObject(0).has("thoughtSignature"))
-        assertFalse(nonVertexParts.getJSONObject(1).has("thoughtSignature"))
-        assertFalse(nonVertexParts.getJSONObject(2).has("thoughtSignature"))
-
-        // 2. Vertex 且 ignoreThoughtSignatures = true：
-        // 仅在首个 functionCall 上挂 Google 官方豁免哨兵 skip_thought_signature_validator，后续 functionCall 与 textPart 均不带签名
-        val vertexParts = GeminiGenerateContentProvider.convertAssistantContent(
-            message = message,
-            sessionFallbackSig = testSig,
-            isVertexEndpoint = true,
-            ignoreThoughtSignatures = true,
-            model = "gemini-4-argon",
-        )
-        assertEquals(3, vertexParts.length())
-        assertEquals("skip_thought_signature_validator", vertexParts.getJSONObject(0).getString("thoughtSignature"))
-        assertFalse(vertexParts.getJSONObject(1).has("thoughtSignature"))
-        assertFalse(vertexParts.getJSONObject(2).has("thoughtSignature"))
+        assertFalse(requestDisabled.has("tools"))
     }
 
     @Test
@@ -600,108 +557,435 @@ class GeminiGenerateContentProviderTest {
     }
 
     @Test
-    fun completeRetriesWithIgnoreHostedWebSearchOnBuiltInToolsError() {
-        var attempts = 0
-        withHttpExchangeServer(
-            handler = { exchange ->
-                attempts++
-                if (attempts == 1) {
-                    val errorResponse = """{"error":{"code":400,"message":"Please enable tool_config.include_server_side_tool_invocations to use Built-in tools with Function calling.","status":"INVALID_ARGUMENT"}}"""
+    fun completeFailsImmediatelyOnHttp400WithZeroRetries() {
+        val errorBodies = listOf(
+            """{"error":{"code":400,"message":"Invalid thought_signature provided.","status":"INVALID_ARGUMENT"}}""",
+            """{"error":{"code":400,"message":"Please enable tool_config.include_server_side_tool_invocations to use Built-in tools with Function calling.","status":"INVALID_ARGUMENT"}}""",
+        )
+
+        for (errorBody in errorBodies) {
+            var attempts = 0
+            withHttpExchangeServer(
+                handler = { exchange ->
+                    attempts++
                     exchange.responseHeaders.add("Content-Type", "application/json")
-                    exchange.sendResponseHeaders(400, errorResponse.toByteArray().size.toLong())
-                    exchange.responseBody.use { it.write(errorResponse.toByteArray()) }
-                } else {
-                    val sseResponse = geminiSseChunk(
+                    exchange.sendResponseHeaders(400, errorBody.toByteArray().size.toLong())
+                    exchange.responseBody.use { it.write(errorBody.toByteArray()) }
+                }
+            ) { baseUrl ->
+                val request = ProviderRequest(
+                    config = AgentModelClient.ModelConfig(
+                        providerType = ProviderTypes.GEMINI,
+                        providerSourceType = "gemini",
+                        baseUrl = baseUrl,
+                        apiKey = "test-key",
+                        model = "gemini-4-hydrogen",
+                        systemPrompt = "",
+                        hostedWebSearchEnabled = true,
+                    ),
+                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hello")),
+                    tools = JSONArray("""[{"type":"function","function":{"name":"fetch_url","parameters":{"type":"object"}}}]"""),
+                )
+                val failure = runCatching {
+                    GeminiGenerateContentProvider.complete(request, AgentRunController()) {}
+                }.exceptionOrNull()
+                assertTrue("Expected AgentModelFailure, got $failure", failure is AgentModelFailure)
+                val modelFailure = failure as AgentModelFailure
+                assertEquals("HTTP_400", modelFailure.code)
+                assertFalse(modelFailure.retryable)
+                assertEquals("HTTP 400 must never retry", 1, attempts)
+            }
+        }
+    }
+
+    @Test
+    fun sameRunVerbatimPartsCaptureAndReplayPreservesServerSideToolsOrderAndSignatures() {
+        val tcSig = "AY89a1ServerSideToolCallSignature"
+        val fcSig = "EpoGCpcGAXLI2nxClientFunctionCallSignature"
+        withSseServer(
+            writeBody = { output ->
+                // Chunk 1 & 2: Coalescable thought deltas
+                output.write(
+                    geminiSseChunk(
+                        JSONObject().put(
+                            "content",
+                            JSONObject().put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("thought", true).put("text", "需要搜索并"))
+                            )
+                        )
+                    ).toByteArray()
+                )
+                output.write(
+                    geminiSseChunk(
+                        JSONObject().put(
+                            "content",
+                            JSONObject().put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("thought", true).put("text", "抓取网页。"))
+                            )
+                        )
+                    ).toByteArray()
+                )
+                // Chunk 3 & 4: Coalescable preamble text deltas
+                output.write(
+                    geminiSseChunk(
+                        JSONObject().put(
+                            "content",
+                            JSONObject().put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("text", "正在为您检索"))
+                            )
+                        )
+                    ).toByteArray()
+                )
+                output.write(
+                    geminiSseChunk(
+                        JSONObject().put(
+                            "content",
+                            JSONObject().put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("text", "相关信息..."))
+                            )
+                        )
+                    ).toByteArray()
+                )
+                // Chunk 5: Server-side toolCall + toolResponse + client-side functionCall with id & per-part signatures
+                output.write(
+                    geminiSseChunk(
+                        JSONObject()
+                            .put(
+                                "content",
+                                JSONObject().put(
+                                    "parts",
+                                    JSONArray()
+                                        .put(
+                                            JSONObject()
+                                                .put(
+                                                    "toolCall",
+                                                    JSONObject()
+                                                        .put("id", "tc_search_1")
+                                                        .put("toolType", "GOOGLE_SEARCH_WEB")
+                                                        .put("args", JSONObject().put("queries", JSONArray().put("ETA wiki")))
+                                                )
+                                                .put("thoughtSignature", tcSig)
+                                        )
+                                        .put(
+                                            JSONObject().put(
+                                                "toolResponse",
+                                                JSONObject()
+                                                    .put("id", "tc_search_1")
+                                                    .put("toolType", "GOOGLE_SEARCH_WEB")
+                                                    .put("response", JSONObject().put("results", JSONArray().put("hit")))
+                                            )
+                                        )
+                                        .put(
+                                            JSONObject()
+                                                .put(
+                                                    "functionCall",
+                                                    JSONObject()
+                                                        .put("id", "fc_fetch_1")
+                                                        .put("name", "fetch_url")
+                                                        .put("args", JSONObject().put("url", "https://ja.wikipedia.org/wiki/Test"))
+                                                )
+                                                .put("thoughtSignature", fcSig)
+                                        )
+                                )
+                            )
+                            .put(
+                                "groundingMetadata",
+                                JSONObject().put(
+                                    "groundingChunks",
+                                    JSONArray().put(
+                                        JSONObject().put(
+                                            "web",
+                                            JSONObject().put("uri", "https://example.com").put("title", "Example")
+                                        )
+                                    )
+                                )
+                            ),
+                        finishReason = "STOP",
+                    ).toByteArray()
+                )
+                output.write("data: [DONE]\n\n".toByteArray())
+                output.flush()
+            }
+        ) { baseUrl ->
+            val turn1Response = GeminiGenerateContentProvider.complete(
+                ProviderRequest(
+                    config = AgentModelClient.ModelConfig(
+                        providerType = ProviderTypes.GEMINI,
+                        baseUrl = baseUrl,
+                        apiKey = "test-key",
+                        model = "gemini-4-hydrogen",
+                        systemPrompt = "",
+                        thinkingEnabled = true,
+                        hostedWebSearchEnabled = true,
+                    ),
+                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "查资料")),
+                    tools = JSONArray(),
+                ),
+                AgentRunController(),
+            ) {}
+
+            val assistantRaw = turn1Response.assistantMessage
+            val parsedCalls = AgentConversationCodec.parseToolCalls(assistantRaw)
+            assertEquals(1, parsedCalls.size)
+            assertEquals("fc_fetch_1", parsedCalls[0].id)
+            assertEquals("fetch_url", parsedCalls[0].name)
+
+            // Copy via AgentConversationCodec.assistantHistoryMessage (verifies GeminiEphemeralState.copyAssistantState)
+            val historyAssistant = AgentConversationCodec.assistantHistoryMessage(assistantRaw, parsedCalls)
+            assertTrue(GeminiEphemeralState.contentParts(historyAssistant) != null)
+            assertFalse(GeminiEphemeralState.withoutState(historyAssistant).has("_eta_gemini_content_parts"))
+
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "user").put("content", "查资料"))
+                .put(historyAssistant)
+            assertTrue(GeminiEphemeralState.hasPendingToolResponse(messages))
+
+            messages.put(
+                JSONObject()
+                    .put("role", "tool")
+                    .put("tool_call_id", "fc_fetch_1")
+                    .put("content", """{"ok":true,"body":"wiki"}""")
+            )
+
+            // Replay against official Google endpoint -> exact verbatim parts preserved in original order
+            val officialPayload = GeminiGenerateContentProvider.buildRequestJson(
+                config = AgentModelClient.ModelConfig(
+                    providerType = ProviderTypes.GEMINI,
+                    baseUrl = "https://generativelanguage.googleapis.com",
+                    apiKey = "test-key",
+                    model = "gemini-4-hydrogen",
+                    systemPrompt = "",
+                    thinkingEnabled = true,
+                    hostedWebSearchEnabled = true,
+                ),
+                messages = messages,
+                tools = JSONArray("""[{"type":"function","function":{"name":"fetch_url","parameters":{"type":"object"}}}]"""),
+            )
+
+            val contents = officialPayload.getJSONArray("contents")
+            assertEquals(3, contents.length())
+            val modelParts = contents.getJSONObject(1).getJSONArray("parts")
+            assertEquals(5, modelParts.length())
+
+            // 0: coalesced thought
+            assertTrue(modelParts.getJSONObject(0).getBoolean("thought"))
+            assertEquals("需要搜索并抓取网页。", modelParts.getJSONObject(0).getString("text"))
+            // 1: coalesced unmutated text (NOT reordered after functionCall and NOT polluted by citations)
+            assertEquals("正在为您检索相关信息...", modelParts.getJSONObject(1).getString("text"))
+            assertFalse(modelParts.getJSONObject(1).has("thought"))
+            // 2: verbatim server-side toolCall with its exact AY89a1 signature intact
+            assertEquals("tc_search_1", modelParts.getJSONObject(2).getJSONObject("toolCall").getString("id"))
+            assertEquals("GOOGLE_SEARCH_WEB", modelParts.getJSONObject(2).getJSONObject("toolCall").getString("toolType"))
+            assertEquals(tcSig, modelParts.getJSONObject(2).getString("thoughtSignature"))
+            // 3: verbatim server-side toolResponse
+            assertEquals("tc_search_1", modelParts.getJSONObject(3).getJSONObject("toolResponse").getString("id"))
+            // 4: verbatim client-side functionCall with id and its exact signature
+            val replayedFn = modelParts.getJSONObject(4).getJSONObject("functionCall")
+            assertEquals("fc_fetch_1", replayedFn.getString("id"))
+            assertEquals("fetch_url", replayedFn.getString("name"))
+            assertEquals(fcSig, modelParts.getJSONObject(4).getString("thoughtSignature"))
+
+            // Matching functionResponse preserves server call id
+            val userToolParts = contents.getJSONObject(2).getJSONArray("parts")
+            val fnResp = userToolParts.getJSONObject(0).getJSONObject("functionResponse")
+            assertEquals("fetch_url", fnResp.getString("name"))
+            assertEquals("fc_fetch_1", fnResp.getString("id"))
+        }
+    }
+
+    @Test
+    fun streamingNeverPoisonsCurrentTurnToolCallWithPriorTurnStaleSignature() {
+        val staleSigFromPriorTurn = "EpoGCpcGAXLI2nxStalePriorTurnSignature"
+        val priorMessages = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "第一轮问题"))
+            .put(
+                JSONObject()
+                    .put("role", "assistant")
+                    .put("content", "正在调用工具...")
+                    .put("thoughtSignature", staleSigFromPriorTurn)
+                    .put(
+                        "tool_calls",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", "call_prev")
+                                .put("type", "function")
+                                .put("function", JSONObject().put("name", "search").put("arguments", "{}"))
+                                .put("thoughtSignature", staleSigFromPriorTurn)
+                        )
+                    )
+            )
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "call_prev").put("content", """{"ok":true}"""))
+
+        // Case 1: Current turn emits functionCall with NO signature at all -> must NOT inherit prior turn's stale signature
+        withSseServer(
+            writeBody = { output ->
+                output.write(
+                    geminiSseChunk(
                         JSONObject().put(
                             "content",
                             JSONObject().put(
                                 "parts",
                                 JSONArray().put(
-                                    JSONObject().put("text", "成功恢复")
+                                    JSONObject().put(
+                                        "functionCall",
+                                        JSONObject()
+                                            .put("name", "fetch_url")
+                                            .put("args", JSONObject().put("url", "https://example.com"))
+                                    )
                                 )
                             )
                         ),
                         finishReason = "STOP",
-                    ) + "data: [DONE]\n\n"
-                    exchange.responseHeaders.add("Content-Type", "text/event-stream")
-                    exchange.sendResponseHeaders(200, 0)
-                    exchange.responseBody.use { it.write(sseResponse.toByteArray()) }
-                }
+                    ).toByteArray()
+                )
+                output.write("data: [DONE]\n\n".toByteArray())
+                output.flush()
             }
         ) { baseUrl ->
             val request = ProviderRequest(
                 config = AgentModelClient.ModelConfig(
-                    providerSourceType = "gemini",
+                    providerType = ProviderTypes.GEMINI,
                     baseUrl = baseUrl,
                     apiKey = "test-key",
-                    model = "gemini-3.8-flash",
+                    model = "gemini-4-hydrogen",
                     systemPrompt = "",
-                    hostedWebSearchEnabled = true,
+                    thinkingEnabled = true,
                 ),
-                messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hello")),
-                tools = JSONArray("""[{"type":"function","function":{"name":"search","parameters":{"type":"object"}}}]"""),
+                messages = priorMessages,
+                tools = JSONArray(),
             )
-            val response = GeminiGenerateContentProvider.complete(request, AgentRunController()) {}
-            assertEquals(2, attempts)
-            assertEquals("成功恢复", response.assistantMessage.optString("content"))
+            val assistant = GeminiGenerateContentProvider.complete(request, AgentRunController()) {}.assistantMessage
+            assertFalse("Current turn must NOT inherit prior turn's stale signature", assistant.has("thoughtSignature"))
+            val tc = assistant.getJSONArray("tool_calls").getJSONObject(0)
+            assertFalse("Current turn tool_call must NOT be poisoned with stale signature", tc.has("thoughtSignature"))
+            val rawParts = GeminiEphemeralState.contentParts(assistant)!!
+            assertFalse(rawParts.getJSONObject(0).has("thoughtSignature"))
+        }
+
+        // Case 2: Current turn emits functionCall alongside a fresh sibling signature in the same chunk -> picks fresh signature, never stale
+        val freshSig = "EpoGCpcGAXLI2nxFreshCurrentTurnSignature"
+        withSseServer(
+            writeBody = { output ->
+                output.write(
+                    geminiSseChunk(
+                        JSONObject().put(
+                            "content",
+                            JSONObject().put(
+                                "parts",
+                                JSONArray()
+                                    .put(
+                                        JSONObject().put(
+                                            "functionCall",
+                                            JSONObject()
+                                                .put("name", "fetch_url")
+                                                .put("args", JSONObject().put("url", "https://example.com"))
+                                        )
+                                    )
+                                    .put(JSONObject().put("text", "").put("thoughtSignature", freshSig))
+                            )
+                        ),
+                        finishReason = "STOP",
+                    ).toByteArray()
+                )
+                output.write("data: [DONE]\n\n".toByteArray())
+                output.flush()
+            }
+        ) { baseUrl ->
+            val request = ProviderRequest(
+                config = AgentModelClient.ModelConfig(
+                    providerType = ProviderTypes.GEMINI,
+                    baseUrl = baseUrl,
+                    apiKey = "test-key",
+                    model = "gemini-4-hydrogen",
+                    systemPrompt = "",
+                    thinkingEnabled = true,
+                ),
+                messages = priorMessages,
+                tools = JSONArray(),
+            )
+            val assistant = GeminiGenerateContentProvider.complete(request, AgentRunController()) {}.assistantMessage
+            assertEquals(freshSig, assistant.optString("thoughtSignature"))
+            assertEquals(freshSig, assistant.getJSONArray("tool_calls").getJSONObject(0).optString("thoughtSignature"))
         }
     }
 
     @Test
-    fun completeRetriesSequentiallyAcrossBothErrorsUpToAttemptLimit() {
-        var attempts = 0
-        withHttpExchangeServer(
-            handler = { exchange ->
-                attempts++
-                when (attempts) {
-                    1 -> {
-                        val errorResponse = """{"error":{"code":400,"message":"Invalid thought signature provided.","status":"INVALID_ARGUMENT"}}"""
-                        exchange.responseHeaders.add("Content-Type", "application/json")
-                        exchange.sendResponseHeaders(400, errorResponse.toByteArray().size.toLong())
-                        exchange.responseBody.use { it.write(errorResponse.toByteArray()) }
-                    }
-                    2 -> {
-                        val errorResponse = """{"error":{"code":400,"message":"Please enable tool_config.include_server_side_tool_invocations to use Built-in tools with Function calling.","status":"INVALID_ARGUMENT"}}"""
-                        exchange.responseHeaders.add("Content-Type", "application/json")
-                        exchange.sendResponseHeaders(400, errorResponse.toByteArray().size.toLong())
-                        exchange.responseBody.use { it.write(errorResponse.toByteArray()) }
-                    }
-                    else -> {
-                        val sseResponse = geminiSseChunk(
-                            JSONObject().put(
-                                "content",
-                                JSONObject().put(
-                                    "parts",
-                                    JSONArray().put(
-                                        JSONObject().put("text", "两次重试后成功")
-                                    )
-                                )
-                            ),
-                            finishReason = "STOP",
-                        ) + "data: [DONE]\n\n"
-                        exchange.responseHeaders.add("Content-Type", "text/event-stream")
-                        exchange.sendResponseHeaders(200, 0)
-                        exchange.responseBody.use { it.write(sseResponse.toByteArray()) }
-                    }
-                }
-            }
-        ) { baseUrl ->
-            val request = ProviderRequest(
-                config = AgentModelClient.ModelConfig(
-                    providerSourceType = "gemini",
-                    baseUrl = baseUrl,
-                    apiKey = "test-key",
-                    model = "gemini-3.8-flash",
-                    systemPrompt = "",
-                    hostedWebSearchEnabled = true,
-                ),
-                messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hello")),
-                tools = JSONArray("""[{"type":"function","function":{"name":"search","parameters":{"type":"object"}}}]"""),
+    fun toolResultObservationImageAttachesDirectlyWithoutFakeModelTurn() {
+        val pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        val baseMessages = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "看看当前屏幕"))
+            .put(
+                JSONObject()
+                    .put("role", "assistant")
+                    .put("content", "正在截屏...")
+                    .put("thoughtSignature", "EpoGC_SCREEN_SIG")
+                    .put(
+                        "tool_calls",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", "call_screen")
+                                .put("type", "function")
+                                .put("function", JSONObject().put("name", "screen_capture").put("arguments", "{}"))
+                                .put("thoughtSignature", "EpoGC_SCREEN_SIG")
+                        )
+                    )
             )
-            val response = GeminiGenerateContentProvider.complete(request, AgentRunController()) {}
-            assertEquals(3, attempts)
-            assertEquals("两次重试后成功", response.assistantMessage.optString("content"))
-        }
+            .put(
+                JSONObject()
+                    .put("role", "tool")
+                    .put("tool_call_id", "call_screen")
+                    .put("content", """{"ok":true}""")
+            )
+        val observationMessages = JSONArray(baseMessages.toString()).put(
+            JSONObject()
+                .put("role", "user")
+                .put("_eta_observation", true)
+                .put(
+                    "content",
+                    JSONArray()
+                        .put(JSONObject().put("type", "text").put("text", "Latest observation image(s) returned by tool(s): screen_capture."))
+                        .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/png;base64,$pngBase64")))
+                )
+        )
+
+        val config = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
+            baseUrl = "https://generativelanguage.googleapis.com",
+            apiKey = "test-key",
+            model = "gemini-4-hydrogen",
+            systemPrompt = "",
+            thinkingEnabled = true,
+        )
+        val payload = GeminiGenerateContentProvider.buildRequestJson(config = config, messages = observationMessages)
+        val contents = payload.getJSONArray("contents")
+
+        // Exactly 3 turns: [user, model, user(functionResponse + text + inlineData)] — ZERO fake model turn!
+        assertEquals(3, contents.length())
+        assertEquals("user", contents.getJSONObject(0).getString("role"))
+        assertEquals("model", contents.getJSONObject(1).getString("role"))
+        assertEquals("user", contents.getJSONObject(2).getString("role"))
+
+        val mergedParts = contents.getJSONObject(2).getJSONArray("parts")
+        assertEquals(3, mergedParts.length())
+        assertTrue(mergedParts.getJSONObject(0).has("functionResponse"))
+        assertEquals("Latest observation image(s) returned by tool(s): screen_capture.", mergedParts.getJSONObject(1).getString("text"))
+        assertEquals("image/png", mergedParts.getJSONObject(2).getJSONObject("inlineData").getString("mimeType"))
+        assertEquals(pngBase64, mergedParts.getJSONObject(2).getJSONObject("inlineData").getString("data"))
+
+        // Contrast: genuine non-observation user follow-up after interrupted tool turn STILL inserts bridge model turn
+        val interruptedFollowUp = JSONArray(baseMessages.toString()).put(
+            JSONObject().put("role", "user").put("content", "继续")
+        )
+        val bridgedPayload = GeminiGenerateContentProvider.buildRequestJson(config = config, messages = interruptedFollowUp)
+        val bridgedContents = bridgedPayload.getJSONArray("contents")
+        assertEquals(5, bridgedContents.length())
+        assertEquals("model", bridgedContents.getJSONObject(3).getString("role"))
+        assertEquals("user", bridgedContents.getJSONObject(4).getString("role"))
+        assertEquals("继续", bridgedContents.getJSONObject(4).getJSONArray("parts").getJSONObject(0).getString("text"))
     }
 
     @Test
@@ -715,13 +999,14 @@ class GeminiGenerateContentProviderTest {
             thinkingEnabled = true,
         )
 
-        // 1. Modern Gemini (gemini-3.8-flash) on proxy gateway:
+        // 1. Modern Gemini (gemini-3.8-flash / gemini-4-hydrogen) on proxy gateway:
         val modernCases = listOf(
             ReasoningEffort.DEFAULT to null,
             ReasoningEffort.MINIMAL to "MINIMAL",
             ReasoningEffort.LOW to "LOW",
             ReasoningEffort.MEDIUM to "MEDIUM",
             ReasoningEffort.HIGH to "HIGH",
+            ReasoningEffort.XHIGH to "XHIGH",
             ReasoningEffort.MAX to "HIGH",
         )
         for ((effort, expectedLevel) in modernCases) {
@@ -932,7 +1217,7 @@ class GeminiGenerateContentProviderTest {
     }
 
     @Test
-    fun isImageGenerationModelOmitsToolsAndToolConfigInBuildRequestJson() {
+    fun mediaGenerationModelsOmitToolsAndThinkingAndPersistImageAndVideoInlineData() {
         val tools = JSONArray("""[
             {
                 "type": "function",
@@ -944,11 +1229,13 @@ class GeminiGenerateContentProviderTest {
         ]""")
 
         val imageConfig = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
             providerSourceType = "gemini",
             baseUrl = "https://generativelanguage.googleapis.com",
             apiKey = "test-key",
             model = "imagen-3.0-generate-002",
             systemPrompt = "",
+            thinkingEnabled = true,
             hostedWebSearchEnabled = true,
         )
 
@@ -959,15 +1246,89 @@ class GeminiGenerateContentProviderTest {
 
         assertFalse("Image generation model must NOT attach tools", request.has("tools"))
         assertFalse("Image generation model must NOT attach toolConfig", request.has("toolConfig"))
+        val imageGenConfig = request.getJSONObject("generationConfig")
+        assertFalse(imageGenConfig.has("thinkingConfig"))
+        assertEquals("image/png", imageGenConfig.getJSONObject("imageConfig").getString("outputMimeType"))
+        assertEquals("1:1", imageGenConfig.getJSONObject("imageConfig").getString("aspectRatio"))
 
-        // Also test nano-banana model
-        val nanoBananaConfig = imageConfig.copy(model = "gemini-nano-banana")
+        // nano-banana image model
+        val nanoBananaConfig = imageConfig.copy(model = "gemini-nano-banana-2.1")
         val nanoRequest = GeminiGenerateContentProvider.buildRequestJson(
             config = nanoBananaConfig,
             tools = tools,
         )
         assertFalse("nano-banana model must NOT attach tools", nanoRequest.has("tools"))
         assertFalse("nano-banana model must NOT attach toolConfig", nanoRequest.has("toolConfig"))
+        assertFalse(nanoRequest.getJSONObject("generationConfig").has("thinkingConfig"))
+        assertEquals("image/png", nanoRequest.getJSONObject("generationConfig").getJSONObject("imageConfig").getString("outputMimeType"))
+
+        // gemini-omni video model (third-party gateway / GenerateContent)
+        val omniConfig = imageConfig.copy(
+            baseUrl = "https://proxy.example/v1beta",
+            model = "gemini-omni-1.2-flash",
+        )
+        val omniRequest = GeminiGenerateContentProvider.buildRequestJson(
+            config = omniConfig,
+            tools = tools,
+        )
+        assertFalse("gemini-omni model must NOT attach tools", omniRequest.has("tools"))
+        assertFalse("gemini-omni model must NOT attach toolConfig", omniRequest.has("toolConfig"))
+        assertFalse("gemini-omni model must NOT attach thinkingConfig", omniRequest.getJSONObject("generationConfig").has("thinkingConfig"))
+        assertFalse("gemini-omni video model must NOT attach imageConfig", omniRequest.getJSONObject("generationConfig").has("imageConfig"))
+
+        // Streaming inlineData video/mp4 persists as Generated Video and does NOT retain huge base64 blob in contentParts
+        val mp4Bytes = byteArrayOf(0x00, 0x00, 0x00, 0x18, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 'i'.code.toByte(), 's'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(), 0x00, 0x00, 0x02, 0x00)
+        val mp4Base64 = java.util.Base64.getEncoder().encodeToString(mp4Bytes)
+        val videoSig = "EpoGC_VIDEO_PART_SIG"
+        val videoChunk = JSONObject().put(
+            "candidates",
+            JSONArray().put(
+                JSONObject()
+                    .put(
+                        "content",
+                        JSONObject().put(
+                            "parts",
+                            JSONArray().put(
+                                JSONObject()
+                                    .put("inlineData", JSONObject().put("mimeType", "video/mp4").put("data", mp4Base64))
+                                    .put("thoughtSignature", videoSig)
+                            )
+                        )
+                    )
+                    .put("finishReason", "STOP")
+            )
+        )
+        withSseServer(
+            writeBody = { output ->
+                output.write("data: $videoChunk\n\n".toByteArray())
+                output.write("data: [DONE]\n\n".toByteArray())
+                output.flush()
+            }
+        ) { baseUrl ->
+            val resp = GeminiGenerateContentProvider.complete(
+                ProviderRequest(
+                    config = omniConfig.copy(baseUrl = baseUrl),
+                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "生成一段视频")),
+                    tools = JSONArray(),
+                ),
+                AgentRunController(),
+            ) {}
+            val content = resp.assistantMessage.optString("content")
+            assertTrue("Content should contain Generated Video file URI: $content", content.contains("![Generated Video](file:"))
+            assertFalse("Content must NOT contain raw video base64", content.contains(mp4Base64))
+
+            val fileUriStr = Regex("""!\[Generated Video]\((file:[^)]+)\)""").find(content)?.groupValues?.get(1)
+            assertTrue("Should match video file URI", fileUriStr != null)
+            val file = File(URI(fileUriStr!!))
+            assertTrue("Persisted video file should exist", file.exists())
+            assertTrue("Persisted video file should have .mp4 extension", file.name.endsWith(".mp4"))
+
+            val rawParts = GeminiEphemeralState.contentParts(resp.assistantMessage)!!
+            assertEquals(1, rawParts.length())
+            assertFalse("rawParts must NOT store inlineData blob", rawParts.getJSONObject(0).has("inlineData"))
+            assertEquals(videoSig, rawParts.getJSONObject(0).getString("thoughtSignature"))
+            assertEquals("[Generated Video]", rawParts.getJSONObject(0).getString("text"))
+        }
     }
 
     @Test
@@ -982,7 +1343,6 @@ class GeminiGenerateContentProviderTest {
 
         val parts = GeminiGenerateContentProvider.convertAssistantContent(
             message = message,
-            model = "gemini-3.8-flash",
         )
 
         assertEquals(1, parts.length())

@@ -6,6 +6,7 @@ import org.json.JSONObject
 /** 签名与搜索步骤只属于当前 run；稳定会话 codec 不读取这些字段。 */
 internal object GeminiEphemeralState {
     private const val STEPS = "_eta_gemini_steps"
+    private const val CONTENT_PARTS = "_eta_gemini_content_parts"
     private const val RUN_START = "_eta_gemini_run_start"
     private const val PENDING_SUGGESTIONS = "_eta_gemini_pending_suggestions"
 
@@ -15,8 +16,17 @@ internal object GeminiEphemeralState {
         message.put(STEPS, JSONArray(steps.toString()))
     }
 
+    fun contentParts(message: JSONObject): JSONArray? = message.optJSONArray(CONTENT_PARTS)
+
+    fun attachContentParts(message: JSONObject, parts: JSONArray) {
+        if (parts.length() > 0) {
+            message.put(CONTENT_PARTS, JSONArray(parts.toString()))
+        }
+    }
+
     fun copyAssistantState(source: JSONObject, target: JSONObject) {
         steps(source)?.let { attachSteps(target, it) }
+        contentParts(source)?.let { attachContentParts(target, it) }
         attachPendingSuggestions(target, pendingSuggestions(source))
     }
 
@@ -43,6 +53,12 @@ internal object GeminiEphemeralState {
                         steps.optJSONObject(it)?.optString("type") == "function_call"
                     }
                 }
+                val parts = contentParts(message)
+                if (parts != null) {
+                    return (0 until parts.length()).any {
+                        parts.optJSONObject(it)?.optJSONObject("functionCall")?.optString("name")?.isNotBlank() == true
+                    }
+                }
                 val toolCalls = message.optJSONArray("tool_calls")
                 if (toolCalls != null && toolCalls.length() > 0) {
                     return message.optString("thoughtSignature").isNotBlank() ||
@@ -58,8 +74,9 @@ internal object GeminiEphemeralState {
     }
 
     fun withoutState(message: JSONObject): JSONObject =
-        if (!message.has(STEPS) && !message.has(RUN_START) && !message.has(PENDING_SUGGESTIONS)) message else JSONObject(message.toString()).apply {
+        if (!message.has(STEPS) && !message.has(CONTENT_PARTS) && !message.has(RUN_START) && !message.has(PENDING_SUGGESTIONS)) message else JSONObject(message.toString()).apply {
             remove(STEPS)
+            remove(CONTENT_PARTS)
             remove(RUN_START)
             remove(PENDING_SUGGESTIONS)
         }

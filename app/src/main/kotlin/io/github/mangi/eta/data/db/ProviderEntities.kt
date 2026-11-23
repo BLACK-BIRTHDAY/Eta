@@ -181,7 +181,7 @@ internal fun ProviderWithModels.toDomain(): ProviderSetting {
             customHeaders = ProviderJson.decodeHeaders(provider.customHeadersJson),
             customBody = ProviderJson.decodeBody(provider.customBodyJson),
             createdAt = provider.createdAt,
-            endpointMode = provider.endpointMode.ifBlank { GeminiEndpointMode.GENERATE_CONTENT },
+            endpointMode = provider.endpointMode.ifBlank { GeminiEndpointMode.INTERACTIONS },
             hostedWebSearchEnabled = provider.hostedWebSearchEnabled,
         )
 

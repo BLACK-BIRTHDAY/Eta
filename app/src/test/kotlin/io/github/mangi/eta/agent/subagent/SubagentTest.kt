@@ -17,6 +17,9 @@ import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.model.GeminiEndpointMode
+import io.github.mangi.eta.data.model.ProviderTypes
+import io.github.mangi.eta.data.model.ReasoningEffort
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -766,6 +769,89 @@ class SubagentTest {
         )
         val decoded = SubagentActivitySnapshot.decode(snapshot.encode())
         assertEquals(snapshot, decoded)
+    }
+
+    @Test
+    fun geminiSubagentWithHostedWebSearchUsesHostedSearchAndHidesLocalWebSearch() {
+        var capturedConfig: AgentModelClient.ModelConfig? = null
+        var capturedToolNames: Set<String> = emptySet()
+        var capturedSystemText = ""
+
+        val provider = object : AgentProviderClient {
+            override val id: String = "fake-gemini-provider"
+            override val capabilities = ProviderCapabilities(
+                endpoint = EndpointKind.GEMINI_INTERACTIONS,
+                streamingText = true,
+                streamingToolCalls = true,
+                imageInput = true,
+                toolResultImages = false,
+                strictTools = false,
+                parallelToolCalls = true,
+            )
+
+            override fun complete(
+                request: ProviderRequest,
+                runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit,
+            ): ProviderResponse {
+                capturedConfig = request.effectiveConfig
+                capturedToolNames = request.tools.toolNames()
+                capturedSystemText = request.messages.toString()
+                return ProviderResponse(
+                    assistantMessage = JSONObject()
+                        .put("role", "assistant")
+                        .put("content", "已通过托管搜索完成调研")
+                        .put("finish_reason", "stop"),
+                )
+            }
+        }
+
+        val executor = SubagentExecutor(
+            conversationKey = "conv-gemini-hosted-search",
+            parentController = AgentRunController(),
+            configProvider = {
+                AgentModelClient.ModelConfig(
+                    providerType = ProviderTypes.GEMINI,
+                    baseUrl = "https://generativelanguage.googleapis.com",
+                    apiKey = "test-key",
+                    model = "gemini-3.8-flash",
+                    systemPrompt = "sys",
+                    geminiEndpointMode = GeminiEndpointMode.INTERACTIONS,
+                    hostedWebSearchEnabled = true,
+                    supportsSearchSuggestions = true,
+                    reasoningEffort = ReasoningEffort.DEFAULT,
+                )
+            },
+            capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
+            baseToolExecutor = AgentModelClient.ToolExecutor { error("不应执行本地工具") },
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            mcpTools = JSONArray(),
+            executionContext = null,
+            onProgress = {},
+            providerOverride = provider,
+        )
+
+        val result = executor.execute(
+            parentRound = 1,
+            toolCall = AgentModelClient.ToolCall(
+                id = "tc_gemini_search",
+                name = "subagent",
+                argumentsJson = JSONObject()
+                    .put("subagent_type", "explore")
+                    .put("description", "联网调研")
+                    .put("prompt", "搜索最新资料")
+                    .toString(),
+            ),
+        )
+
+        val json = JSONObject(result.content)
+        assertTrue(json.getBoolean("ok"))
+        val seenConfig = requireNotNull(capturedConfig)
+        assertFalse(seenConfig.supportsSearchSuggestions)
+        assertTrue(seenConfig.usesHostedWebSearch)
+        assertFalse("web_search" in capturedToolNames)
+        assertTrue(capturedSystemText.contains("托管的 google_search"))
     }
 
     private fun JSONArray.toolNames(): Set<String> =

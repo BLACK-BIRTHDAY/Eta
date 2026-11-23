@@ -9,6 +9,7 @@ import io.github.mangi.eta.data.db.toEntity
 import io.github.mangi.eta.data.db.toModelEntities
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.CustomProviderSetting
+import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal object ProviderRepository {
     /** 配置与模型共用修改锁，避免旧连接的目录在认证方式切换后落库。 */
@@ -186,6 +188,19 @@ internal object ProviderRepository {
                         fillOpenAiContextWindows(requireNotNull(providerById(provider.id)))
                     }
                 }
+                if (appliedRevision < 6) {
+                    current.filterIsInstance<GeminiProviderSetting>()
+                        .filter { it.id == BuiltinProviders.GEMINI_ID }
+                        .forEach { provider ->
+                            if (provider.endpointMode == GeminiEndpointMode.GENERATE_CONTENT &&
+                                isOfficialGeminiHost(provider.baseUrl)
+                            ) {
+                                dao().updateProvider(
+                                    provider.copy(endpointMode = GeminiEndpointMode.INTERACTIONS).toEntity()
+                                )
+                            }
+                        }
+                }
                 SettingsDataStore.setOfficialModelCatalogRevision(OfficialModelCatalog.CURRENT_REVISION)
             }
         }
@@ -273,6 +288,12 @@ internal object ProviderRepository {
                 )
             }
         )
+    }
+
+    private fun isOfficialGeminiHost(baseUrl: String): Boolean {
+        val trimmed = baseUrl.trim()
+        if (trimmed.isEmpty()) return true
+        return trimmed.toHttpUrlOrNull()?.host.equals("generativelanguage.googleapis.com", ignoreCase = true)
     }
 
     private fun seedOfficialModelsIfEmpty(provider: ProviderSetting): ProviderSetting {

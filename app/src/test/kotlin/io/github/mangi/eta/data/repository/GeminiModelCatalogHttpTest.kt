@@ -110,11 +110,15 @@ class GeminiModelCatalogHttpTest {
     }
 
     @Test
-    fun rootProxyWithoutV1BetaRequestsV1BetaModelsAndParsesImageModelsWithImageModality() = runBlocking {
+    fun rootProxyWithoutV1BetaRequestsV1BetaModelsAndParsesMediaModels() = runBlocking {
         withServer(listOf(
             """{"models":[
                 {"name":"models/gemini-3.1-flash-image","displayName":"Flash Image",
-                 "supportedGenerationMethods":["generateImages"]}
+                 "supportedGenerationMethods":["generateImages"]},
+                {"name":"models/gemini-omni-1.2-flash","displayName":"Gemini Omni 1.2 Flash",
+                 "supportedGenerationMethods":["predictLongRunning"]},
+                {"name":"models/gemini-4-hydrogen","displayName":"Gemini 4 Hydrogen",
+                 "supportedGenerationMethods":["interactions"]}
             ]}""",
         )) { url, requests ->
             val provider = provider(url)
@@ -123,14 +127,38 @@ class GeminiModelCatalogHttpTest {
             val imageModel = result.models.single { it.modelId == "gemini-3.1-flash-image" }
             assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), imageModel.outputModalities)
             assertTrue(imageModel.outputModalities.contains(Model.IMAGE_MODALITY))
-            assertEquals(false, imageModel.reasoning)
-            assertNull(imageModel.reasoningCapabilities)
+            assertEquals(true, imageModel.reasoning)
+            assertEquals(
+                listOf(ReasoningEffort.MINIMAL, ReasoningEffort.HIGH),
+                requireNotNull(imageModel.reasoningCapabilities).supportedEfforts,
+            )
+
+            val videoModel = result.models.single { it.modelId == "gemini-omni-1.2-flash" }
+            assertEquals(listOf("video"), videoModel.outputModalities)
+            assertEquals(false, videoModel.toolCall)
+            assertEquals(false, videoModel.reasoning)
+            assertNull(videoModel.reasoningCapabilities)
+
+            val hydrogen = result.models.single { it.modelId == "gemini-4-hydrogen" }
+            assertEquals(
+                listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH, ReasoningEffort.XHIGH),
+                requireNotNull(hydrogen.reasoningCapabilities).supportedEfforts,
+            )
         }
         val parsedImage = GeminiModelCatalog.parsePage("""{"models":[
-            {"name":"models/nano-banana-pro","displayName":"Nano Banana","thinking":true}]}""").models.single()
-        assertEquals(false, parsedImage.reasoning)
-        assertNull(parsedImage.reasoningCapabilities)
-        assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), parsedImage.outputModalities)
+            {"name":"models/nano-banana-pro","displayName":"Nano Banana","thinking":true},
+            {"name":"models/gemini-nano-banana-2.1","displayName":"Nano Banana 2.1"}]}""").models
+        val unconfirmed = parsedImage.first { it.modelId == "nano-banana-pro" }
+        assertEquals(false, unconfirmed.reasoning)
+        assertNull(unconfirmed.reasoningCapabilities)
+        assertEquals(listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY), unconfirmed.outputModalities)
+
+        val banana21 = parsedImage.first { it.modelId == "gemini-nano-banana-2.1" }
+        assertEquals(true, banana21.reasoning)
+        assertEquals(
+            listOf(ReasoningEffort.MINIMAL, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+            requireNotNull(banana21.reasoningCapabilities).supportedEfforts,
+        )
     }
 
     @Test
