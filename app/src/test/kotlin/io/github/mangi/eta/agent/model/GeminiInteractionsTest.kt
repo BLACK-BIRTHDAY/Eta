@@ -315,9 +315,137 @@ class GeminiInteractionsTest {
     }
 
     @Test
-    fun oversizedSuggestionsFailInsteadOfDisplayingTruncatedHtml() {
-        val html = "中".repeat(22_000)
-        assertFailure("GEMINI_SEARCH_SUGGESTIONS_LIMIT", searchSteps(html))
+    fun oversizedAndOverflowSuggestionsEvictOldestAndKeepNewestWhileSubagentSkipsAll() {
+        val oversizedHtml = "中".repeat(22_000)
+        val oversizedEvents = mutableListOf<ProviderEvent>()
+        val oversizedResponse = read(
+            searchSteps(oversizedHtml) + start(2, """{"type":"model_output"}""") +
+                delta(2, """{"type":"text","text":"答案"}""") + stop(2) + complete("completed"),
+            oversizedEvents,
+        )
+        assertEquals("答案", oversizedResponse.getString("content"))
+        assertTrue(oversizedEvents.none { it is ProviderEvent.SearchSuggestions })
+        assertEquals(0, GeminiEphemeralState.pendingSuggestions(oversizedResponse).length())
+
+        // Count overflow (>5): evict oldest 1..2, keep newest 5 (3..7) in chronological order.
+        val pending = JSONArray().apply {
+            for (i in 1..4) put("<div>建议$i</div>")
+        }
+        val overflowEvents = mutableListOf<ProviderEvent>()
+        val overflowStream = start(0, """{"type":"google_search_call","id":"s1","signature":"sig-1"}""") +
+            delta(0, """{"type":"google_search_call","arguments":{"queries":["q1"]}}""") + stop(0) +
+            start(1, """{"type":"google_search_result","call_id":"s1"}""") +
+            delta(
+                1,
+                JSONObject().put("type", "google_search_result").put("signature", "sig-2").put(
+                    "result",
+                    JSONArray()
+                        .put(JSONObject().put("search_suggestions", "<div>建议5</div>"))
+                        .put(JSONObject().put("search_suggestions", "<div>建议6</div>"))
+                        .put(JSONObject().put("search_suggestions", "<div>建议7</div>")),
+                ),
+            ) + stop(1) +
+            start(2, """{"type":"function_call","id":"call-1","name":"lookup","arguments":{}}""") + stop(2) +
+            complete("requires_action")
+        val overflowResult = GeminiInteractionsStream(overflowEvents::add, pending, collectSearchSuggestions = true)
+            .read(ByteArrayInputStream(overflowStream.toByteArray()), AgentRunController())
+        assertEquals("tool_calls", overflowResult.getString("finish_reason"))
+        val deferred = GeminiEphemeralState.pendingSuggestions(overflowResult)
+        assertEquals(
+            listOf("<div>建议3</div>", "<div>建议4</div>", "<div>建议5</div>", "<div>建议6</div>", "<div>建议7</div>"),
+            (0 until deferred.length()).map { deferred.getString(it) },
+        )
+        assertTrue(overflowEvents.none { it is ProviderEvent.SearchSuggestions })
+
+        // Byte-budget overflow (>128 KiB across 3 x 50 KiB valid chips): evict oldest chip, keep newest 2 in order.
+        val pad = "a".repeat(50 * 1024)
+        val bytePending = JSONArray().put("<div>old-$pad</div>").put("<div>mid-$pad</div>")
+        val byteEvents = mutableListOf<ProviderEvent>()
+        val byteStream = searchSteps("<div>new-$pad</div>") +
+            start(2, """{"type":"model_output"}""") +
+            delta(2, """{"type":"text","text":"字节预算完成"}""") + stop(2) + complete("completed")
+        val byteResult = GeminiInteractionsStream(byteEvents::add, bytePending, collectSearchSuggestions = true)
+            .read(ByteArrayInputStream(byteStream.toByteArray()), AgentRunController())
+        assertEquals("字节预算完成", byteResult.getString("content"))
+        val emittedByteChips = byteEvents.filterIsInstance<ProviderEvent.SearchSuggestions>().map { it.html }
+        assertEquals(listOf("<div>mid-$pad</div>", "<div>new-$pad</div>"), emittedByteChips)
+
+        // Subagent (collectSearchSuggestions = false) ignores pending & streamed suggestions completely.
+        val subagentEvents = mutableListOf<ProviderEvent>()
+        val subagentStream = searchSteps(oversizedHtml) +
+            start(2, """{"type":"model_output"}""") +
+            delta(2, """{"type":"text","text":"子代理完成"}""") + stop(2) + complete("completed")
+        val subagentResult = GeminiInteractionsStream(subagentEvents::add, pending, collectSearchSuggestions = false)
+            .read(ByteArrayInputStream(subagentStream.toByteArray()), AgentRunController())
+        assertEquals("子代理完成", subagentResult.getString("content"))
+        assertTrue(subagentEvents.none { it is ProviderEvent.SearchSuggestions })
+        assertEquals(0, GeminiEphemeralState.pendingSuggestions(subagentResult).length())
+    }
+
+    @Test
+    fun searchCallAndThoughtReplayPreservesSearchTypeQueriesAndNeverClobbersSignatures() {
+        val stream = start(0, """{"type":"thought"}""") +
+            delta(0, """{"type":"thought_signature","signature":"thought-sig-1"}""") +
+            delta(0, """{"type":"thought_signature","signature":""}""") + stop(0) +
+            start(1, """{"type":"google_search_call","id":"search-1","signature":""}""") +
+            delta(1, """{"type":"google_search_call","arguments":{"queries":["query-a"]},"search_type":"web_search","signature":"call-sig-1"}""") +
+            delta(1, """{"type":"google_search_call","arguments":{"queries":["query-b"]},"signature":""}""") + stop(1) +
+            start(2, """{"type":"google_search_result","call_id":"search-1","signature":""}""") +
+            delta(2, JSONObject().put("type", "google_search_result").put("signature", "res-sig-1")
+                .put("result", JSONArray().put(JSONObject().put("search_suggestions", "<div>chip</div>")))) +
+            delta(2, """{"type":"google_search_result","signature":""}""") + stop(2) +
+            start(3, """{"type":"model_output"}""") + stop(3) +
+            start(4, """{"type":"function_call","id":"call-1","name":"terminal","arguments":{"cmd":"ls"}}""") + stop(4) +
+            complete("requires_action")
+
+        val response = read(stream)
+        val steps = requireNotNull(GeminiEphemeralState.steps(response))
+        assertEquals(4, steps.length())
+
+        val thought = steps.getJSONObject(0)
+        assertEquals("thought", thought.getString("type"))
+        assertEquals("thought-sig-1", thought.getString("signature"))
+        assertFalse(thought.has("summary"))
+
+        val searchCall = steps.getJSONObject(1)
+        assertEquals("google_search_call", searchCall.getString("type"))
+        assertEquals("web_search", searchCall.getString("search_type"))
+        assertEquals("call-sig-1", searchCall.getString("signature"))
+        val queries = searchCall.getJSONObject("arguments").getJSONArray("queries")
+        assertEquals(listOf("query-a", "query-b"), listOf(queries.getString(0), queries.getString(1)))
+
+        val searchResult = steps.getJSONObject(2)
+        assertEquals("google_search_result", searchResult.getString("type"))
+        assertEquals("res-sig-1", searchResult.getString("signature"))
+
+        val fnCall = steps.getJSONObject(3)
+        assertEquals("function_call", fnCall.getString("type"))
+
+        val user = AgentConversationCodec.userTextMessage("secret-user-prompt").also(GeminiEphemeralState::markRunStart)
+        val assistant = AgentConversationCodec.assistantHistoryMessage(response, AgentConversationCodec.parseToolCalls(response))
+        val toolMsg = JSONObject().put("role", "tool").put("tool_call_id", "call-1").put("content", """{"ok":true,"stdout":"secret-tool-output"}""")
+        val messages = JSONArray().put(user).put(assistant).put(toolMsg)
+        val cfg = config().copy(
+            model = "gemini-4-hydrogen",
+            apiKey = "AIzaSySecretKeyForTest123456",
+            hostedWebSearchEnabled = true,
+            reasoningEffort = ReasoningEffort.MEDIUM,
+        )
+        val body = GeminiInteractionsRequest.build(cfg, messages, JSONArray())
+        val diag = GeminiInteractionsProvider.buildRequestDiagnosticContext(
+            config = cfg,
+            body = body,
+            payloadBytes = body.toString().toByteArray(Charsets.UTF_8).size,
+            phase = "stream_post",
+        )
+        assertTrue(diag.contains("provider=gemini_interactions"))
+        assertTrue(diag.contains("model=gemini-4-hydrogen"))
+        assertTrue(diag.contains("inputSteps=6"))
+        assertTrue(diag.contains("stepTypes=user_input,thought+sig,google_search_call+sig,google_search_result+sig,function_call,function_result"))
+        assertFalse(diag.contains("secret-user-prompt"))
+        assertFalse(diag.contains("secret-tool-output"))
+        assertFalse(diag.contains("AIzaSySecretKey"))
+        assertFalse(diag.contains("thought-sig-1"))
     }
 
     @Test

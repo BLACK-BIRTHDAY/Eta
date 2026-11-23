@@ -27,17 +27,22 @@ internal class AgentModelFailure(
 
         private val invalidApiKeyReasons = setOf("API_KEY_INVALID", "API_KEY_EXPIRED")
 
-        fun http(status: Int, body: String, includeParameterDetails: Boolean = false): AgentModelFailure {
+        fun http(
+            status: Int,
+            body: String,
+            includeParameterDetails: Boolean = false,
+            diagnosticContext: String = "",
+        ): AgentModelFailure {
             if (status in 400..499) {
-                runCatching {
-                    AndroidAgentLogger.warn(ProviderParameterDiagnostics.redactedErrorSummary(status, body))
-                }
+                val summary = ProviderParameterDiagnostics.redactedErrorSummary(
+                    status = status,
+                    body = body,
+                    diagnosticContext = diagnosticContext,
+                )
+                runCatching { AndroidAgentLogger.warn(summary) }
+                runCatching { ProviderParameterDiagnostics.appendHttp4xxLog(summary) }
             }
-            val error = try {
-                JSONObject(body).optJSONObject("error")
-            } catch (_: org.json.JSONException) {
-                null
-            }
+            val error = ProviderParameterDiagnostics.extractErrorObject(body)
             authenticationFailure(error)?.let { return it }
             if (isContextOverflow(error)) return AgentModelFailure(
                 "CONTEXT_OVERFLOW", false, "模型上下文超过容量限制。",

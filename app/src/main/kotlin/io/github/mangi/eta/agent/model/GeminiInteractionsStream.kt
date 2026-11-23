@@ -5,6 +5,7 @@ import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.runtime.SearchSuggestionsBudget
 import io.github.mangi.eta.agent.runtime.SearchSuggestionsPayload
+import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.InputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -16,6 +17,7 @@ internal class GeminiInteractionsStream(
     private val onEvent: (ProviderEvent) -> Unit,
     private val pendingSuggestions: JSONArray = JSONArray(),
     private val mediaUriResolver: ((uri: String, mimeType: String) -> String?)? = null,
+    private val collectSearchSuggestions: Boolean = true,
 ) {
     private sealed class RenderedPart {
         class Text(val item: JSONObject) : RenderedPart()
@@ -96,12 +98,15 @@ internal class GeminiInteractionsStream(
             malformed("GEMINI_UNSUPPORTED_OUTPUT")
         }
         validateSignature(step)
+        if (step.has("signature") && step.optString("signature").isBlank()) {
+            step.remove("signature")
+        }
         val state = StepState(index, step)
         steps[index] = state
         when (type) {
             "thought" -> {
                 val items = step.optJSONArray("summary") ?: JSONArray().also { step.put("summary", it) }
-                validateTextContents(items)
+                validateThoughtSummaryContents(items)
                 onEvent(ProviderEvent.BlockStart(AssistantBlockKind.THINKING, index))
                 val initial = plainText(items)
                 if (initial.isNotEmpty()) onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, index, initial))
@@ -141,6 +146,7 @@ internal class GeminiInteractionsStream(
             "google_search_call" -> {
                 val id = string(step, "id")
                 if (step.has("arguments") && step.optJSONObject("arguments") == null) malformed()
+                if (step.has("search_type") && step.opt("search_type") !is String) malformed()
                 if (!searchCalls.add(id)) malformed()
                 onEvent(ProviderEvent.HostedToolStarted(id, "web_search"))
             }
@@ -183,14 +189,20 @@ internal class GeminiInteractionsStream(
                 requireType(state, "thought")
                 val item = delta.optJSONObject("content") ?: malformed()
                 val items = JSONArray().put(item)
-                validateTextContents(items)
-                state.step.getJSONArray("summary").put(JSONObject(item.toString()))
-                onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, index, item.getString("text")))
+                validateThoughtSummaryContents(items)
+                val summary = state.step.optJSONArray("summary") ?: JSONArray().also { state.step.put("summary", it) }
+                if (item.getString("type") == "text") {
+                    summary.put(JSONObject(item.toString()))
+                    onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, index, item.getString("text")))
+                } else {
+                    lightweightMediaStepItem(item)?.let(summary::put)
+                }
             }
             "thought_signature" -> {
                 requireType(state, "thought")
-                // 签名是完整的不透明值，后来的签名替换之前值，不能拼接或解码再编码。
-                state.step.put("signature", string(delta, "signature", allowEmpty = true))
+                // 签名是完整的不透明值，后来的非空签名替换之前值，绝不能被空串覆盖。
+                val sig = string(delta, "signature", allowEmpty = true)
+                if (sig.isNotBlank()) state.step.put("signature", sig)
             }
             "arguments_delta" -> {
                 requireType(state, "function_call")
@@ -203,18 +215,32 @@ internal class GeminiInteractionsStream(
             "google_search_call", "google_search_result" -> {
                 requireType(state, deltaType)
                 validateSignature(delta)
-                val fields = if (state.type == "google_search_call") setOf("arguments", "signature")
+                val fields = if (state.type == "google_search_call") setOf("arguments", "search_type", "signature")
                     else setOf("result", "is_error", "signature")
                 for (key in delta.keys()) {
                     if (key !in fields) continue
-                    if (key == "arguments" && delta.optJSONObject(key) == null) malformed()
-                    if (key == "is_error" && delta.opt(key) !is Boolean) malformed()
-                    if (key == "result") {
-                        val incoming = delta.optJSONArray(key) ?: malformed()
-                        val target = state.step.optJSONArray(key) ?: JSONArray().also { state.step.put(key, it) }
-                        for (item in 0 until incoming.length()) target.put(incoming.get(item))
-                    } else {
-                        state.step.put(key, delta.get(key))
+                    when (key) {
+                        "arguments" -> {
+                            val incoming = delta.optJSONObject(key) ?: malformed()
+                            state.step.put(key, mergeSearchArguments(state.step.optJSONObject(key), incoming))
+                        }
+                        "search_type" -> {
+                            val searchType = string(delta, key, allowEmpty = true)
+                            if (searchType.isNotBlank()) state.step.put(key, searchType)
+                        }
+                        "signature" -> {
+                            val sig = string(delta, key, allowEmpty = true)
+                            if (sig.isNotBlank()) state.step.put(key, sig)
+                        }
+                        "is_error" -> {
+                            if (delta.opt(key) !is Boolean) malformed()
+                            state.step.put(key, delta.get(key))
+                        }
+                        "result" -> {
+                            val incoming = delta.optJSONArray(key) ?: malformed()
+                            val target = state.step.optJSONArray(key) ?: JSONArray().also { state.step.put(key, it) }
+                            for (item in 0 until incoming.length()) target.put(incoming.get(item))
+                        }
                     }
                 }
                 if (state.type == "google_search_result") validateSearchResults(state.step)
@@ -226,10 +252,19 @@ internal class GeminiInteractionsStream(
     private fun stop(index: Int) {
         val state = steps[index]?.takeUnless { it.stopped } ?: malformed()
         state.stopped = true
+        if (state.step.has("signature") && state.step.optString("signature").isBlank()) {
+            state.step.remove("signature")
+        }
+        if (state.type == "thought" && state.step.optJSONArray("summary")?.length() == 0) {
+            state.step.remove("summary")
+        }
         if (state.type == "function_call") {
             val args = if (state.hasArgumentDelta) parseObject(state.arguments.toString())
                 else state.step.optJSONObject("arguments") ?: malformed()
             state.step.put("arguments", args)
+        }
+        if (state.type == "google_search_call") {
+            if (!state.step.has("arguments")) state.step.put("arguments", JSONObject())
         }
         if (state.type == "google_search_result") {
             if (!state.step.has("result")) state.step.put("result", JSONArray())
@@ -242,7 +277,7 @@ internal class GeminiInteractionsStream(
                 name = state.step.optString("name").ifBlank { null },
                 content = when (kind) {
                     AssistantBlockKind.TEXT -> formattedContent(state)
-                    AssistantBlockKind.THINKING -> plainText(state.step.getJSONArray("summary"))
+                    AssistantBlockKind.THINKING -> plainText(state.step.optJSONArray("summary"))
                     AssistantBlockKind.TOOL_CALL -> state.step.getJSONObject("arguments").toString()
                 },
                 replaceContent = kind == AssistantBlockKind.TEXT,
@@ -288,10 +323,12 @@ internal class GeminiInteractionsStream(
         val texts = mutableListOf<String>()
         val thoughts = mutableListOf<String>()
         for (state in steps.values) {
-            rawSteps.put(state.step)
+            if (state.type != "model_output" || (state.step.optJSONArray("content")?.length() ?: 0) > 0) {
+                rawSteps.put(state.step)
+            }
             when (state.type) {
                 "model_output" -> texts += formattedContent(state)
-                "thought" -> thoughts += plainText(state.step.getJSONArray("summary"))
+                "thought" -> thoughts += plainText(state.step.optJSONArray("summary"))
             }
         }
         val result = JSONObject().put("role", "assistant").put("content", texts.joinToString("\n"))
@@ -311,24 +348,27 @@ internal class GeminiInteractionsStream(
     }
 
     private fun emitSuggestions(assistant: JSONObject) {
+        if (!collectSearchSuggestions) return
         val textSteps = steps.values.filter { it.type == "model_output" && hasVisibleContent(it) }
-        val budget = SearchSuggestionsBudget()
-        val seen = mutableSetOf<String>()
-        val deferred = JSONArray()
-        fun suggest(afterIndex: Int, html: String) {
-            if (html.isBlank() || !seen.add(html)) return
-            val target = textSteps.firstOrNull { it.index > afterIndex } ?: textSteps.lastOrNull()
-            if (!budget.accept(0, target?.index ?: 0, html)) malformed("GEMINI_SEARCH_SUGGESTIONS_LIMIT")
-            if (target != null) onEvent(ProviderEvent.SearchSuggestions(target.index, html))
-            else deferred.put(html)
+        val candidates = mutableListOf<Pair<Int, String>>()
+        for (index in 0 until pendingSuggestions.length()) {
+            candidates += (-1 to pendingSuggestions.optString(index))
         }
-        for (index in 0 until pendingSuggestions.length()) suggest(-1, pendingSuggestions.getString(index))
         for (state in steps.values.filter { it.type == "google_search_result" }) {
             val results = state.step.optJSONArray("result") ?: continue
             for (index in 0 until results.length()) {
                 val html = results.optJSONObject(index)?.optString("search_suggestions").orEmpty()
-                suggest(state.index, html)
+                candidates += (state.index to html)
             }
+        }
+        val selected = selectNewestSuggestions(candidates)
+        val budget = SearchSuggestionsBudget()
+        val deferred = JSONArray()
+        for ((afterIndex, html) in selected) {
+            val target = textSteps.firstOrNull { it.index > afterIndex } ?: textSteps.lastOrNull()
+            if (!budget.accept(0, target?.index ?: 0, html)) continue
+            if (target != null) onEvent(ProviderEvent.SearchSuggestions(target.index, html))
+            else deferred.put(html)
         }
         GeminiEphemeralState.attachPendingSuggestions(assistant, deferred)
     }
@@ -345,7 +385,9 @@ internal class GeminiInteractionsStream(
             val result = results.optJSONObject(index) ?: malformed()
             if (result.has("search_suggestions")) {
                 val html = string(result, "search_suggestions", allowEmpty = true)
-                if (html.isNotBlank() && !SearchSuggestionsPayload.isValidHtml(html)) malformed("GEMINI_SEARCH_SUGGESTIONS_LIMIT")
+                if (collectSearchSuggestions && html.isNotBlank() && !SearchSuggestionsPayload.isValidHtml(html)) {
+                    logDroppedSuggestion("oversized_html")
+                }
             }
         }
     }
@@ -354,11 +396,14 @@ internal class GeminiInteractionsStream(
         if (value.has("signature")) string(value, "signature", allowEmpty = true)
     }
 
-    private fun validateTextContents(items: JSONArray) {
+    private fun validateThoughtSummaryContents(items: JSONArray) {
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: malformed()
-            if (string(item, "type") != "text") malformed("GEMINI_UNSUPPORTED_OUTPUT")
-            string(item, "text", allowEmpty = true)
+            when (string(item, "type")) {
+                "text" -> string(item, "text", allowEmpty = true)
+                "image" -> validateMediaItem(item)
+                else -> malformed("GEMINI_UNSUPPORTED_OUTPUT")
+            }
         }
     }
 
@@ -406,8 +451,17 @@ internal class GeminiInteractionsStream(
         }
     }
 
-    private fun plainText(items: JSONArray): String =
-        (0 until items.length()).joinToString("") { items.getJSONObject(it).getString("text") }
+    private fun plainText(items: JSONArray?): String {
+        if (items == null) return ""
+        return buildString {
+            for (index in 0 until items.length()) {
+                val item = items.optJSONObject(index) ?: continue
+                if (item.optString("type").let { it.isEmpty() || it == "text" }) {
+                    append(item.optString("text"))
+                }
+            }
+        }
+    }
 
     private fun index(event: JSONObject): Int {
         val value = event.opt("index") as? Number ?: malformed()
@@ -447,6 +501,7 @@ internal class GeminiInteractionsStream(
             onEvent: (ProviderEvent) -> Unit,
             pendingSuggestions: JSONArray = JSONArray(),
             mediaUriResolver: ((uri: String, mimeType: String) -> String?)? = null,
+            collectSearchSuggestions: Boolean = true,
         ): JSONObject {
             val status = (interaction.opt("status") as? String)?.trim()?.lowercase().orEmpty()
             if (status in ERROR_POLL_STATUSES) {
@@ -542,12 +597,14 @@ internal class GeminiInteractionsStream(
                     "google_search_call" -> rawSteps.put(JSONObject(step.toString()))
                     "google_search_result" -> {
                         rawSteps.put(JSONObject(step.toString()))
-                        val results = step.optJSONArray("result")
-                        if (results != null) {
-                            for (i in 0 until results.length()) {
-                                val html = results.optJSONObject(i)?.optString("search_suggestions").orEmpty()
-                                if (html.isNotBlank() && SearchSuggestionsPayload.isValidHtml(html)) {
-                                    collectedSuggestions += (blockIndex to html)
+                        if (collectSearchSuggestions) {
+                            val results = step.optJSONArray("result")
+                            if (results != null) {
+                                for (i in 0 until results.length()) {
+                                    val html = results.optJSONObject(i)?.optString("search_suggestions").orEmpty()
+                                    if (html.isNotBlank() && SearchSuggestionsPayload.isValidHtml(html)) {
+                                        collectedSuggestions += (blockIndex to html)
+                                    }
                                 }
                             }
                         }
@@ -576,23 +633,23 @@ internal class GeminiInteractionsStream(
                 GeminiEphemeralState.attachSteps(result, rawSteps)
             }
 
-            val budget = SearchSuggestionsBudget()
-            val seen = mutableSetOf<String>()
-            val deferred = JSONArray()
-            fun publishSuggestion(afterBlock: Int, html: String) {
-                if (html.isBlank() || !SearchSuggestionsPayload.isValidHtml(html) || !seen.add(html)) return
-                val target = textBlockIndices.firstOrNull { it >= afterBlock } ?: textBlockIndices.lastOrNull()
-                if (!budget.accept(0, target ?: 0, html)) return
-                if (target != null) onEvent(ProviderEvent.SearchSuggestions(target, html))
-                else deferred.put(html)
+            if (collectSearchSuggestions) {
+                val candidates = mutableListOf<Pair<Int, String>>()
+                for (index in 0 until pendingSuggestions.length()) {
+                    candidates += (-1 to pendingSuggestions.optString(index))
+                }
+                candidates += collectedSuggestions
+                val selected = selectNewestSuggestions(candidates)
+                val budget = SearchSuggestionsBudget()
+                val deferred = JSONArray()
+                for ((afterBlock, html) in selected) {
+                    val target = textBlockIndices.firstOrNull { it >= afterBlock } ?: textBlockIndices.lastOrNull()
+                    if (!budget.accept(0, target ?: 0, html)) continue
+                    if (target != null) onEvent(ProviderEvent.SearchSuggestions(target, html))
+                    else deferred.put(html)
+                }
+                GeminiEphemeralState.attachPendingSuggestions(result, deferred)
             }
-            for (index in 0 until pendingSuggestions.length()) {
-                publishSuggestion(-1, pendingSuggestions.optString(index))
-            }
-            for ((afterBlock, html) in collectedSuggestions) {
-                publishSuggestion(afterBlock, html)
-            }
-            GeminiEphemeralState.attachPendingSuggestions(result, deferred)
             return result
         }
 
@@ -737,6 +794,83 @@ internal class GeminiInteractionsStream(
                 reasoningTokens = token("total_thought_tokens", current.reasoningTokens),
                 cachedTokens = token("total_cached_tokens", current.cachedTokens),
             )
+        }
+
+        private fun mergeSearchArguments(existing: JSONObject?, incoming: JSONObject): JSONObject {
+            if (existing == null) return JSONObject(incoming.toString())
+            val merged = JSONObject(existing.toString())
+            for (key in incoming.keys()) {
+                if (key == "queries") {
+                    val incomingQueries = incoming.optJSONArray("queries")
+                    val existingQueries = merged.optJSONArray("queries")
+                    if (incomingQueries != null && existingQueries != null) {
+                        val seen = linkedSetOf<String>()
+                        val combined = JSONArray()
+                        for (i in 0 until existingQueries.length()) {
+                            val value = existingQueries.optString(i)
+                            if (seen.add(value)) combined.put(existingQueries.get(i))
+                        }
+                        for (i in 0 until incomingQueries.length()) {
+                            val value = incomingQueries.optString(i)
+                            if (seen.add(value)) combined.put(incomingQueries.get(i))
+                        }
+                        merged.put("queries", combined)
+                        continue
+                    }
+                }
+                merged.put(key, incoming.get(key))
+            }
+            return merged
+        }
+
+        private data class SuggestionCandidate(
+            val afterIndex: Int,
+            val html: String,
+            val bytes: Int,
+        )
+
+        private fun selectNewestSuggestions(
+            rawCandidates: List<Pair<Int, String>>,
+        ): List<Pair<Int, String>> {
+            val dedupedNewestFirst = LinkedHashMap<String, SuggestionCandidate>()
+            var dropped = false
+            for (index in rawCandidates.lastIndex downTo 0) {
+                val (afterIndex, html) = rawCandidates[index]
+                if (html.isBlank()) continue
+                if (!SearchSuggestionsPayload.isValidHtml(html)) {
+                    dropped = true
+                    continue
+                }
+                if (html !in dedupedNewestFirst) {
+                    dedupedNewestFirst[html] = SuggestionCandidate(
+                        afterIndex = afterIndex,
+                        html = html,
+                        bytes = html.toByteArray(Charsets.UTF_8).size,
+                    )
+                }
+            }
+            val keptNewestFirst = mutableListOf<SuggestionCandidate>()
+            var totalBytes = 0
+            for (candidate in dedupedNewestFirst.values) {
+                if (keptNewestFirst.size >= SearchSuggestionsPayload.MAX_FRAGMENTS ||
+                    totalBytes + candidate.bytes > SearchSuggestionsPayload.MAX_ROUND_BYTES
+                ) {
+                    dropped = true
+                    break
+                }
+                keptNewestFirst += candidate
+                totalBytes += candidate.bytes
+            }
+            if (dropped) logDroppedSuggestion("evicted_or_invalid")
+            return keptNewestFirst.asReversed().map { it.afterIndex to it.html }
+        }
+
+        private fun logDroppedSuggestion(reason: String) {
+            runCatching {
+                AndroidAgentLogger.warnThrottled("gemini_search_suggestions_dropped") {
+                    "Dropped optional Gemini search_suggestions fragment ($reason)"
+                }
+            }
         }
 
         private fun malformed(code: String = "GEMINI_STREAM_INVALID"): Nothing =

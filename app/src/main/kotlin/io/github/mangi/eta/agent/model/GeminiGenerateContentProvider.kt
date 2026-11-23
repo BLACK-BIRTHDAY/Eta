@@ -83,10 +83,12 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                 tools = effectiveTools,
                 purpose = request.purpose,
             )
+            val payloadJson = payload.toString()
+            val payloadBytes = payloadJson.toByteArray(Charsets.UTF_8).size
             val httpRequest = Request.Builder()
                 .url(url)
                 .headers(headers)
-                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .post(payloadJson.toRequestBody(JSON_MEDIA_TYPE))
                 .build()
 
             val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
@@ -97,7 +99,15 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                 runController.throwIfCancelled()
                 if (!response.isSuccessful) {
                     val errorBody = response.peekBody(16_384).string()
-                    throw AgentModelFailure.http(response.code, errorBody, includeParameterDetails = true)
+                    val contentsCount = payload.optJSONArray("contents")?.length() ?: 0
+                    val diagnosticContext =
+                        "provider=$id model=${config.model} payloadBytes=$payloadBytes contents=$contentsCount"
+                    throw AgentModelFailure.http(
+                        status = response.code,
+                        body = errorBody,
+                        includeParameterDetails = true,
+                        diagnosticContext = diagnosticContext,
+                    )
                 }
                 val assistant = readStreamingAssistantMessage(
                     stream = response.body.byteStream(),

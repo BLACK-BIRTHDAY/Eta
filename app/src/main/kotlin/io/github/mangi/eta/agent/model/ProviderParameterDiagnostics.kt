@@ -1,9 +1,50 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.runtime.AgentAppContext
+import java.io.File
+import java.io.FileOutputStream
+import java.time.Instant
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** 有界的服务端参数诊断，不承载失败分类或重试策略。 */
 internal object ProviderParameterDiagnostics {
+    internal const val HTTP_4XX_LOG_FILE_NAME = "eta_http_4xx.log"
+    private const val HTTP_4XX_LOG_MAX_BYTES = 32 * 1024
+    private const val HTTP_4XX_LOG_KEEP_BYTES = 16 * 1024
+    private val logFileLock = Any()
+
+    /**
+     * 兼容多种服务端错误体结构：
+     * - 标准对象：`{"error": {...}}`
+     * - Google 流式数组包装：`[{"error": {...}}]`
+     * - 错误数组：`{"errors": [{...}]}`
+     * - 顶层错误对象：`{"code": ..., "message": ...}`
+     */
+    fun extractErrorObject(body: String): JSONObject? {
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) return null
+        return when (trimmed[0]) {
+            '{' -> {
+                val root = runCatching { JSONObject(trimmed) }.getOrNull() ?: return null
+                root.optJSONObject("error")
+                    ?: root.optJSONArray("errors")?.optJSONObject(0)
+                    ?: root.takeIf(::looksLikeErrorObject)
+            }
+            '[' -> {
+                val array = runCatching { JSONArray(trimmed) }.getOrNull() ?: return null
+                val first = array.optJSONObject(0) ?: return null
+                first.optJSONObject("error")
+                    ?: first.optJSONArray("errors")?.optJSONObject(0)
+                    ?: first.takeIf(::looksLikeErrorObject)
+            }
+            else -> null
+        }
+    }
+
+    private fun looksLikeErrorObject(obj: JSONObject): Boolean =
+        obj.has("code") || obj.has("status") || obj.has("type") || obj.has("message") || obj.has("details")
+
     /** 只投影协议枚举和已知字段位置，服务端 message/description 可能回显请求内容。 */
     fun describe(error: JSONObject?): String? {
         if (error == null) return null
@@ -24,14 +65,18 @@ internal object ProviderParameterDiagnostics {
         return (codes.take(1) + fields.take(3).map { "字段 $it" }).joinToString("；").ifEmpty { null }
     }
 
-    /** 用于 logcat 排查的单行脱敏摘要，绝不输出原始请求体、凭据或超长编码块。 */
-    fun redactedErrorSummary(status: Int, body: String): String {
-        val root = try {
-            JSONObject(body)
-        } catch (_: org.json.JSONException) {
+    /** 用于 logcat 与应用私有滚动日志排查的单行脱敏摘要，绝不输出原始请求体、凭据或超长编码块。 */
+    fun redactedErrorSummary(
+        status: Int,
+        body: String,
+        diagnosticContext: String = "",
+    ): String {
+        val error = extractErrorObject(body)
+        val root = if (error == null && body.trimStart().startsWith("{")) {
+            runCatching { JSONObject(body) }.getOrNull()
+        } else {
             null
         }
-        val error = root?.optJSONObject("error")
         val statusCode = listOf("status", "code", "type")
             .mapNotNull { key ->
                 error?.optString(key)?.trim()?.takeIf { it.isNotEmpty() && it != status.toString() }
@@ -43,23 +88,65 @@ internal object ProviderParameterDiagnostics {
         val rawMessage = error?.optString("message")?.trim().orEmpty()
             .ifBlank { root?.optString("message")?.trim().orEmpty() }
             .ifBlank {
-                if (root == null) {
-                    val trimmed = body.trim()
-                    if (trimmed.isNotEmpty() && !trimmed.startsWith("<")) trimmed else ""
-                } else {
-                    ""
-                }
+                val rawErr = root?.opt("error")
+                if (rawErr is String) rawErr.trim() else ""
             }
-        val sanitizedMessage = sanitizeDiagnosticMessage(rawMessage)
+            .ifBlank {
+                val trimmed = body.trim()
+                val isJson = trimmed.startsWith("{") || trimmed.startsWith("[")
+                if (!isJson && trimmed.isNotEmpty() && !trimmed.startsWith("<")) trimmed else ""
+            }
+        val sanitizedContext = sanitizeDiagnosticMessage(diagnosticContext, MAX_DIAGNOSTIC_CONTEXT_CHARS)
+        val sanitizedMessage = sanitizeDiagnosticMessage(rawMessage, MAX_DIAGNOSTIC_MESSAGE_CHARS)
         return buildList {
             add("Provider HTTP $status")
+            if (sanitizedContext.isNotEmpty()) add("ctx=[$sanitizedContext]")
             if (statusCode.isNotEmpty()) add("error=$statusCode")
             if (!params.isNullOrBlank() && params != statusCode) add("params=[$params]")
             if (sanitizedMessage.isNotEmpty()) add("msg=$sanitizedMessage")
         }.joinToString(" ")
     }
 
-    private fun sanitizeDiagnosticMessage(raw: String): String {
+    /** 追加时间戳脱敏摘要到应用私有滚动日志（上限 32 KiB，超限裁剪至最新约 16 KiB，按行边界切分）。 */
+    fun appendHttp4xxLog(
+        summary: String,
+        filesDir: File? = AgentAppContext.resolve()?.filesDir,
+        timestamp: String = Instant.now().toString(),
+    ) {
+        val dir = filesDir ?: return
+        val sanitizedLine = summary.replace('\n', ' ').replace('\r', ' ').trim()
+        if (sanitizedLine.isEmpty()) return
+        val entryBytes = "$timestamp $sanitizedLine\n".toByteArray(Charsets.UTF_8)
+        synchronized(logFileLock) {
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, HTTP_4XX_LOG_FILE_NAME)
+            val currentSize = if (file.exists()) file.length() else 0L
+            if (currentSize + entryBytes.size > HTTP_4XX_LOG_MAX_BYTES) {
+                val existing = if (file.exists()) file.readBytes() else ByteArray(0)
+                val combined = ByteArray(existing.size + entryBytes.size).also {
+                    System.arraycopy(existing, 0, it, 0, existing.size)
+                    System.arraycopy(entryBytes, 0, it, existing.size, entryBytes.size)
+                }
+                val start = (combined.size - HTTP_4XX_LOG_KEEP_BYTES).coerceAtLeast(0)
+                val lineStart = if (start > 0) {
+                    val nl = (start until combined.size).firstOrNull { combined[it] == '\n'.code.toByte() }
+                    if (nl != null && nl + 1 < combined.size) nl + 1 else -1
+                } else {
+                    0
+                }
+                val tail = if (lineStart in 0 until combined.size) {
+                    combined.copyOfRange(lineStart, combined.size)
+                } else {
+                    entryBytes
+                }
+                file.writeBytes(tail)
+            } else {
+                FileOutputStream(file, true).use { it.write(entryBytes) }
+            }
+        }
+    }
+
+    private fun sanitizeDiagnosticMessage(raw: String, maxChars: Int): String {
         if (raw.isBlank()) return ""
         val bounded = if (raw.length > MAX_RAW_MESSAGE_SCAN_CHARS) raw.take(MAX_RAW_MESSAGE_SCAN_CHARS) else raw
         val collapsed = bounded.replace(whitespaceRegex, " ").trim()
@@ -72,8 +159,8 @@ internal object ProviderParameterDiagnostics {
             .replace(dataUrlBase64Regex, "data:[REDACTED_BASE64]")
             .replace(longBase64Regex, "[REDACTED_BLOB]")
             .replace(highEntropyTokenRegex, "[REDACTED_TOKEN]")
-        return if (redacted.length > MAX_DIAGNOSTIC_MESSAGE_CHARS) {
-            redacted.take(MAX_DIAGNOSTIC_MESSAGE_CHARS) + "..."
+        return if (redacted.length > maxChars) {
+            redacted.take(maxChars) + "..."
         } else {
             redacted
         }
@@ -89,7 +176,8 @@ internal object ProviderParameterDiagnostics {
     }
 
     private const val MAX_RAW_MESSAGE_SCAN_CHARS = 4_096
-    private const val MAX_DIAGNOSTIC_MESSAGE_CHARS = 240
+    private const val MAX_DIAGNOSTIC_CONTEXT_CHARS = 240
+    private const val MAX_DIAGNOSTIC_MESSAGE_CHARS = 400
     private val whitespaceRegex = Regex("""\s+""")
     private val authHeaderRegex = Regex("""(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}""")
     private val googleApiKeyRegex = Regex("""\bAIza[0-9A-Za-z_-]{16,}\b""")
@@ -103,6 +191,8 @@ internal object ProviderParameterDiagnostics {
     private val parameterErrorCodes = setOf(
         "INVALID_ARGUMENT", "FAILED_PRECONDITION", "invalid_request", "invalid_argument",
         "invalid_request_error", "unsupported_parameter", "model_not_found",
+        "bad_request", "BAD_REQUEST", "validation_error", "invalid_input", "invalid_parameter",
+        "request_too_large", "payload_too_large",
     )
     private val requestParameterRoots = setOf(
         "model", "input", "system_instruction", "tools", "generation_config", "response_format",

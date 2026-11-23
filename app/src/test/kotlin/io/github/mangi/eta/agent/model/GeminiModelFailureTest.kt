@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.model
 
+import java.io.File
+import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -134,9 +136,132 @@ class GeminiModelFailureTest {
         val summary = ProviderParameterDiagnostics.redactedErrorSummary(400, body)
         assertTrue(summary.contains("Function call is missing a thought_signature."))
         assertTrue(summary.endsWith("..."))
-        assertTrue("Summary length should stay bounded: ${summary.length}", summary.length < 340)
+        assertTrue("Summary should preserve up to 400 chars of message: ${summary.length}", summary.length > 420)
+        assertTrue("Summary length should stay bounded: ${summary.length}", summary.length < 520)
 
         val htmlSummary = ProviderParameterDiagnostics.redactedErrorSummary(403, "<html><body>Forbidden secret</body></html>")
         assertEquals("Provider HTTP 403", htmlSummary)
+    }
+
+    @Test
+    fun streamingJsonArrayErrorBodyIsParsedForBothFailureAndRedactedSummary() {
+        val arrayBody = """[
+            {
+                "error": {
+                    "code": 400,
+                    "status": "INVALID_ARGUMENT",
+                    "message": "Function call is missing a thought_signature with key=AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234",
+                    "details": [
+                        {
+                            "fieldViolations": [
+                                {"field": "contents[4].parts[1].thoughtSignature"}
+                            ]
+                        }
+                    ]
+                }
+            }
+        ]"""
+
+        val failure = AgentModelFailure.http(
+            status = 400,
+            body = arrayBody,
+            includeParameterDetails = true,
+            diagnosticContext = "provider=gemini_generate_content model=gemini-4-hydrogen payloadBytes=8192 contents=7",
+        )
+        assertEquals("HTTP_400", failure.code)
+        assertFalse(failure.retryable)
+        assertTrue(failure.message.orEmpty().contains("INVALID_ARGUMENT"))
+        assertTrue(failure.message.orEmpty().contains("contents[4].parts[1].thoughtSignature"))
+        assertFalse(failure.message.orEmpty().contains("AIzaSy"))
+
+        val summary = ProviderParameterDiagnostics.redactedErrorSummary(
+            status = 400,
+            body = arrayBody,
+            diagnosticContext = "provider=gemini_generate_content model=gemini-4-hydrogen payloadBytes=8192 contents=7",
+        )
+        assertTrue(summary.contains("Provider HTTP 400"))
+        assertTrue(summary.contains("ctx=[provider=gemini_generate_content model=gemini-4-hydrogen payloadBytes=8192 contents=7]"))
+        assertTrue(summary.contains("error=INVALID_ARGUMENT"))
+        assertTrue(summary.contains("contents[4].parts[1].thoughtSignature"))
+        assertTrue(summary.contains("Function call is missing a thought_signature"))
+        assertFalse(summary.contains("AIzaSy"))
+    }
+
+    @Test
+    fun interactionsApiErrorCodesAndTopLevelErrorObjectsAreProjected() {
+        val codes = listOf(
+            "bad_request",
+            "validation_error",
+            "invalid_input",
+            "invalid_parameter",
+            "request_too_large",
+            "payload_too_large",
+        )
+        for (code in codes) {
+            val wrapped = """{"error":{"code":"$code","message":"Invalid step input[3].content"}}"""
+            val wrappedFailure = AgentModelFailure.http(400, wrapped, includeParameterDetails = true)
+            assertEquals("HTTP_400", wrappedFailure.code)
+            assertTrue("Expected $code in ${wrappedFailure.message}", wrappedFailure.message.orEmpty().contains(code))
+
+            val topLevel = """{"code":"$code","param":"input[3].type","message":"Bad field"}"""
+            val topFailure = AgentModelFailure.http(400, topLevel, includeParameterDetails = true)
+            assertTrue("Expected $code in ${topFailure.message}", topFailure.message.orEmpty().contains(code))
+            assertTrue("Expected input[3].type in ${topFailure.message}", topFailure.message.orEmpty().contains("input[3].type"))
+
+            val summary = ProviderParameterDiagnostics.redactedErrorSummary(
+                status = 400,
+                body = topLevel,
+                diagnosticContext = "provider=gemini_interactions model=gemini-4-hydrogen inputSteps=12",
+            )
+            assertTrue(summary.contains("ctx=[provider=gemini_interactions model=gemini-4-hydrogen inputSteps=12]"))
+            assertTrue(summary.contains("error=$code"))
+            assertTrue(summary.contains("msg=Bad field"))
+        }
+    }
+
+    @Test
+    fun appendHttp4xxLogNoOpsWithoutDirAndRollsOverAt32KiBOnLineBoundary() {
+        // Null filesDir (JVM unit tests without Android context) must be a clean no-op
+        ProviderParameterDiagnostics.appendHttp4xxLog("Provider HTTP 400 msg=test", filesDir = null)
+
+        val tempDir = Files.createTempDirectory("eta-http-4xx-log-test").toFile()
+        try {
+            val logFile = File(tempDir, ProviderParameterDiagnostics.HTTP_4XX_LOG_FILE_NAME)
+            ProviderParameterDiagnostics.appendHttp4xxLog(
+                summary = "Provider HTTP 400\nctx=[provider=gemini_interactions]\nmsg=first entry",
+                filesDir = tempDir,
+                timestamp = "2026-11-23T11:00:00Z",
+            )
+            assertTrue(logFile.exists())
+            val firstLines = logFile.readLines(Charsets.UTF_8)
+            assertEquals(1, firstLines.size)
+            assertEquals(
+                "2026-11-23T11:00:00Z Provider HTTP 400 ctx=[provider=gemini_interactions] msg=first entry",
+                firstLines[0],
+            )
+
+            // Append enough entries to exceed 32 KiB and trigger rolling trim to <= 16 KiB
+            val pad = "x".repeat(180)
+            for (i in 1..200) {
+                ProviderParameterDiagnostics.appendHttp4xxLog(
+                    summary = "Provider HTTP 400 seq=$i $pad",
+                    filesDir = tempDir,
+                    timestamp = "2026-11-23T11:01:%02dZ".format(i % 60),
+                )
+            }
+
+            val finalBytes = logFile.length()
+            assertTrue("Rolling log must stay <= 32 KiB, was $finalBytes", finalBytes <= 32 * 1024)
+            assertTrue("Rolling log should retain recent entries (> 4 KiB), was $finalBytes", finalBytes > 4 * 1024)
+            val lines = logFile.readLines(Charsets.UTF_8)
+            assertTrue("Oldest entry should have been trimmed", lines.none { it.contains("msg=first entry") })
+            assertTrue("Newest entry must be preserved", lines.last().contains("seq=200"))
+            assertTrue(
+                "Every surviving line must start on a clean timestamp boundary",
+                lines.all { it.startsWith("2026-11-23T11:01:") },
+            )
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

@@ -78,10 +78,15 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         nowMs: () -> Long = System::currentTimeMillis,
     ): ProviderResponse {
         val config = request.effectiveConfig
-        val previousAssistant = (request.messages.length() - 1 downTo 0).firstNotNullOfOrNull {
-            request.messages.optJSONObject(it)?.takeIf { message -> message.optString("role") == "assistant" }
+        val collectSearchSuggestions = config.supportsSearchSuggestions
+        val pendingSuggestions = if (collectSearchSuggestions) {
+            val previousAssistant = (request.messages.length() - 1 downTo 0).firstNotNullOfOrNull {
+                request.messages.optJSONObject(it)?.takeIf { message -> message.optString("role") == "assistant" }
+            }
+            previousAssistant?.let(GeminiEphemeralState::pendingSuggestions) ?: JSONArray()
+        } else {
+            JSONArray()
         }
-        val pendingSuggestions = previousAssistant?.let(GeminiEphemeralState::pendingSuggestions) ?: JSONArray()
         val mediaUriResolver: (String, String) -> String? = { uri, mimeType ->
             resolveMediaUri(uri, mimeType, config, request.sessionId, runController, pollDelay)
         }
@@ -90,6 +95,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                 request = request,
                 config = config,
                 pendingSuggestions = pendingSuggestions,
+                collectSearchSuggestions = collectSearchSuggestions,
                 mediaUriResolver = mediaUriResolver,
                 runController = runController,
                 onEvent = onEvent,
@@ -102,6 +108,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                 request = request,
                 config = config,
                 pendingSuggestions = pendingSuggestions,
+                collectSearchSuggestions = collectSearchSuggestions,
                 mediaUriResolver = mediaUriResolver,
                 runController = runController,
                 onEvent = onEvent,
@@ -113,19 +120,20 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         request: ProviderRequest,
         config: AgentModelClient.ModelConfig,
         pendingSuggestions: JSONArray,
+        collectSearchSuggestions: Boolean,
         mediaUriResolver: (String, String) -> String?,
         runController: AgentRunController,
         onEvent: (ProviderEvent) -> Unit,
     ): ProviderResponse {
         val headers = buildApiHeaders(config, request.sessionId, accept = "text/event-stream", includeContentType = true)
+        val requestBodyJson = GeminiInteractionsRequest.build(config, request.messages, request.effectiveTools, request.purpose)
+        val payloadJson = requestBodyJson.toString()
+        val payloadBytes = payloadJson.toByteArray(Charsets.UTF_8).size
+        val diagnosticContext = buildRequestDiagnosticContext(config, requestBodyJson, payloadBytes, phase = "stream_post")
         val httpRequest = Request.Builder()
             .url(ProviderUrls.geminiInteractionsUrl(config.baseUrl))
             .headers(headers)
-            .post(
-                GeminiInteractionsRequest.build(config, request.messages, request.effectiveTools, request.purpose)
-                    .toString()
-                    .toRequestBody(jsonMediaType),
-            )
+            .post(payloadJson.toRequestBody(jsonMediaType))
             .build()
         val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
         val binding = runController.register { call.cancel() }
@@ -140,10 +148,15 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                         response.code,
                         response.peekBody(16_384).string(),
                         includeParameterDetails = true,
+                        diagnosticContext = diagnosticContext,
                     )
                 }
-                val assistant = GeminiInteractionsStream(onEvent, pendingSuggestions, mediaUriResolver)
-                    .read(response.body.byteStream(), runController)
+                val assistant = GeminiInteractionsStream(
+                    onEvent = onEvent,
+                    pendingSuggestions = pendingSuggestions,
+                    mediaUriResolver = mediaUriResolver,
+                    collectSearchSuggestions = collectSearchSuggestions,
+                ).read(response.body.byteStream(), runController)
                 onEvent(ProviderEvent.Completed(assistant.optString("finish_reason")))
                 return ProviderResponse(assistant)
             }
@@ -159,6 +172,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         request: ProviderRequest,
         config: AgentModelClient.ModelConfig,
         pendingSuggestions: JSONArray,
+        collectSearchSuggestions: Boolean,
         mediaUriResolver: (String, String) -> String?,
         runController: AgentRunController,
         onEvent: (ProviderEvent) -> Unit,
@@ -167,14 +181,14 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         nowMs: () -> Long,
     ): ProviderResponse {
         val postHeaders = buildApiHeaders(config, request.sessionId, accept = "application/json", includeContentType = true)
+        val requestBodyJson = GeminiInteractionsRequest.build(config, request.messages, request.effectiveTools, request.purpose)
+        val payloadJson = requestBodyJson.toString()
+        val payloadBytes = payloadJson.toByteArray(Charsets.UTF_8).size
+        val postDiagnosticContext = buildRequestDiagnosticContext(config, requestBodyJson, payloadBytes, phase = "bg_post")
         val postRequest = Request.Builder()
             .url(ProviderUrls.geminiInteractionsUrl(config.baseUrl))
             .headers(postHeaders)
-            .post(
-                GeminiInteractionsRequest.build(config, request.messages, request.effectiveTools, request.purpose)
-                    .toString()
-                    .toRequestBody(jsonMediaType),
-            )
+            .post(payloadJson.toRequestBody(jsonMediaType))
             .build()
         val httpClient = AgentHttpClient.modelClient(request.purpose)
         var activeInteractionId: String? = null
@@ -186,6 +200,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                 client = httpClient,
                 request = postRequest,
                 runController = runController,
+                diagnosticContext = postDiagnosticContext,
                 onHeaders = { code -> onEvent(ProviderEvent.ResponseHeaders(code)) },
             )
             activeInteractionId = interaction.optString("id").trim().ifBlank { null }
@@ -219,10 +234,13 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                     .headers(pollHeaders)
                     .get()
                     .build()
+                val pollDiagnosticContext =
+                    "provider=gemini_interactions phase=bg_poll model=${config.model.trim().removePrefix("models/")} pollAttempt=$pollAttempt"
                 interaction = executeJsonRequest(
                     client = httpClient,
                     request = pollRequest,
                     runController = runController,
+                    diagnosticContext = pollDiagnosticContext,
                 )
                 activeInteractionId = interaction.optString("id").trim().ifBlank { activeInteractionId }
                 pollingActive = interaction.optString("status").trim().lowercase() in POLLING_STATUSES
@@ -233,6 +251,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                 onEvent = onEvent,
                 pendingSuggestions = pendingSuggestions,
                 mediaUriResolver = mediaUriResolver,
+                collectSearchSuggestions = collectSearchSuggestions,
             )
             onEvent(ProviderEvent.Completed(assistant.optString("finish_reason")))
             return ProviderResponse(assistant)
@@ -257,6 +276,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         client: OkHttpClient,
         request: Request,
         runController: AgentRunController,
+        diagnosticContext: String = "",
         onHeaders: ((Int) -> Unit)? = null,
     ): JSONObject {
         val call = client.newCall(request)
@@ -271,6 +291,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
                         response.code,
                         response.peekBody(16_384).string(),
                         includeParameterDetails = true,
+                        diagnosticContext = diagnosticContext,
                     )
                 }
                 val rawBody = readBoundedBytes(response, MAX_POLL_JSON_BYTES, runController)
@@ -283,6 +304,33 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         } finally {
             binding.close()
         }
+    }
+
+    internal fun buildRequestDiagnosticContext(
+        config: AgentModelClient.ModelConfig,
+        body: JSONObject,
+        payloadBytes: Int,
+        phase: String = "stream_post",
+    ): String {
+        val input = body.optJSONArray("input")
+        val inputCount = input?.length() ?: 0
+        val stepTypes = if (input != null && inputCount > 0) {
+            (0 until inputCount).joinToString(",") { index ->
+                val step = input.optJSONObject(index)
+                val type = step?.optString("type").orEmpty().ifBlank { "?" }
+                val sigFlag = if (step?.optString("signature")?.isNotBlank() == true) "+sig" else ""
+                "$type$sigFlag"
+            }
+        } else {
+            "none"
+        }
+        val toolCount = body.optJSONArray("tools")?.length() ?: 0
+        val generation = body.optJSONObject("generation_config")
+        val toolChoice = generation?.optString("tool_choice").orEmpty().ifBlank { "none" }
+        val thinkingLevel = generation?.optString("thinking_level").orEmpty().ifBlank { "default" }
+        val model = config.model.trim().removePrefix("models/")
+        return "provider=gemini_interactions phase=$phase model=$model payloadBytes=$payloadBytes " +
+            "inputSteps=$inputCount tools=$toolCount toolChoice=$toolChoice thinking=$thinkingLevel stepTypes=$stepTypes"
     }
 
     private fun cancelInteractionBestEffort(
