@@ -316,4 +316,74 @@ class AgentPendingResultRecoveryTest {
         assertEquals(listOf("user", "assistant"), recovered.state.history.map { it.role })
         assertEquals("继续检查", recovered.state.history.first().content)
     }
+
+    @Test
+    fun recoveryMapsStoppedAndSyntheticStoppedErrorsToStoppedNotice() {
+        for (stoppedError in listOf("已停止", "eta_status:stopped")) {
+            val recovered = AgentPendingResultRecovery.apply(
+                state = AgentChatUiState(
+                    messages = listOf(AgentMessageUi(id = "assistant-run-stop-1-0", content = "", isStreaming = true)),
+                    input = "",
+                    isStreaming = true,
+                    thinkingEnabled = false,
+                ),
+                runId = "run-stop",
+                result = AgentRuntimeWire.RunResult(
+                    runId = "run-stop",
+                    ok = false,
+                    content = "",
+                    error = stoppedError,
+                ),
+                supplements = emptyList(),
+            )
+
+            val notice = recovered.state.messages.single() as SystemNoticeMessageUi
+            assertEquals(SystemNoticeCode.Stopped, notice.code)
+            assertEquals(null, notice.detail)
+        }
+    }
+
+    @Test
+    fun recoveryPreservesEarlierRoundPrefaceAboveWorkProcessAndAppendsTerminalNoticeAfter() {
+        val runId = "run-muse"
+        val user = io.github.mangi.eta.ui.model.UserMessageUi(id = "user-$runId", content = "用gh搜索muse")
+        val preface = AgentMessageUi(id = "assistant-$runId-1-0", content = "正在检查 GitHub CLI...")
+        val thinking = io.github.mangi.eta.ui.model.ThinkingMessageUi(
+            id = "$runId-thinking-2-0",
+            content = "思考中",
+            isStreaming = false,
+        )
+        val tool = ToolActivityMessageUi(
+            id = "$runId-tool-1-call-1",
+            toolName = "terminal",
+            status = ToolActivityStatusUi.Success,
+            argumentsSummary = "终端",
+            resultSummary = "完成",
+        )
+        val recovered = AgentPendingResultRecovery.apply(
+            state = AgentChatUiState(
+                messages = listOf(user, preface, thinking, tool),
+                input = "",
+                isStreaming = true,
+                thinkingEnabled = true,
+            ),
+            runId = runId,
+            result = AgentRuntimeWire.RunResult(
+                runId = runId,
+                ok = false,
+                content = "",
+                error = "已停止",
+            ),
+            supplements = emptyList(),
+        )
+
+        assertEquals(5, recovered.state.messages.size)
+        assertEquals(user, recovered.state.messages[0])
+        assertEquals(preface, recovered.state.messages[1])
+        assertEquals(thinking, recovered.state.messages[2])
+        assertEquals(tool, recovered.state.messages[3])
+        val terminalNotice = recovered.state.messages[4] as SystemNoticeMessageUi
+        assertEquals(SystemNoticeCode.Stopped, terminalNotice.code)
+        assertEquals(null, terminalNotice.detail)
+    }
 }

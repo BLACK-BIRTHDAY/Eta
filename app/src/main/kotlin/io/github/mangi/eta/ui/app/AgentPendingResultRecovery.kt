@@ -74,25 +74,31 @@ internal object AgentPendingResultRecovery {
                     message is AgentMessageUi && message.id.assistantRound(runId) == round
                 }
             } ?: 0
-            val completedMessage: AgentChatMessageUi = when {
-                content != null -> AgentMessageUi(
+            val terminalNotice = AgentRunMessageProjector.resolveResultNotice(
+                ok = result.ok,
+                content = result.content,
+                error = result.error,
+            )
+            val completedMessage: AgentChatMessageUi = if (terminalNotice == null && content != null) {
+                AgentMessageUi(
                     id = resultId,
                     content = if (sameRoundBlocks > 1) {
-                        (messages[assistantIndex] as AgentMessageUi).content.ifBlank { content }
+                        (messages.getOrNull(assistantIndex) as? AgentMessageUi)
+                            ?.content
+                            ?.ifBlank { content }
+                            ?: content
                     } else {
                         content
                     },
                     isStreaming = false,
                     renderMarkdown = true,
                 )
-                result.ok -> SystemNoticeMessageUi(
+            } else {
+                val notice = terminalNotice ?: AgentRunMessageProjector.TerminalNotice(SystemNoticeCode.EmptyResult)
+                SystemNoticeMessageUi(
                     id = resultId,
-                    code = SystemNoticeCode.EmptyResult,
-                )
-                else -> SystemNoticeMessageUi(
-                    id = resultId,
-                    code = SystemNoticeCode.RuntimeFailed,
-                    detail = result.error,
+                    code = notice.code,
+                    detail = notice.detail,
                 )
             }
             if (assistantIndex >= 0) {

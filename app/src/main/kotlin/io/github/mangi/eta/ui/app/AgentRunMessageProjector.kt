@@ -12,11 +12,17 @@ import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.TokenUsageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
+import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 
 internal class AgentRunMessageProjector(
     private val nowElapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
+    data class TerminalNotice(
+        val code: SystemNoticeCode,
+        val detail: String? = null,
+    )
+
     private val thinkingStartedAt = mutableMapOf<String, Long>()
 
     /**
@@ -677,26 +683,67 @@ internal class AgentRunMessageProjector(
             }
         }
 
-        /** 终态只能补全最后一次重试之后的回答，不能覆盖已标记失败的半截输出。 */
+        const val LEGACY_STOPPED_ERROR = "已停止"
+        const val SYNTHETIC_STATUS_STOPPED = "eta_status:stopped"
+
+        fun isStoppedError(error: String?): Boolean =
+            error == LEGACY_STOPPED_ERROR || error == SYNTHETIC_STATUS_STOPPED
+
+        /** 统一 RunResult 到终态系统提示的语义映射，保证前台直出与 Outbox 恢复完全一致。 */
+        fun resolveResultNotice(
+            ok: Boolean,
+            content: String,
+            error: String?,
+        ): TerminalNotice? = when {
+            ok && content.isNotBlank() -> null
+            ok -> TerminalNotice(SystemNoticeCode.EmptyResult)
+            isStoppedError(error) -> TerminalNotice(SystemNoticeCode.Stopped)
+            else -> TerminalNotice(SystemNoticeCode.RuntimeFailed, error)
+        }
+
+        /**
+         * 终态只能补全最后一次重试之后、且后续没有工作过程（思考/工具）的末尾回答，
+         * 避免覆盖已标记失败的半截输出或前置轮次的非空前言。
+         */
         fun resultTargetIndex(
             runId: String,
             messages: List<AgentChatMessageUi>,
             includeNotices: Boolean = false,
         ): Int {
             val retryIndex = lastRetryIndex(runId, messages)
-            return messages.indices.lastOrNull { index ->
-                val message = messages[index]
-                index > retryIndex &&
+            val index = messages.indices.lastOrNull { idx ->
+                val message = messages[idx]
+                idx > retryIndex &&
                     (message is AgentMessageUi || includeNotices && message is SystemNoticeMessageUi) &&
                     isAssistantMessageForRun(message.id, runId)
             } ?: -1
+            if (index < 0) return -1
+            for (laterIndex in index + 1 until messages.size) {
+                val later = messages[laterIndex]
+                if (later is UserMessageUi) break
+                if (later is ThinkingMessageUi || later is ToolActivityMessageUi || later is ToolSummaryMessageUi) {
+                    return -1
+                }
+            }
+            return index
         }
 
         fun resultFallbackId(runId: String, messages: List<AgentChatMessageUi>): String {
             val retry = messages.getOrNull(lastRetryIndex(runId, messages))
-            if (retry == null) return "assistant-$runId-1"
-            val round = retry.id.substringAfterLast('-').toIntOrNull()?.plus(1) ?: 1
-            return "assistant-$runId-$round-result"
+            val baseId = if (retry == null) {
+                "assistant-$runId-1"
+            } else {
+                val round = retry.id.substringAfterLast('-').toIntOrNull()?.plus(1) ?: 1
+                "assistant-$runId-$round-result"
+            }
+            if (messages.none { it.id == baseId }) return baseId
+            val candidate = "$baseId-result"
+            if (messages.none { it.id == candidate }) return candidate
+            var suffix = 2
+            while (messages.any { it.id == "$candidate-$suffix" }) {
+                suffix++
+            }
+            return "$candidate-$suffix"
         }
 
         /**

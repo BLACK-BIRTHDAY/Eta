@@ -618,4 +618,53 @@ class AgentRunMessageProjectorTest {
         assertFalse(interruptedNotice.running)
         assertEquals(base + completed, projector.finishContextCompaction(runId, base + completed, "上下文压缩已中断"))
     }
+
+    @Test
+    fun resultTargetIndexSkipsPrefaceFollowedByWorkProcessAndPlacesTerminalNoticeAfter() {
+        val runId = "run-trace"
+        val user = UserMessageUi(id = "user-$runId", content = "搜索")
+        val preface = AgentMessageUi(id = "assistant-$runId-1-0", content = "正在检查工具...", isStreaming = false)
+        val thinking = ThinkingMessageUi(id = "$runId-thinking-2-0", content = "思考", isStreaming = false)
+        val tool = ToolActivityMessageUi(
+            id = "$runId-tool-2-call-1",
+            toolName = "terminal",
+            status = ToolActivityStatusUi.Success,
+            argumentsSummary = "{}",
+            resultSummary = "完成",
+        )
+        val trace = listOf(user, preface, thinking, tool)
+
+        assertEquals(-1, AgentRunMessageProjector.resultTargetIndex(runId, trace))
+
+        val stopped = AgentRunMessageProjector.applyResult(runId, trace, "", SystemNoticeCode.Stopped)
+        assertEquals(trace, stopped.take(4))
+        val notice = stopped.last() as SystemNoticeMessageUi
+        assertEquals(SystemNoticeCode.Stopped, notice.code)
+        assertEquals(null, notice.detail)
+
+        val completed = AgentRunMessageProjector.applyResult(runId, trace, "最终回答", null)
+        assertEquals(trace, completed.take(4))
+        assertEquals("最终回答", (completed.last() as AgentMessageUi).content)
+    }
+
+    @Test
+    fun resolveResultNoticeMapsStoppedFailedAndEmptyUniformly() {
+        assertEquals(null, AgentRunMessageProjector.resolveResultNotice(ok = true, content = "正文", error = null))
+        assertEquals(
+            AgentRunMessageProjector.TerminalNotice(SystemNoticeCode.EmptyResult),
+            AgentRunMessageProjector.resolveResultNotice(ok = true, content = "   ", error = null),
+        )
+        assertEquals(
+            AgentRunMessageProjector.TerminalNotice(SystemNoticeCode.Stopped),
+            AgentRunMessageProjector.resolveResultNotice(ok = false, content = "", error = "已停止"),
+        )
+        assertEquals(
+            AgentRunMessageProjector.TerminalNotice(SystemNoticeCode.Stopped),
+            AgentRunMessageProjector.resolveResultNotice(ok = false, content = "", error = "eta_status:stopped"),
+        )
+        assertEquals(
+            AgentRunMessageProjector.TerminalNotice(SystemNoticeCode.RuntimeFailed, "Agent Runtime 服务已停止"),
+            AgentRunMessageProjector.resolveResultNotice(ok = false, content = "", error = "Agent Runtime 服务已停止"),
+        )
+    }
 }

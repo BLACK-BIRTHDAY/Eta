@@ -339,4 +339,14 @@ class AgentRuntimeSessionTest {
         assertEquals(1, results.size)
         assertFalse(session.cancel("late"))
     }
+
+    @Test
+    fun cancelRecordsTerminalReasonForExecutorPersistence() {
+        val session = AgentRuntimeSession(runId = "run-reason")
+        assertEquals(null, session.cancelReason)
+        assertTrue(session.cancel("Agent Runtime 服务已停止"))
+        assertEquals("Agent Runtime 服务已停止", session.cancelReason)
+        assertFalse(session.cancel("已停止"))
+        assertEquals("Agent Runtime 服务已停止", session.cancelReason)
+    }
 }

@@ -2297,17 +2297,18 @@ internal class AgentAppState(
                     )
                 }
             else -> {
-                val notice = when {
-                    result.ok && result.content.isNotBlank() -> null
-                    result.ok -> SystemNoticeCode.EmptyResult
-                    result.error == LEGACY_STOPPED_ERROR || result.error == SYNTHETIC_STATUS_STOPPED ->
-                        SystemNoticeCode.Stopped
-                    else -> SystemNoticeCode.RuntimeFailed
-                }
+                val terminalNotice = AgentRunMessageProjector.resolveResultNotice(
+                    ok = result.ok,
+                    content = result.content,
+                    error = result.error,
+                )
                 updateMessages(runId) { messages ->
                     AgentRunMessageProjector.applyResult(
-                        runId, messages, result.content, notice,
-                        detail = result.error.takeIf { notice == SystemNoticeCode.RuntimeFailed },
+                        runId = runId,
+                        messages = messages,
+                        content = result.content,
+                        notice = terminalNotice?.code,
+                        detail = terminalNotice?.detail,
                     )
                 }
             }
@@ -2362,7 +2363,7 @@ internal class AgentAppState(
             val finishedState = conversationsById[conversationId]
             if (finishedState != null && finishedState.queuedMessages.isNotEmpty()) {
                 val stoppedByUser = explicitlyStoppedByUser || stoppedDuringSettlement ||
-                    (!result.ok && (result.error == LEGACY_STOPPED_ERROR || result.error == SYNTHETIC_STATUS_STOPPED))
+                    (!result.ok && AgentRunMessageProjector.isStoppedError(result.error))
                 val (afterPopState, nextQueued) = AgentMessageQueueReducer.pollNextToSendAfterRun(
                     state = finishedState,
                     stoppedByUser = stoppedByUser,
@@ -2682,8 +2683,6 @@ internal class AgentAppState(
     private companion object {
         const val MAX_TITLE_CHARS = 24
         const val MAX_PREVIEW_CHARS = 48
-        const val LEGACY_STOPPED_ERROR = "已停止"
-        const val SYNTHETIC_STATUS_STOPPED = "eta_status:stopped"
         private val SHARED_IMAGE_EXTENSIONS = setOf(
             "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif",
         )

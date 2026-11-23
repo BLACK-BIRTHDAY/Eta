@@ -43,6 +43,7 @@ internal class AgentRuntimeSession(
         if (state == State.RUNNING) latestContext = snapshot
     }
     private var state = State.RUNNING
+    private var terminalReason: String? = null
     private val replayEvents = mutableListOf<AgentEvent>()
     private val searchSuggestionsBudget = SearchSuggestionsBudget()
     private val subscribers = mutableListOf<Subscriber>()
@@ -63,6 +64,9 @@ internal class AgentRuntimeSession(
 
     val isTerminal: Boolean
         get() = lock.withLock { state == State.TERMINAL }
+
+    val cancelReason: String?
+        get() = lock.withLock { terminalReason }
 
     val isCommitting: Boolean
         get() = lock.withLock { state == State.COMMITTING }
@@ -180,6 +184,7 @@ internal class AgentRuntimeSession(
         val result = lock.withLock {
             if (state != State.RUNNING) return false
             state = State.TERMINAL
+            terminalReason = reason
             AgentRuntimeWire.RunResult(
                 runId = runId,
                 ok = false,

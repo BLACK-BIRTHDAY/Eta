@@ -96,4 +96,29 @@ class AgentExecutionServiceTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun dyingServiceDoesNotDrainLeaseAcquiredAfterCloseOwnerIfIdle() {
+        val context = RuntimeEnvironment.getApplication()
+        var oldCancelled = false
+        var newCancelled = false
+        assertTrue(AgentExecutionService.acquire(context, "run:old") { oldCancelled = true })
+        val controller = Robolectric.buildService(AgentExecutionService::class.java)
+            .create()
+            .startCommand(0, 1)
+        try {
+            AgentExecutionService.release("run:old")
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertTrue(AgentExecutionService.acquire(context, "run:new") { newCancelled = true })
+            controller.startCommand(0, 2)
+            controller.destroy()
+
+            assertFalse(oldCancelled)
+            assertFalse(newCancelled)
+        } finally {
+            AgentExecutionService.release("run:new")
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
 }

@@ -27,6 +27,8 @@ internal class AgentExecutionService : Service() {
     }
     private val owner = ownerSequence.incrementAndGet()
     private var foregroundActive = false
+    private var closing = false
+    private var lastStartId = 0
     @Volatile private var startRejected = false
 
     override fun onCreate() {
@@ -42,7 +44,7 @@ internal class AgentExecutionService : Service() {
 
     private fun ensureForeground() {
         if (foregroundActive || startRejected) return
-        leases.attachOwner(owner)
+        if (!closing) leases.attachOwner(owner)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -58,6 +60,7 @@ internal class AgentExecutionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (intent?.action == ACTION_STOP) {
             stopTasks()
         } else {
@@ -73,6 +76,13 @@ internal class AgentExecutionService : Service() {
         if (instance === this) instance = null
         // 销毁时同样收回本服务拥有的任务。回收在独立有界工作线程上完成，不阻塞 Main。
         stopQueue.close(leases.drainOwner(owner))
+        if (closing && !startRejected && leases.count() > 0) {
+            runCatching {
+                applicationContext.startForegroundService(Intent(this, AgentExecutionService::class.java))
+            }.onFailure { failure ->
+                AndroidAgentLogger.warn("Execution service restart failed: type=${failure.safeLogType()}")
+            }
+        }
         super.onDestroy()
     }
 
@@ -84,10 +94,21 @@ internal class AgentExecutionService : Service() {
     }
 
     private fun refreshNotification() {
+        if (closing) return
         if (leases.closeOwnerIfIdle(owner)) {
-            foregroundActive = false
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            val stopped = if (lastStartId != 0) stopSelfResult(lastStartId) else {
+                stopSelf()
+                true
+            }
+            if (stopped) {
+                closing = true
+                foregroundActive = false
+                if (instance === this) instance = null
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                leases.attachOwner(owner)
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+            }
         } else {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         }
