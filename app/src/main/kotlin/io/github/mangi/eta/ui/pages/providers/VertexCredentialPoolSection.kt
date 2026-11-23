@@ -249,7 +249,7 @@ internal fun VertexCredentialPoolSection(
                         entries.size,
                         VertexAiServiceAccountAuth.MAX_CREDENTIAL_POOL_SIZE,
                     ),
-                    kind = CouiTextKind.PreferenceSummary,
+                    kind = CouiTextKind.ItemSummary,
                     color = colors.summary,
                     modifier = Modifier.padding(
                         horizontal = CouiPageDefaults.rowPadding,
@@ -285,7 +285,7 @@ internal fun VertexCredentialPoolSection(
                                     ) {
                                         CouiText(
                                             text = activeBadgeText,
-                                            kind = CouiTextKind.PreferenceSummary,
+                                            kind = CouiTextKind.ItemSummary,
                                             color = colors.accent,
                                         )
                                     }
