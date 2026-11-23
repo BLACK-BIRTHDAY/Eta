@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentLoop.kt": {
-    "mtime": 1794572957.169045,
-    "seen": 1794572983.2972484,
-    "ast_hash": "c4bd81e25376c666f613d6977ad62b66",
+    "mtime": 1795435128.7612922,
+    "seen": 1795435310.772457,
+    "ast_hash": "e4afc13bb8ee6a9f519fa233914ce43a",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentMemoryToolCatalog.kt": {
@@ -1932,9 +1932,9 @@
     "semantic_hash": "935ef1ac319bb102deb33a6e5e486c8e"
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentModelClientLoopTest.kt": {
-    "mtime": 1791966313.462842,
-    "seen": 1791966912.4080539,
-    "ast_hash": "d66cc25e86d5ac55c695b116368cdca5",
+    "mtime": 1795435172.567041,
+    "seen": 1795435310.773338,
+    "ast_hash": "63362b2109c72936f810a259843b9824",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentPromptBuilderTest.kt": {
@@ -2886,9 +2886,9 @@
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentModelRetry.kt": {
-    "mtime": 1793178086.775848,
-    "seen": 1793178100.3134415,
-    "ast_hash": "059ebb089c92a3b53d4af75d954ddbcf",
+    "mtime": 1795435123.5687282,
+    "seen": 1795435310.7724626,
+    "ast_hash": "821cba60013a97205c8cd8005fdadcbe",
     "semantic_hash": ""
   },
   "app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionService.kt": {
@@ -3132,9 +3132,9 @@
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentModelRetryTest.kt": {
-    "mtime": 1793178086.7948475,
-    "seen": 1793178100.3141942,
-    "ast_hash": "5eb680165b3e8a7a35d6c80812089c7a",
+    "mtime": 1795435170.239494,
+    "seen": 1795435310.7733395,
+    "ast_hash": "e6513119b835de3843bcacd1c0a3cf4a",
     "semantic_hash": ""
   },
   "app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeAttachDeliveryTest.kt": {
