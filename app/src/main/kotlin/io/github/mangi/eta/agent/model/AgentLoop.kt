@@ -177,10 +177,11 @@ internal class AgentLoop(
                         }
                     },
                     discardAttemptReasoning = { accumulatedReasoning.setLength(reasoningLengthBeforeRound) },
-                ).also { response ->
-                    rejectContentFilter(response.response)
-                    if (purpose == ProviderRequestPurpose.CHAT) validateChatResponse(response.response)
-                }
+                    validateResponse = { response ->
+                        rejectContentFilter(response)
+                        if (purpose == ProviderRequestPurpose.CHAT) validateChatResponse(response)
+                    },
+                )
             } finally {
                 // 同一回合的重试仍需原始观察；整个回合结束后才移除截图。
                 discardPendingToolImageMessage()
@@ -302,7 +303,11 @@ internal class AgentLoop(
         throw when (response.stopReason) {
             AssistantStopReason.OUTPUT_LIMIT ->
                 AgentModelFailure("MODEL_OUTPUT_LIMIT", false, "模型输出额度已耗尽但未生成正文，请检查输出上限或降低思考强度。")
-            else -> AgentModelFailure("MODEL_EMPTY_RESPONSE", false, "模型未返回正文或工具调用，请检查服务商状态。")
+            else -> AgentModelFailure(
+                AgentModelRetry.CODE_EMPTY_RESPONSE,
+                true,
+                "模型未返回正文或工具调用，请检查服务商状态。",
+            )
         }
     }
 

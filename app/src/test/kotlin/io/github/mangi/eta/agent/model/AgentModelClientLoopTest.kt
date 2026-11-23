@@ -893,6 +893,175 @@ class AgentModelClientLoopTest {
         assertEquals(1, events.filterIsInstance<AgentEvent.ToolStarted>().size)
     }
 
+    @Test
+    fun transientEmptyResponseRetriesAndRecoversForTextAndToolCallsWhileDiscardingFailedReasoning() {
+        // 1. Attempt 1 returns thought-only empty response -> Attempt 2 returns text
+        val delays1 = mutableListOf<Long>()
+        val events1 = mutableListOf<AgentEvent>()
+        var calls1 = 0
+        val textProvider = object : AgentProviderClient by ScriptedProvider(emptyList()) {
+            override fun complete(
+                request: ProviderRequest,
+                runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit,
+            ): ProviderResponse {
+                calls1++
+                onEvent(ProviderEvent.RequestStarted)
+                return if (calls1 == 1) {
+                    onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, 0, "空回合的失败思考"))
+                    ProviderResponse(assistant(content = "", finishReason = "stop", reasoning = "空回合的失败思考"))
+                } else {
+                    onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, 0, "有效思考"))
+                    ProviderResponse(assistant(content = "恢复后的正式回答", finishReason = "stop", reasoning = "有效思考"))
+                }
+            }
+        }
+        val messages1 = JSONArray().put(AgentConversationCodec.userTextMessage("开始"))
+        val result1 = AgentLoop(
+            config = modelConfig(),
+            messages = messages1,
+            tools = AgentToolCatalog.build(terminalTools = false, browserTools = false),
+            provider = textProvider,
+            toolExecutor = AgentModelClient.ToolExecutor { error("不应调用工具") },
+            runController = AgentRunController(),
+            traceFormatter = AgentTraceFormatter(),
+            onEvent = events1::add,
+            modelRetry = AgentModelRetry { _, delay -> delays1 += delay },
+        ).run()
+
+        assertEquals(2, calls1)
+        assertEquals(listOf(2_000L), delays1)
+        assertEquals("恢复后的正式回答", result1.content)
+        assertEquals("有效思考", result1.reasoningContent)
+        assertFalse(messages1.toString().contains("空回合的失败思考"))
+        val scheduled1 = events1.filterIsInstance<AgentEvent.ModelRetryScheduled>().single()
+        assertEquals(1, scheduled1.round)
+        assertEquals(1, scheduled1.attempt)
+        assertEquals(AgentModelRetry.MAX_EMPTY_RESPONSE_RETRIES, scheduled1.maxAttempts)
+        assertEquals(AgentModelRetry.CODE_EMPTY_RESPONSE, scheduled1.reasonCode)
+
+        // 2. Attempts 1 & 2 return empty thought-only responses -> Attempt 3 returns tool_calls -> Attempt 4 completes
+        val delays2 = mutableListOf<Long>()
+        var calls2 = 0
+        var toolExecutions = 0
+        val toolProvider = object : AgentProviderClient by ScriptedProvider(emptyList()) {
+            override fun complete(
+                request: ProviderRequest,
+                runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit,
+            ): ProviderResponse {
+                calls2++
+                onEvent(ProviderEvent.RequestStarted)
+                return when (calls2) {
+                    1, 2 -> {
+                        onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.THINKING, 0, "第${calls2}次空思考"))
+                        ProviderResponse(assistant(content = "", finishReason = "stop", reasoning = "第${calls2}次空思考"))
+                    }
+                    3 -> ProviderResponse(
+                        assistant(
+                            finishReason = "tool_calls",
+                            reasoning = "调用工具思考",
+                            toolCalls = listOf(toolCall("call-retry-1", "get_current_context", "{}")),
+                        )
+                    )
+                    else -> ProviderResponse(assistant(content = "工具恢复完成", finishReason = "stop"))
+                }
+            }
+        }
+        val messages2 = JSONArray().put(AgentConversationCodec.userTextMessage("继续"))
+        val result2 = AgentLoop(
+            config = modelConfig(),
+            messages = messages2,
+            tools = AgentToolCatalog.build(terminalTools = false, browserTools = false),
+            provider = toolProvider,
+            toolExecutor = AgentModelClient.ToolExecutor {
+                toolExecutions++
+                AgentModelClient.ToolResult("""{"ok":true}""")
+            },
+            runController = AgentRunController(),
+            traceFormatter = AgentTraceFormatter(),
+            onEvent = {},
+            modelRetry = AgentModelRetry { _, delay -> delays2 += delay },
+        ).run()
+
+        assertEquals(4, calls2)
+        assertEquals(1, toolExecutions)
+        assertEquals(listOf(2_000L, 4_000L), delays2)
+        assertEquals("工具恢复完成", result2.content)
+        assertEquals("调用工具思考", result2.reasoningContent)
+    }
+
+    @Test
+    fun persistentEmptyResponseStopsAfterTwoRetriesWhileOutputLimitAndContentFilterNeverRetry() {
+        // 1. Persistent MODEL_EMPTY_RESPONSE stops after 2 retries (3 total calls, NOT 11)
+        val emptyDelays = mutableListOf<Long>()
+        var emptyCalls = 0
+        val persistentEmptyProvider = object : AgentProviderClient by ScriptedProvider(emptyList()) {
+            override fun complete(
+                request: ProviderRequest,
+                runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit,
+            ): ProviderResponse {
+                emptyCalls++
+                return ProviderResponse(assistant(content = "", finishReason = "stop", reasoning = "仅思考无正文"))
+            }
+        }
+        val emptyFailure = assertThrows(AgentModelFailure::class.java) {
+            AgentLoop(
+                config = modelConfig(),
+                messages = JSONArray().put(AgentConversationCodec.userTextMessage("测试")),
+                tools = AgentToolCatalog.build(terminalTools = false, browserTools = false),
+                provider = persistentEmptyProvider,
+                toolExecutor = AgentModelClient.ToolExecutor { error("不应调用工具") },
+                runController = AgentRunController(),
+                traceFormatter = AgentTraceFormatter(),
+                onEvent = {},
+                modelRetry = AgentModelRetry { _, delay -> emptyDelays += delay },
+            ).run()
+        }
+        assertEquals(3, emptyCalls)
+        assertEquals(listOf(2_000L, 4_000L), emptyDelays)
+        assertEquals(AgentModelRetry.CODE_EMPTY_RESPONSE, emptyFailure.code)
+        assertFalse(emptyFailure.retryable)
+        assertTrue(emptyFailure.message.orEmpty().contains("已重试 2 次仍未恢复"))
+
+        // 2. MODEL_OUTPUT_LIMIT and MODEL_CONTENT_FILTER still fail immediately with 0 retries
+        for ((finishReason, expectedCode) in listOf(
+            "length" to "MODEL_OUTPUT_LIMIT",
+            "content_filter" to "MODEL_CONTENT_FILTER",
+        )) {
+            val delays = mutableListOf<Long>()
+            var calls = 0
+            val provider = object : AgentProviderClient by ScriptedProvider(emptyList()) {
+                override fun complete(
+                    request: ProviderRequest,
+                    runController: AgentRunController,
+                    onEvent: (ProviderEvent) -> Unit,
+                ): ProviderResponse {
+                    calls++
+                    return ProviderResponse(assistant(content = "", finishReason = finishReason))
+                }
+            }
+            val failure = assertThrows(AgentModelFailure::class.java) {
+                AgentLoop(
+                    config = modelConfig(),
+                    messages = JSONArray().put(AgentConversationCodec.userTextMessage("测试")),
+                    tools = AgentToolCatalog.build(terminalTools = false, browserTools = false),
+                    provider = provider,
+                    toolExecutor = AgentModelClient.ToolExecutor { error("不应调用工具") },
+                    runController = AgentRunController(),
+                    traceFormatter = AgentTraceFormatter(),
+                    onEvent = {},
+                    modelRetry = AgentModelRetry { _, delay -> delays += delay },
+                ).run()
+            }
+            assertEquals("Expected 0 retries for $expectedCode", 1, calls)
+            assertTrue("Expected no retry delays for $expectedCode", delays.isEmpty())
+            assertEquals(expectedCode, failure.code)
+            assertFalse(failure.retryable)
+        }
+    }
+
     private class ScriptedProvider(
         private val responses: List<(ProviderRequest, AgentRunController) -> JSONObject>,
     ) : AgentProviderClient {
