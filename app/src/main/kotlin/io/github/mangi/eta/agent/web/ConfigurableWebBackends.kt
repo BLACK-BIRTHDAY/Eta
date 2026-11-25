@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.web
 
-import io.github.mangi.eta.agent.model.ProviderUrls
+import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.data.model.CustomWebFetchConfig
 import io.github.mangi.eta.data.model.CustomWebSearchConfig
 import io.github.mangi.eta.data.model.DeepSeekWebConfig

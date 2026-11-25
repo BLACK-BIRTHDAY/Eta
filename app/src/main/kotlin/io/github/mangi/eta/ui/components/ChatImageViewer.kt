@@ -3,12 +3,10 @@ package io.github.mangi.eta.ui.components
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Base64
 import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
@@ -35,20 +33,20 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,12 +63,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -85,6 +86,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
+import io.github.mangi.eta.ui.components.chat.rememberChatImageBitmap
 import java.io.File
 import java.net.URI
 import kotlin.math.abs
@@ -96,13 +99,10 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
-private const val MAX_CHAT_IMAGE_DIMENSION_PX = 2048
-
-internal val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
-    override fun sizeOf(key: String, value: ImageBitmap): Int =
-        (value.width * value.height * 4).coerceAtLeast(1)
-}
+private const val MAX_CHAT_VIDEO_THUMBNAIL_DIMENSION_PX = 2048
 
 @Stable
 internal data class ChatVideoThumbnail(
@@ -126,7 +126,7 @@ internal fun isChatVideoSource(source: String): Boolean {
         clean.endsWith(".m4v")
 }
 
-internal fun resolveChatMediaFile(source: String): File? = resolveLocalImageFile(source.trim())
+internal fun resolveChatMediaFile(source: String): File? = resolveLocalMediaFile(source.trim())
 
 @Composable
 internal fun rememberChatVideoThumbnail(source: String): ChatVideoThumbnail? {
@@ -143,7 +143,7 @@ internal fun rememberChatVideoThumbnail(source: String): ChatVideoThumbnail? {
 }
 
 internal fun decodeVideoThumbnail(source: String): ChatVideoThumbnail? {
-    val file = resolveLocalImageFile(source.trim()) ?: return null
+    val file = resolveLocalMediaFile(source.trim()) ?: return null
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(file.absolutePath)
@@ -155,8 +155,8 @@ internal fun decodeVideoThumbnail(source: String): ChatVideoThumbnail? {
             ?.coerceAtLeast(0L)
             ?: 0L
         val maxDim = maxOf(rawFrame.width, rawFrame.height)
-        val finalBitmap = if (maxDim > MAX_CHAT_IMAGE_DIMENSION_PX && rawFrame.width > 0 && rawFrame.height > 0) {
-            val scale = MAX_CHAT_IMAGE_DIMENSION_PX.toFloat() / maxDim.toFloat()
+        val finalBitmap = if (maxDim > MAX_CHAT_VIDEO_THUMBNAIL_DIMENSION_PX && rawFrame.width > 0 && rawFrame.height > 0) {
+            val scale = MAX_CHAT_VIDEO_THUMBNAIL_DIMENSION_PX.toFloat() / maxDim.toFloat()
             val scaledW = (rawFrame.width * scale).toInt().coerceAtLeast(1)
             val scaledH = (rawFrame.height * scale).toInt().coerceAtLeast(1)
             Bitmap.createScaledBitmap(rawFrame, scaledW, scaledH, true).also {
@@ -179,130 +179,9 @@ internal fun decodeVideoThumbnail(source: String): ChatVideoThumbnail? {
     }
 }
 
-@Composable
-internal fun rememberDataUrlBitmap(dataUrl: String): ImageBitmap? = remember(dataUrl) {
-    chatImageBitmapCache.get(dataUrl)
-        ?: decodeDataUrlBitmap(dataUrl)?.also { chatImageBitmapCache.put(dataUrl, it) }
-}
-
-@Composable
-internal fun rememberChatImageBitmap(source: String): ImageBitmap? {
-    val cached = remember(source) { chatImageBitmapCache.get(source) }
-    var bitmap by remember(source) { mutableStateOf(cached) }
-    LaunchedEffect(source) {
-        if (bitmap == null) {
-            bitmap = withContext(Dispatchers.IO) {
-                decodeDataUrlBitmap(source)?.also { chatImageBitmapCache.put(source, it) }
-            }
-        }
-    }
-    return bitmap
-}
-
-internal fun decodeDataUrlBitmap(dataUrl: String): ImageBitmap? {
-    val trimmed = dataUrl.trim()
-    if (trimmed.isEmpty()) return null
-    return when {
-        trimmed.startsWith("data:", ignoreCase = true) -> {
-            val bytes = decodeBase64DataUrl(trimmed)?.first ?: return null
-            decodeSampledBitmap(inspectImageBounds(bytes)) { opts ->
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-            }
-        }
-        else -> {
-            val file = resolveLocalImageFile(trimmed) ?: return null
-            decodeSampledBitmap(inspectFileBounds(file.absolutePath)) { opts ->
-                BitmapFactory.decodeFile(file.absolutePath, opts)
-            }
-        }
-    }
-}
-
-internal fun readChatImageBytesAndMime(source: String): Pair<ByteArray, String>? {
-    val trimmed = source.trim()
-    if (trimmed.isEmpty()) return null
-    return when {
-        trimmed.startsWith("data:", ignoreCase = true) -> {
-            val (bytes, headerMime) = decodeBase64DataUrl(trimmed) ?: return null
-            val boundsOpts = inspectImageBounds(bytes)
-            val mime = boundsOpts.outMimeType?.takeIf(String::isNotBlank)
-                ?: headerMime
-                ?: "image/png"
-            bytes to mime
-        }
-        else -> {
-            val file = resolveLocalImageFile(trimmed) ?: return null
-            val bytes = runCatching { file.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
-            val boundsOpts = inspectImageBounds(bytes)
-            val mime = boundsOpts.outMimeType?.takeIf(String::isNotBlank) ?: inferMimeFromPath(file.name)
-            bytes to mime
-        }
-    }
-}
-
-private fun inspectImageBounds(bytes: ByteArray): BitmapFactory.Options =
-    BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { opts ->
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-    }
-
-private fun inspectFileBounds(path: String): BitmapFactory.Options =
-    BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { opts ->
-        BitmapFactory.decodeFile(path, opts)
-    }
-
 private suspend fun showToast(appContext: Context, message: String) {
     withContext(Dispatchers.Main) {
         Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
-    }
-}
-
-internal suspend fun saveChatImageToGallery(context: Context, source: String) {
-    val appContext = context.applicationContext ?: context
-    withContext(Dispatchers.IO + NonCancellable) {
-        try {
-            val (bytes, mimeType) = readChatImageBytesAndMime(source) ?: run {
-                showToast(appContext, "保存失败")
-                return@withContext
-            }
-            val resolver = appContext.contentResolver
-            val extension = when (mimeType.lowercase()) {
-                "image/png" -> "png"
-                "image/webp" -> "webp"
-                "image/gif" -> "gif"
-                "image/heic", "image/heif" -> "heic"
-                "image/avif" -> "avif"
-                else -> "jpg"
-            }
-            val filename = "IMG_${System.currentTimeMillis()}.$extension"
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Eta")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            if (uri == null) {
-                showToast(appContext, "保存失败")
-                return@withContext
-            }
-            val written = runCatching {
-                val stream = resolver.openOutputStream(uri) ?: error("无法写入相册")
-                stream.use { it.write(bytes) }
-            }.isSuccess
-            if (written) {
-                values.clear()
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                showToast(appContext, "已保存到相册")
-            } else {
-                runCatching { resolver.delete(uri, null, null) }
-                showToast(appContext, "保存失败")
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            showToast(appContext, "保存失败")
-        }
     }
 }
 
@@ -310,8 +189,8 @@ internal suspend fun saveChatVideoToGallery(context: Context, source: String) {
     val appContext = context.applicationContext ?: context
     withContext(Dispatchers.IO + NonCancellable) {
         try {
-            val file = resolveLocalImageFile(source.trim()) ?: run {
-                showToast(appContext, "保存失败")
+            val file = resolveLocalMediaFile(source.trim()) ?: run {
+                showToast(appContext, appContext.getString(R.string.ui_misc_save_failed_retry))
                 return@withContext
             }
             val resolver = appContext.contentResolver
@@ -331,11 +210,11 @@ internal suspend fun saveChatVideoToGallery(context: Context, source: String) {
             }
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
             if (uri == null) {
-                showToast(appContext, "保存失败")
+                showToast(appContext, appContext.getString(R.string.ui_misc_save_failed_retry))
                 return@withContext
             }
             val written = runCatching {
-                val stream = resolver.openOutputStream(uri) ?: error("无法写入相册")
+                val stream = resolver.openOutputStream(uri) ?: error("Unable to open gallery output stream")
                 file.inputStream().use { input ->
                     stream.use { output ->
                         input.copyTo(output)
@@ -346,70 +225,26 @@ internal suspend fun saveChatVideoToGallery(context: Context, source: String) {
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
-                showToast(appContext, "已保存到相册")
+                showToast(appContext, appContext.getString(R.string.ui_misc_image_saved_gallery))
             } else {
                 runCatching { resolver.delete(uri, null, null) }
-                showToast(appContext, "保存失败")
+                showToast(appContext, appContext.getString(R.string.ui_misc_save_failed_retry))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            showToast(appContext, "保存失败")
+            showToast(appContext, appContext.getString(R.string.ui_misc_save_failed_retry))
         }
     }
 }
 
-private fun decodeBase64DataUrl(source: String): Pair<ByteArray, String?>? {
-    val commaIdx = source.indexOf(',')
-    if (commaIdx < 0) return null
-    val header = source.substring(5, commaIdx)
-    val parts = header.split(';')
-    if (parts.none { it.trim().equals("base64", ignoreCase = true) }) return null
-    val base64 = source.substring(commaIdx + 1)
-    if (base64.isBlank()) return null
-    val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }
-        .getOrNull()
-        ?.takeIf { it.isNotEmpty() }
-        ?: return null
-    val headerMime = parts.firstOrNull()
-        ?.trim()
-        ?.takeIf { it.startsWith("image/", ignoreCase = true) && !it.equals("image/*", ignoreCase = true) }
-        ?.lowercase()
-    return bytes to headerMime
-}
-
-private fun resolveLocalImageFile(source: String): File? = when {
+private fun resolveLocalMediaFile(source: String): File? = when {
     source.startsWith("file:", ignoreCase = true) -> {
         runCatching {
             File(URI(source)).takeIf(File::isFile)
         }.getOrNull() ?: Uri.parse(source).path?.let(::File)?.takeIf(File::isFile)
     }
     else -> File(source).takeIf(File::isFile)
-}
-
-private inline fun decodeSampledBitmap(
-    boundsOpts: BitmapFactory.Options,
-    decode: (BitmapFactory.Options) -> Bitmap?,
-): ImageBitmap? {
-    val outWidth = boundsOpts.outWidth
-    val outHeight = boundsOpts.outHeight
-    if (outWidth <= 0 || outHeight <= 0) return null
-    var sampleSize = 1
-    val maxDim = maxOf(outWidth, outHeight)
-    while (maxDim / sampleSize > MAX_CHAT_IMAGE_DIMENSION_PX) {
-        sampleSize *= 2
-    }
-    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-    return runCatching { decode(decodeOpts)?.asImageBitmap() }.getOrNull()
-}
-
-private fun inferMimeFromPath(path: String): String = when {
-    path.endsWith(".png", ignoreCase = true) -> "image/png"
-    path.endsWith(".webp", ignoreCase = true) -> "image/webp"
-    path.endsWith(".gif", ignoreCase = true) -> "image/gif"
-    path.endsWith(".heic", ignoreCase = true) || path.endsWith(".heif", ignoreCase = true) -> "image/heic"
-    path.endsWith(".avif", ignoreCase = true) -> "image/avif"
-    else -> "image/jpeg"
 }
 
 @Stable
@@ -427,6 +262,7 @@ internal class ChatImagePreviewer {
         groupKey: Any? = null,
         sourceBoundsProvider: ((Int) -> Rect?)? = null,
         sourceCornerRadius: Dp = 16.dp,
+        onEditImage: ((String) -> Unit)? = null,
     ) {
         if (images.isEmpty()) return
         val safeIndex = initialIndex.coerceIn(0, images.lastIndex)
@@ -439,12 +275,19 @@ internal class ChatImagePreviewer {
             groupKey = groupKey,
             sourceBoundsProvider = sourceBoundsProvider,
             sourceCornerRadius = sourceCornerRadius,
+            onEditImage = onEditImage,
         )
         targetOpen = true
     }
 
     fun dismiss() {
         targetOpen = false
+    }
+
+    /** 路由切换或导航重置时立即关闭，避免飞回已销毁页面的旧缩略图位置。 */
+    fun closeImmediately() {
+        targetOpen = false
+        request = null
     }
 
     /** 绘制阶段读取：当前正在飞行或全屏展示的缩略图隐藏原位，避免开合过渡出现重影。 */
@@ -467,6 +310,7 @@ internal class ChatImagePreviewRequest(
     val groupKey: Any?,
     val sourceBoundsProvider: ((Int) -> Rect?)?,
     val sourceCornerRadius: Dp,
+    val onEditImage: ((String) -> Unit)? = null,
 )
 
 internal val LocalChatImagePreviewer = compositionLocalOf<ChatImagePreviewer?> { null }
@@ -558,7 +402,7 @@ private fun ChatImageViewerOverlay(
             },
     ) {
         if (request.images.size == 1) {
-            val bitmap = rememberChatImageBitmap(request.images[0])
+            val bitmap = rememberChatImageBitmap(request.images[0], maxDimensionPx = 2560)
             val sourceRect = request.sourceBoundsProvider?.invoke(0)?.translate(
                 translateX = -hostWindowOffset.x,
                 translateY = -hostWindowOffset.y,
@@ -591,7 +435,7 @@ private fun ChatImageViewerOverlay(
                 userScrollEnabled = pagerScrollEnabled,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                val bitmap = rememberChatImageBitmap(request.images[page])
+                val bitmap = rememberChatImageBitmap(request.images[page], maxDimensionPx = 2560)
                 val sourceRect = if (pagerState.currentPage == page) {
                     request.sourceBoundsProvider?.invoke(page)?.translate(
                         translateX = -hostWindowOffset.x,
@@ -643,55 +487,121 @@ private fun ChatImageViewerOverlay(
             }
         }
 
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-        var saving by remember { mutableStateOf(false) }
-        val saveEnabled by remember(targetOpen) {
-            derivedStateOf { targetOpen && progress.value > 0.45f }
-        }
-        val activeIndex = previewer.activePage.coerceIn(0, request.images.lastIndex)
-        val activeImage = request.images.getOrNull(activeIndex)
-        if (activeImage != null) {
+        val currentSource = request.images.getOrNull(previewer.activePage)
+        if (!currentSource.isNullOrBlank()) {
+            val viewerContext = LocalContext.current
+            val viewerResources = LocalResources.current
+            val viewerScope = rememberCoroutineScope()
+            val viewerHaptic = LocalHapticFeedback.current
+            var saving by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomCenter)
                     .graphicsLayer {
                         alpha = ((progress.value - 0.45f) / 0.55f).coerceIn(0f, 1f)
                     }
                     .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 20.dp)
+                    .padding(bottom = 20.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.16f))
-                    .clickable(enabled = saveEnabled && !saving) {
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViewerActionPill(
+                    icon = Icons.Rounded.Download,
+                    label = stringResource(if (saving) R.string.ui_misc_saving else R.string.action_save),
+                    enabled = !saving,
+                    onClick = {
+                        if (saving) return@ViewerActionPill
                         saving = true
-                        scope.launch {
-                            try {
-                                saveChatImageToGallery(context, activeImage)
-                            } finally {
-                                saving = false
+                        viewerScope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                val targetSource = resolveChatMediaFile(currentSource)?.absolutePath ?: currentSource
+                                GeneratedImageStore.saveToSystemGallery(viewerContext, targetSource)
+                            }
+                            saving = false
+                            if (result.isSuccess) {
+                                viewerHaptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                Toast.makeText(
+                                    viewerContext,
+                                    viewerResources.getString(R.string.ui_misc_image_saved_gallery),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    viewerContext,
+                                    viewerResources.getString(R.string.ui_misc_save_failed_retry),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
                             }
                         }
-                    }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
+                    },
                 )
-                Text(
-                    text = stringResource(if (saving) R.string.page_saving_d70d42 else R.string.action_save),
-                    style = MiuixTheme.textStyles.footnote1.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
+                ViewerActionPill(
+                    icon = Icons.Rounded.Share,
+                    label = stringResource(R.string.ui_misc_share),
+                    onClick = {
+                        viewerScope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                val targetSource = resolveChatMediaFile(currentSource)?.absolutePath ?: currentSource
+                                GeneratedImageStore.shareImage(viewerContext, targetSource)
+                            }
+                            if (result.isFailure) {
+                                Toast.makeText(
+                                    viewerContext,
+                                    viewerResources.getString(R.string.ui_misc_share_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
                 )
+                request.onEditImage?.let { onEdit ->
+                    ViewerActionPill(
+                        icon = Icons.Rounded.AutoFixHigh,
+                        label = stringResource(R.string.ui_misc_continue_editing),
+                        onClick = {
+                            viewerHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            previewer.dismiss()
+                            onEdit(currentSource)
+                        },
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ViewerActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = Color.White.copy(alpha = if (enabled) 0.94f else 0.45f),
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = Color.White.copy(alpha = if (enabled) 0.94f else 0.45f),
+        )
     }
 }
 

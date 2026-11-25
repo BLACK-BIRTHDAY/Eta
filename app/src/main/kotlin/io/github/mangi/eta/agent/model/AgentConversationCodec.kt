@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.model
 
-import io.github.mangi.eta.agent.media.GeneratedImageStore
+import io.github.mangi.eta.agent.media.InlineGeneratedMediaStore
 import java.io.InputStream
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
@@ -9,6 +9,11 @@ import kotlinx.serialization.json.decodeFromStream
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AnthropicEphemeralState
+import io.github.mangi.eta.agent.model.provider.gemini.GeminiEphemeralState
+import io.github.mangi.eta.agent.model.provider.gemini.GeminiGenerateContentProvider
+import io.github.mangi.eta.agent.model.provider.openai.ResponsesEphemeralState
 
 /** Provider JSON 与 Eta 稳定会话 DTO 之间的转换；脱敏不改变普通文本与工具批次。 */
 internal object AgentConversationCodec {
@@ -70,7 +75,7 @@ internal object AgentConversationCodec {
                     message.contentJson.isNotBlank() ->
                         target.put("content", JSONTokener(message.contentJson).nextValue())
                     message.role == "assistant" ->
-                        target.put("content", GeneratedImageStore.sanitizeMarkdownImagesForContext(message.content))
+                        target.put("content", InlineGeneratedMediaStore.sanitizeMarkdownImagesForContext(message.content))
                     else -> target.put("content", message.content)
                 }
                 if (message.toolCallId.isNotBlank()) {
@@ -326,7 +331,7 @@ internal object AgentConversationCodec {
     private fun sanitizeMessage(
         message: AgentModelClient.ConversationMessage,
     ): AgentModelClient.ConversationMessage {
-        val sanitizedContent = GeneratedImageStore.migrateInlineDataUrlsToFiles(message.content)
+        val sanitizedContent = InlineGeneratedMediaStore.migrateInlineDataUrlsToFiles(message.content)
         val sanitizedThoughtSig = if (message.thoughtSignature.length > GeminiGenerateContentProvider.MAX_THOUGHT_SIGNATURE_CHARS) {
             ""
         } else {
@@ -338,9 +343,47 @@ internal object AgentConversationCodec {
             contentJson = sanitizeContentJson(message.contentJson),
             toolCallId = message.toolCallId,
             reasoningContent = message.reasoningContent,
-            toolCallsJson = message.toolCallsJson,
+            toolCallsJson = sanitizeToolCallsJson(message.toolCallsJson),
             thoughtSignature = sanitizedThoughtSig,
         )
+    }
+
+    /** 防止生图工具调用误传内联 data URL 或原始本地文件路径落入持久 transcript。 */
+    private fun sanitizeToolCallsJson(raw: String): String {
+        if (raw.isBlank() || !raw.contains("generate_image")) return raw
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return raw
+        var modified = false
+        for (index in 0 until array.length()) {
+            val call = array.optJSONObject(index) ?: continue
+            val fn = call.optJSONObject("function") ?: continue
+            if (fn.optString("name") != "generate_image") continue
+            val argsRaw = fn.optString("arguments")
+            val args = runCatching { JSONObject(argsRaw) }.getOrNull() ?: continue
+            val refs = args.optJSONArray("reference_images") ?: continue
+            val sanitizedRefs = JSONArray()
+            var refsChanged = false
+            for (i in 0 until refs.length()) {
+                val item = refs.optString(i).trim()
+                val safe = when {
+                    item.startsWith("data:", ignoreCase = true) -> {
+                        refsChanged = true
+                        "<redacted_inline_image>"
+                    }
+                    item.startsWith("/") || item.startsWith("file://", ignoreCase = true) -> {
+                        refsChanged = true
+                        "<redacted_local_path>"
+                    }
+                    else -> item
+                }
+                sanitizedRefs.put(safe)
+            }
+            if (refsChanged) {
+                args.put("reference_images", sanitizedRefs)
+                fn.put("arguments", args.toString())
+                modified = true
+            }
+        }
+        return if (modified) array.toString() else raw
     }
 
     private fun sanitizeContentJson(raw: String): String {

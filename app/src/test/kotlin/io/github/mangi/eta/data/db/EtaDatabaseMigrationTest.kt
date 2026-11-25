@@ -79,10 +79,13 @@ class EtaDatabaseMigrationTest {
             assertEquals("npx", mcpServers.single().command)
 
             val db = database.openHelper.readableDatabase
-            assertEquals(26, db.version)
+            assertEquals(30, db.version)
             assertFalse(tableColumns(db, "provider_models").contains("max_output_tokens"))
             assertTrue(tableColumns(db, "conversation_messages").contains("cache_write_tokens"))
             assertTrue(tableColumns(db, "conversation_messages").contains("compaction_archive_id"))
+            assertTrue(tableColumns(db, "mcp_servers").contains("tools_truncation_reason"))
+            assertTrue(tableColumns(db, "model_providers").containsAll(listOf("vertex_project", "vertex_location")))
+            assertTrue(tableColumns(db, "scheduled_tasks").contains("show_running_notification"))
 
             val masterHash = db.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
                 check(cursor.moveToFirst())
@@ -180,10 +183,13 @@ class EtaDatabaseMigrationTest {
             assertEquals("npx", mcpServers.single().command)
 
             val db = database.openHelper.readableDatabase
-            assertEquals(26, db.version)
+            assertEquals(30, db.version)
             assertFalse(tableColumns(db, "provider_models").contains("max_output_tokens"))
             assertTrue(tableColumns(db, "conversation_messages").contains("cache_write_tokens"))
             assertTrue(tableColumns(db, "conversation_messages").contains("compaction_archive_id"))
+            assertTrue(tableColumns(db, "mcp_servers").contains("tools_truncation_reason"))
+            assertTrue(tableColumns(db, "model_providers").containsAll(listOf("vertex_project", "vertex_location")))
+            assertTrue(tableColumns(db, "scheduled_tasks").contains("show_running_notification"))
 
             val masterHash = db.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
                 check(cursor.moveToFirst())
@@ -233,7 +239,7 @@ class EtaDatabaseMigrationTest {
             null,
             SQLiteDatabase.OPEN_READONLY,
         ).use { rawDb ->
-            assertEquals(26, rawDb.version)
+            assertEquals(30, rawDb.version)
         }
 
         val reopenedDb = EtaDatabase.get(context)
@@ -294,6 +300,10 @@ class EtaDatabaseMigrationTest {
                 EtaDatabase.MIGRATION_23_24,
                 EtaDatabase.MIGRATION_24_25,
                 EtaDatabase.MIGRATION_25_26,
+                EtaDatabase.MIGRATION_26_27,
+                EtaDatabase.MIGRATION_27_28,
+                EtaDatabase.MIGRATION_28_29,
+                EtaDatabase.MIGRATION_29_30,
             )
             .build()
         try {
@@ -378,6 +388,48 @@ class EtaDatabaseMigrationTest {
             assertEquals("[]", mcpServers.single().argsJson)
             assertEquals("linux", mcpServers.single().stdioEnvironment)
             assertEquals(false, mcpServers.single().hasEnvVars)
+            assertEquals(null, mcpServers.single().toolsTruncationReason)
+
+            // 验证超大 MCP 工具目录通过分块表存储与恢复，且删除服务器后触发器自动清理分块。
+            val hugeToolsJson = "[\"${"x".repeat(40_000)}\"]"
+            runBlocking(Dispatchers.IO) {
+                database.mcpServerDao().insert(
+                    mcpServers.single().copy(
+                        id = "mcp-oversized",
+                        toolsJson = hugeToolsJson,
+                        toolsTruncationReason = "tool_limit",
+                    ),
+                )
+                val restored = database.mcpServerDao().serverById("mcp-oversized")!!
+                assertEquals(hugeToolsJson, restored.toolsJson)
+                assertEquals("tool_limit", restored.toolsTruncationReason)
+                assertEquals(1, database.mcpServerDao().delete("mcp-oversized"))
+                assertEquals(
+                    0,
+                    database.mcpServerDao().textChunks("mcp_servers", "mcp-oversized", "tools", 10, 0).size,
+                )
+
+                // 验证 replaceAll 通过分块写入并能在再次替换时自动清理旧分块。
+                database.mcpServerDao().replaceAll(
+                    listOf(
+                        mcpServers.single().copy(
+                            id = "mcp-replace-oversized",
+                            toolsJson = hugeToolsJson,
+                            toolsTruncationReason = "size_limit",
+                        ),
+                    ),
+                )
+                val replaced = database.mcpServerDao().serverById("mcp-replace-oversized")!!
+                assertEquals(hugeToolsJson, replaced.toolsJson)
+                assertTrue(
+                    database.mcpServerDao().textChunks("mcp_servers", "mcp-replace-oversized", "tools", 10, 0).isNotEmpty(),
+                )
+                database.mcpServerDao().replaceAll(emptyList())
+                assertEquals(
+                    0,
+                    database.mcpServerDao().textChunks("mcp_servers", "mcp-replace-oversized", "tools", 10, 0).size,
+                )
+            }
             assertEquals(null, provider.models.first().contextWindowOverride)
             assertEquals(null, provider.models.first().reasoningOverride)
             assertEquals(null, provider.models.first().reasoningCapabilitiesOverride)
@@ -530,6 +582,178 @@ class EtaDatabaseMigrationTest {
 
         helper.close()
         context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun stockUpstreamVersion26MigratesToVersion30AddingStdioAndV4Columns() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val databaseName = "stock-26-30.db"
+        context.deleteDatabase(databaseName)
+        createCustomVersion26Database(context, databaseName, includeStdioColumns = false)
+
+        val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
+            .addMigrations(
+                EtaDatabase.MIGRATION_26_27,
+                EtaDatabase.MIGRATION_27_28,
+                EtaDatabase.MIGRATION_28_29,
+                EtaDatabase.MIGRATION_29_30,
+            )
+            .build()
+        try {
+            val mcpServers = runBlocking(Dispatchers.IO) { database.mcpServerDao().servers() }
+            val providers = runBlocking(Dispatchers.IO) { database.providerDao().providers() }
+            val conversations = runBlocking(Dispatchers.IO) { database.conversationDao().conversations() }
+
+            assertEquals(listOf("conv-v26"), conversations.map { it.id })
+            assertEquals(listOf("prov-v26"), providers.map { it.provider.id })
+            assertEquals("", providers.single().provider.vertexProject)
+            assertEquals("global", providers.single().provider.vertexLocation)
+
+            assertEquals(listOf("mcp-stock-26"), mcpServers.map { it.id })
+            val server = mcpServers.single()
+            assertEquals("http", server.transportType)
+            assertEquals("", server.command)
+            assertEquals("[]", server.argsJson)
+            assertEquals("linux", server.stdioEnvironment)
+            assertEquals("", server.cwd)
+            assertFalse(server.hasEnvVars)
+            assertNull(server.toolsTruncationReason)
+
+            val db = database.openHelper.readableDatabase
+            assertEquals(30, db.version)
+            assertTrue(tableColumns(db, "scheduled_tasks").contains("show_running_notification"))
+            assertTrue(tableColumns(db, "scheduled_task_runs").contains("task_id"))
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun healthyForkVersion26BypassesHealingAndMigratesToVersion30() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        context.deleteDatabase("eta.db")
+        createCustomVersion26Database(context, "eta.db", includeStdioColumns = true)
+
+        EtaDatabase.healPreV343Version26IfNeeded(context, "eta.db")
+        SQLiteDatabase.openDatabase(
+            context.getDatabasePath("eta.db").path,
+            null,
+            SQLiteDatabase.OPEN_READONLY,
+        ).use { rawDb ->
+            assertEquals(26, rawDb.version)
+        }
+
+        val database = EtaDatabase.get(context)
+        try {
+            val mcpServers = runBlocking(Dispatchers.IO) { database.mcpServerDao().servers() }
+            val providers = runBlocking(Dispatchers.IO) { database.providerDao().providers() }
+            val conversations = runBlocking(Dispatchers.IO) { database.conversationDao().conversations() }
+
+            assertEquals(listOf("conv-v26"), conversations.map { it.id })
+            assertEquals(listOf("prov-v26"), providers.map { it.provider.id })
+            assertEquals("", providers.single().provider.vertexProject)
+            assertEquals("global", providers.single().provider.vertexLocation)
+
+            assertEquals(listOf("mcp-fork-26"), mcpServers.map { it.id })
+            val server = mcpServers.single()
+            assertEquals("stdio", server.transportType)
+            assertEquals("uvx", server.command)
+            assertEquals("""["server"]""", server.argsJson)
+            assertEquals("linux", server.stdioEnvironment)
+            assertEquals("/work", server.cwd)
+            assertTrue(server.hasEnvVars)
+            assertNull(server.toolsTruncationReason)
+
+            val db = database.openHelper.readableDatabase
+            assertEquals(30, db.version)
+            assertTrue(tableColumns(db, "mcp_servers").contains("tools_truncation_reason"))
+            assertTrue(tableColumns(db, "model_providers").containsAll(listOf("vertex_project", "vertex_location")))
+            assertTrue(tableColumns(db, "scheduled_tasks").contains("show_running_notification"))
+        } finally {
+            EtaDatabase.closeForTests()
+            context.deleteDatabase("eta.db")
+        }
+    }
+
+    private fun createCustomVersion26Database(
+        context: Context,
+        databaseName: String,
+        includeStdioColumns: Boolean,
+    ) {
+        val schema = PRE_V343_LOCAL_V26_SCHEMA.map { sql ->
+            when {
+                sql.startsWith("CREATE TABLE conversation_messages ") -> sql.replace(
+                    ", PRIMARY KEY(id), FOREIGN KEY(conversation_id)",
+                    ", cache_write_tokens INTEGER, compaction_archive_id TEXT, PRIMARY KEY(id), FOREIGN KEY(conversation_id)",
+                )
+                sql.startsWith("CREATE TABLE provider_models ") -> sql.replace(
+                    "max_output_tokens INTEGER, ",
+                    "",
+                )
+                !includeStdioColumns && sql.startsWith("CREATE TABLE mcp_servers ") -> sql.replace(
+                    ", transport_type TEXT NOT NULL DEFAULT 'http', command TEXT NOT NULL DEFAULT '', " +
+                        "args_json TEXT NOT NULL DEFAULT '[]', stdio_environment TEXT NOT NULL DEFAULT 'linux', " +
+                        "cwd TEXT NOT NULL DEFAULT '', has_env_vars INTEGER NOT NULL DEFAULT 0",
+                    "",
+                )
+                else -> sql
+            }
+        }
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(
+                object : SupportSQLiteOpenHelper.Callback(26) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        schema.forEach(db::execSQL)
+                        db.execSQL(
+                            "INSERT INTO conversations " +
+                                "(id, title, thinking_enabled, reasoning_effort, history_json, " +
+                                "applied_runtime_run_ids_json, roleplay_json, revisions_json, " +
+                                "created_at, updated_at, model_id, is_pinned) " +
+                                "VALUES ('conv-v26', 'v26 对话', 0, 'default', '[]', '[]', '', '', 100, 200, NULL, 0)"
+                        )
+                        db.execSQL(
+                            "INSERT INTO model_providers " +
+                                "(id, type, name, base_url, api_key, is_enabled, is_built_in, sort_order, " +
+                                "system_prompt, custom_headers_json, custom_body_json, created_at, endpoint_mode, " +
+                                "hosted_web_search_enabled, anthropic_version, auth_mode) " +
+                                "VALUES ('prov-v26', 'gemini', 'Gemini', 'https://generativelanguage.googleapis.com/v1beta', '', 1, 1, 0, " +
+                                "NULL, '[]', '[]', 1, 'ai_studio', 0, '2023-06-01', 'api_key')"
+                        )
+                        if (includeStdioColumns) {
+                            db.execSQL(
+                                "INSERT INTO mcp_servers " +
+                                    "(id, name, url, enabled, protocol_mode, authorization_type, tools_json, " +
+                                    "enabled_tool_names_json, created_at, sort_order, last_refreshed_at, " +
+                                    "last_protocol_version, tools_expire_at, transport_type, command, args_json, " +
+                                    "stdio_environment, cwd, has_env_vars) " +
+                                    "VALUES ('mcp-fork-26', 'Fork MCP', '', 1, 'auto', 'none', '[]', '[]', " +
+                                    "1, 0, NULL, NULL, NULL, 'stdio', 'uvx', '[\"server\"]', 'linux', '/work', 1)"
+                            )
+                        } else {
+                            db.execSQL(
+                                "INSERT INTO mcp_servers " +
+                                    "(id, name, url, enabled, protocol_mode, authorization_type, tools_json, " +
+                                    "enabled_tool_names_json, created_at, sort_order, last_refreshed_at, " +
+                                    "last_protocol_version, tools_expire_at) " +
+                                    "VALUES ('mcp-stock-26', 'Stock MCP', 'https://example.com/mcp', 1, 'auto', 'none', '[]', '[]', " +
+                                    "1, 0, NULL, NULL, NULL)"
+                            )
+                        }
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }
+            )
+            .build()
+
+        FrameworkSQLiteOpenHelperFactory()
+            .create(configuration)
+            .also { helper ->
+                helper.writableDatabase
+                helper.close()
+            }
     }
 
     private fun createPreV343LocalVersion26Database(

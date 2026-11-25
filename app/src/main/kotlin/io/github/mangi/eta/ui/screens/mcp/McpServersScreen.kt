@@ -22,15 +22,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,59 +44,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.icons.CouiIcons
-import com.itos.coui.input.CouiHapticFeedback
-import com.itos.coui.input.performCouiHapticFeedback
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Divider
-import com.itos.coui.layout.Group
-import com.itos.coui.switch.CouiSwitchDefaults
-import com.itos.coui.switch.Switch as CouiSwitch
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
-import com.itos.coui.theme.CouiTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.mcp.McpConfigJsonParser
 import io.github.mangi.eta.agent.mcp.McpServerManager
 import io.github.mangi.eta.agent.mcp.McpStdioClient
 import io.github.mangi.eta.agent.mcp.validateMcpEndpoint
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.McpAuthorizationType
+import io.github.mangi.eta.data.model.McpDiscoveryTruncation
 import io.github.mangi.eta.data.model.McpProtocolMode
 import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.model.McpStdioEnvironment
 import io.github.mangi.eta.data.model.McpToolDefinition
 import io.github.mangi.eta.data.model.McpTransportType
 import io.github.mangi.eta.data.repository.McpServerRepository
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.EtaChoiceChip
-import io.github.mangi.eta.ui.components.EtaPreferenceGroupItem
+import io.github.mangi.eta.ui.components.ChoiceChip
+import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.ListEmptyState
-import io.github.mangi.eta.ui.components.MiuixDialogActions
-import io.github.mangi.eta.ui.components.MiuixScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
-import io.github.mangi.eta.ui.components.coui.CouiIcon
-import io.github.mangi.eta.ui.components.coui.CouiInputDialog
-import io.github.mangi.eta.ui.components.coui.CouiLazyScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
-import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
-import io.github.mangi.eta.ui.components.coui.CouiTextField
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
+import io.github.mangi.eta.ui.components.PreferenceGroupItem
+import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.components.SecureTextField
+import io.github.mangi.eta.ui.components.TopBarActionButton
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.components.glassOverlayTextFieldColors
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.navigation.AppRoute
@@ -106,16 +85,18 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.glass.Add
+import top.yukonga.miuix.kmp.icon.glass.Refresh
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 private enum class AddMcpMode {
     HTTP,
@@ -134,19 +115,19 @@ private fun StdioEnvironmentSelector(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        EtaChoiceChip(
+        ChoiceChip(
             text = stringResource(R.string.mcp_stdio_env_linux),
             selected = selected == McpStdioEnvironment.LINUX,
             enabled = enabled,
             onClick = { onSelect(McpStdioEnvironment.LINUX) },
         )
-        EtaChoiceChip(
+        ChoiceChip(
             text = stringResource(R.string.mcp_stdio_env_android_root),
             selected = selected == McpStdioEnvironment.ANDROID_ROOT,
             enabled = enabled,
             onClick = { onSelect(McpStdioEnvironment.ANDROID_ROOT) },
         )
-        EtaChoiceChip(
+        ChoiceChip(
             text = stringResource(R.string.mcp_stdio_env_android_user),
             selected = selected == McpStdioEnvironment.ANDROID_USER,
             enabled = enabled,
@@ -155,46 +136,48 @@ private fun StdioEnvironmentSelector(
     }
 }
 
+@Composable
 private fun stdioEnvironmentSummary(stdioEnv: String): String = when (stdioEnv) {
-    McpStdioEnvironment.ANDROID_ROOT -> "Host Shell (root)"
-    McpStdioEnvironment.LINUX -> "Linux Container (chroot)"
-    McpStdioEnvironment.ANDROID_USER -> "Termux"
+    McpStdioEnvironment.LINUX -> stringResource(R.string.mcp_stdio_env_linux)
+    McpStdioEnvironment.ANDROID_ROOT -> stringResource(R.string.mcp_stdio_env_android_root)
+    McpStdioEnvironment.ANDROID_USER -> stringResource(R.string.mcp_stdio_env_android_user)
     else -> stdioEnv
 }
 
 @Composable
 internal fun McpServersScreen(
-    onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val servers by McpServerRepository.serversFlow().collectAsState(initial = emptyList())
+    val servers by McpServerRepository.serversFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     var showAdd by remember { mutableStateOf(false) }
     var addMode by remember { mutableStateOf(AddMcpMode.HTTP) }
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var token by remember { mutableStateOf("") }
-    var command by remember { mutableStateOf("") }
-    var argsText by remember { mutableStateOf("") }
-    var cwd by remember { mutableStateOf("") }
-    var envText by remember { mutableStateOf("") }
+    val nameState = remember { TextFieldState() }
+    val urlState = remember { TextFieldState() }
+    val tokenState = remember { TextFieldState() }
+    val commandState = remember { TextFieldState() }
+    val argsState = remember { TextFieldState() }
+    val cwdState = remember { TextFieldState() }
+    val envState = remember { TextFieldState() }
+    val jsonState = remember { TextFieldState() }
     var stdioEnvironment by remember { mutableStateOf(McpStdioEnvironment.LINUX) }
-    var jsonInput by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun resetDialogState() {
-        name = ""
-        url = ""
-        token = ""
-        command = ""
-        argsText = ""
-        cwd = ""
-        envText = ""
+    val resetDialogState: () -> Unit = {
+        nameState.clearText()
+        urlState.clearText()
+        tokenState.clearText()
+        commandState.clearText()
+        argsState.clearText()
+        cwdState.clearText()
+        envState.clearText()
+        jsonState.clearText()
         stdioEnvironment = McpStdioEnvironment.LINUX
-        jsonInput = ""
+        addMode = AddMcpMode.HTTP
         error = null
     }
 
@@ -223,8 +206,9 @@ internal fun McpServersScreen(
     val onConfirmAdd: () -> Unit = {
         when (addMode) {
             AddMcpMode.HTTP -> {
-                val normalizedName = name.trim()
-                val normalizedUrl = url.trim()
+                val normalizedName = nameState.text.toString().trim()
+                val normalizedUrl = urlState.text.toString().trim()
+                val token = tokenState.text.toString()
                 error = when {
                     normalizedName.isBlank() -> resources.getString(R.string.mcp_name_required)
                     else -> runCatching { validateMcpEndpoint(normalizedUrl) }
@@ -255,9 +239,14 @@ internal fun McpServersScreen(
                         result.onSuccess {
                             showAdd = false
                             resetDialogState()
+                            val messageRes = if (it.toolsTruncationReason != null) {
+                                R.string.mcp_server_added_truncated
+                            } else {
+                                R.string.mcp_server_added
+                            }
                             Toast.makeText(
                                 context,
-                                resources.getString(R.string.mcp_server_added, it.tools.size),
+                                resources.getString(messageRes, it.tools.size),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }.onFailure {
@@ -268,8 +257,11 @@ internal fun McpServersScreen(
             }
 
             AddMcpMode.STDIO -> {
-                val normalizedName = name.trim()
-                val normalizedCommand = command.trim()
+                val normalizedName = nameState.text.toString().trim()
+                val normalizedCommand = commandState.text.toString().trim()
+                val argsText = argsState.text.toString()
+                val envText = envState.text.toString()
+                val cwdText = cwdState.text.toString().trim()
                 val parsedEnvResult = runCatching { McpConfigJsonParser.parseEnvLines(envText) }
                 error = when {
                     normalizedName.isBlank() -> resources.getString(R.string.mcp_name_required)
@@ -295,7 +287,7 @@ internal fun McpServersScreen(
                                     command = normalizedCommand,
                                     args = parsedArgs,
                                     stdioEnvironment = stdioEnvironment,
-                                    cwd = cwd.trim(),
+                                    cwd = cwdText,
                                     hasEnvVars = envMap.isNotEmpty(),
                                     protocolMode = McpProtocolMode.LEGACY,
                                     authorizationType = McpAuthorizationType.NONE,
@@ -316,9 +308,14 @@ internal fun McpServersScreen(
                         result.onSuccess {
                             showAdd = false
                             resetDialogState()
+                            val messageRes = if (it.toolsTruncationReason != null) {
+                                R.string.mcp_server_added_truncated
+                            } else {
+                                R.string.mcp_server_added
+                            }
                             Toast.makeText(
                                 context,
-                                resources.getString(R.string.mcp_server_added, it.tools.size),
+                                resources.getString(messageRes, it.tools.size),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }.onFailure {
@@ -331,7 +328,7 @@ internal fun McpServersScreen(
             AddMcpMode.JSON_IMPORT -> {
                 val parsedResult = runCatching {
                     McpConfigJsonParser.parse(
-                        rawJson = jsonInput,
+                        rawJson = jsonState.text.toString(),
                         defaultStdioEnvironment = stdioEnvironment,
                     )
                 }
@@ -344,7 +341,7 @@ internal fun McpServersScreen(
                         working = true
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
-                                var totalTools = 0
+                                var totalAddedTools = 0
                                 drafts.forEach { draft ->
                                     val discovered = McpServerManager.discover(
                                         server = draft.setting,
@@ -356,9 +353,9 @@ internal fun McpServersScreen(
                                         bearerToken = draft.bearerToken,
                                         envVars = draft.envVars,
                                     )
-                                    totalTools += added.tools.size
+                                    totalAddedTools += added.tools.size
                                 }
-                                drafts.size to totalTools
+                                drafts.size to totalAddedTools
                             }
                         }
                         working = false
@@ -383,308 +380,24 @@ internal fun McpServersScreen(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiScaffoldPage(
-                title = stringResource(R.string.route_mcp_servers),
-                onBack = onBack,
-                actions = {
-                    CouiTopAppBarIconButton(
-                        icon = CouiIcons.Outlined.Add,
-                        contentDescription = stringResource(R.string.mcp_add_server),
-                        onClick = { showAdd = true },
-                    )
-                },
-            ) {
-                Group(
-                    title = stringResource(R.string.mcp_configured_servers, servers.size),
-                    headerActions = {
-                        if (totalTools > 0) {
-                            GroupBatchTogglePill(
-                                allEnabled = allServersToolsEnabled,
-                                onToggleAll = onToggleAllServersTools,
-                            )
-                        }
-                    },
-                ) {
-                    if (servers.isEmpty()) {
-                        ListEmptyState(
-                            title = stringResource(R.string.mcp_empty_title),
-                            summary = stringResource(R.string.mcp_empty_summary),
-                            icon = Icons.Rounded.Hub,
-                            action = {
-                                CouiButton(
-                                    text = stringResource(R.string.mcp_add_server),
-                                    role = CouiButtonRole.Primary,
-                                    onClick = { showAdd = true },
-                                )
-                            },
-                        )
-                    } else {
-                        servers.forEachIndexed { index, server ->
-                            val transportBadge = if (server.isStdio) "STDIO" else "HTTP"
-                            CouiPreference(
-                                title = server.name,
-                                summary = stringResource(
-                                    R.string.mcp_server_row_summary_with_transport,
-                                    server.activeTools.size,
-                                    server.tools.size,
-                                    transportBadge,
-                                ),
-                                onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
-                            )
-                            if (index < servers.lastIndex) {
-                                Divider()
-                            }
-                        }
-                    }
-                }
-                CouiPageBottomSpacer()
-            }
-
-            CouiConfirmDialog(
-                visible = showAdd,
-                title = stringResource(R.string.mcp_add_server),
-                message = null,
-                confirmText = if (working) stringResource(R.string.mcp_connecting) else stringResource(R.string.mcp_add_server),
-                confirmEnabled = !working,
-                cancelEnabled = !working,
-                onConfirm = onConfirmAdd,
-                onDismissRequest = {
-                    if (!working) {
-                        showAdd = false
-                        resetDialogState()
-                    }
-                },
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 560.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        EtaChoiceChip(
-                            text = stringResource(R.string.mcp_transport_http),
-                            selected = addMode == AddMcpMode.HTTP,
-                            enabled = !working,
-                            onClick = {
-                                addMode = AddMcpMode.HTTP
-                                error = null
-                            },
-                        )
-                        EtaChoiceChip(
-                            text = stringResource(R.string.mcp_transport_stdio),
-                            selected = addMode == AddMcpMode.STDIO,
-                            enabled = !working,
-                            onClick = {
-                                addMode = AddMcpMode.STDIO
-                                error = null
-                            },
-                        )
-                        EtaChoiceChip(
-                            text = stringResource(R.string.mcp_mode_json_import),
-                            selected = addMode == AddMcpMode.JSON_IMPORT,
-                            enabled = !working,
-                            onClick = {
-                                addMode = AddMcpMode.JSON_IMPORT
-                                error = null
-                            },
-                        )
-                    }
-
-                    when (addMode) {
-                        AddMcpMode.HTTP -> {
-                            CouiTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = stringResource(R.string.mcp_server_name),
-                                singleLine = true,
-                                enabled = !working,
-                            )
-                            CouiTextField(
-                                value = url,
-                                onValueChange = { url = it },
-                                label = stringResource(R.string.mcp_server_url),
-                                singleLine = true,
-                                enabled = !working,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            )
-                            CouiTextField(
-                                value = token,
-                                onValueChange = { token = it },
-                                label = stringResource(R.string.mcp_bearer_optional),
-                                singleLine = true,
-                                enabled = !working,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            )
-                        }
-
-                        AddMcpMode.STDIO -> {
-                            CouiTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = stringResource(R.string.mcp_server_name),
-                                singleLine = true,
-                                enabled = !working,
-                            )
-                            CouiTextField(
-                                value = command,
-                                onValueChange = { command = it },
-                                label = stringResource(R.string.mcp_stdio_command),
-                                singleLine = true,
-                                enabled = !working,
-                            )
-                            CouiTextField(
-                                value = argsText,
-                                onValueChange = { argsText = it },
-                                label = stringResource(R.string.mcp_stdio_args),
-                                singleLine = false,
-                                enabled = !working,
-                            )
-                            Text(
-                                text = stringResource(R.string.mcp_stdio_env_label),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                            StdioEnvironmentSelector(
-                                selected = stdioEnvironment,
-                                enabled = !working,
-                                onSelect = { stdioEnvironment = it },
-                            )
-                            CouiTextField(
-                                value = cwd,
-                                onValueChange = { cwd = it },
-                                label = stringResource(R.string.mcp_stdio_cwd),
-                                singleLine = true,
-                                enabled = !working,
-                            )
-                            CouiTextField(
-                                value = envText,
-                                onValueChange = { envText = it },
-                                label = stringResource(R.string.mcp_stdio_env),
-                                singleLine = false,
-                                enabled = !working,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
-                            )
-                        }
-
-                        AddMcpMode.JSON_IMPORT -> {
-                            CouiTextField(
-                                value = jsonInput,
-                                onValueChange = { jsonInput = it },
-                                label = stringResource(R.string.mcp_json_input_label),
-                                singleLine = false,
-                                enabled = !working,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.mcp_stdio_env_label),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                            StdioEnvironmentSelector(
-                                selected = stdioEnvironment,
-                                enabled = !working,
-                                onSelect = { stdioEnvironment = it },
-                            )
-                        }
-                    }
-
-                    error?.let {
-                        Text(
-                            text = it,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-        }
-
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.route_mcp_servers),
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = { showAdd = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.mcp_add_server),
-                        )
-                    }
-                },
-            ) {
-                item(key = "servers") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            SmallTitle(stringResource(R.string.mcp_configured_servers, servers.size))
-                        }
-                        if (totalTools > 0) {
-                            GroupBatchTogglePill(
-                                allEnabled = allServersToolsEnabled,
-                                onToggleAll = onToggleAllServersTools,
-                            )
-                        }
-                    }
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        if (servers.isEmpty()) {
-                            ListEmptyState(
-                                title = stringResource(R.string.mcp_empty_title),
-                                summary = stringResource(R.string.mcp_empty_summary),
-                                icon = Icons.Rounded.Hub,
-                                action = {
-                                    TextButton(
-                                        text = stringResource(R.string.mcp_add_server),
-                                        onClick = { showAdd = true },
-                                    )
-                                },
-                            )
-                        } else {
-                            servers.forEach { server ->
-                                val transportBadge = if (server.isStdio) "STDIO" else "HTTP"
-                                ArrowPreference(
-                                    title = server.name,
-                                    summary = stringResource(
-                                        R.string.mcp_server_row_summary_with_transport,
-                                        server.activeTools.size,
-                                        server.tools.size,
-                                        transportBadge,
-                                    ),
-                                    onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            WindowDialog(
+    ScaffoldPage(
+        title = stringResource(R.string.route_mcp_servers),
+        onBack = onBack,
+        actions = {
+            TopBarActionButton(
+                icon = MiuixIcons.Glass.Add,
+                contentDescription = stringResource(R.string.mcp_add_server),
+                onClick = { showAdd = true },
+            )
+        },
+        overlay = {
+            GlassDialog(
                 show = showAdd,
+                backdrop = currentGlassOverlayBackdrop(),
                 title = stringResource(R.string.mcp_add_server),
-                onDismissRequest = {
-                    if (!working) {
-                        showAdd = false
-                        resetDialogState()
-                    }
-                },
+                onDismissRequest = { if (!working) showAdd = false },
             ) {
-                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
@@ -697,7 +410,7 @@ internal fun McpServersScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            EtaChoiceChip(
+                            ChoiceChip(
                                 text = stringResource(R.string.mcp_transport_http),
                                 selected = addMode == AddMcpMode.HTTP,
                                 enabled = !working,
@@ -706,7 +419,7 @@ internal fun McpServersScreen(
                                     error = null
                                 },
                             )
-                            EtaChoiceChip(
+                            ChoiceChip(
                                 text = stringResource(R.string.mcp_transport_stdio),
                                 selected = addMode == AddMcpMode.STDIO,
                                 enabled = !working,
@@ -715,7 +428,7 @@ internal fun McpServersScreen(
                                     error = null
                                 },
                             )
-                            EtaChoiceChip(
+                            ChoiceChip(
                                 text = stringResource(R.string.mcp_mode_json_import),
                                 selected = addMode == AddMcpMode.JSON_IMPORT,
                                 enabled = !working,
@@ -728,57 +441,50 @@ internal fun McpServersScreen(
 
                         when (addMode) {
                             AddMcpMode.HTTP -> {
-                                TextField(
-                                    value = name,
-                                    onValueChange = { name = it },
+                                GlassTextField(
+                                    state = nameState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.mcp_server_name),
-                                    singleLine = true,
                                     enabled = !working,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                TextField(
-                                    value = url,
-                                    onValueChange = { url = it },
+                                GlassTextField(
+                                    state = urlState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.mcp_server_url),
-                                    singleLine = true,
                                     enabled = !working,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                TextField(
-                                    value = token,
-                                    onValueChange = { token = it },
+                                SecureTextField(
+                                    state = tokenState,
                                     label = stringResource(R.string.mcp_bearer_optional),
-                                    singleLine = true,
+                                    colors = glassOverlayTextFieldColors(),
                                     enabled = !working,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    visible = false,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
 
                             AddMcpMode.STDIO -> {
-                                TextField(
-                                    value = name,
-                                    onValueChange = { name = it },
+                                GlassTextField(
+                                    state = nameState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.mcp_server_name),
-                                    singleLine = true,
                                     enabled = !working,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                TextField(
-                                    value = command,
-                                    onValueChange = { command = it },
+                                GlassTextField(
+                                    state = commandState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.mcp_stdio_command),
-                                    singleLine = true,
                                     enabled = !working,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                TextField(
-                                    value = argsText,
-                                    onValueChange = { argsText = it },
+                                GlassTextField(
+                                    state = argsState,
+                                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
                                     label = stringResource(R.string.mcp_stdio_args),
-                                    singleLine = false,
                                     enabled = !working,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -792,32 +498,29 @@ internal fun McpServersScreen(
                                     enabled = !working,
                                     onSelect = { stdioEnvironment = it },
                                 )
-                                TextField(
-                                    value = cwd,
-                                    onValueChange = { cwd = it },
+                                GlassTextField(
+                                    state = cwdState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.mcp_stdio_cwd),
-                                    singleLine = true,
                                     enabled = !working,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                TextField(
-                                    value = envText,
-                                    onValueChange = { envText = it },
+                                GlassTextField(
+                                    state = envState,
+                                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                                     label = stringResource(R.string.mcp_stdio_env),
-                                    singleLine = false,
                                     enabled = !working,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
 
                             AddMcpMode.JSON_IMPORT -> {
-                                TextField(
-                                    value = jsonInput,
-                                    onValueChange = { jsonInput = it },
+                                GlassTextField(
+                                    state = jsonState,
+                                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 5, maxHeightInLines = 10),
                                     label = stringResource(R.string.mcp_json_input_label),
-                                    singleLine = false,
                                     enabled = !working,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                                 Text(
                                     text = stringResource(R.string.mcp_stdio_env_label),
@@ -840,7 +543,7 @@ internal fun McpServersScreen(
                             )
                         }
                     }
-                    MiuixDialogActions(
+                    DialogActions(
                         modifier = Modifier.padding(top = 16.dp),
                         confirmText = if (working) {
                             stringResource(R.string.mcp_connecting)
@@ -848,12 +551,66 @@ internal fun McpServersScreen(
                             stringResource(R.string.mcp_add_server)
                         },
                         confirmEnabled = !working,
-                        onCancel = {
-                            showAdd = false
-                            resetDialogState()
-                        },
+                        onCancel = { if (!working) showAdd = false },
                         onConfirm = onConfirmAdd,
                     )
+                }
+            }
+        },
+    ) {
+        item(key = "servers") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SmallTitle(stringResource(R.string.mcp_configured_servers, servers.size))
+                }
+                if (totalTools > 0) {
+                    GroupBatchTogglePill(
+                        allEnabled = allServersToolsEnabled,
+                        onToggleAll = onToggleAllServersTools,
+                    )
+                }
+            }
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                if (servers.isEmpty()) {
+                    ListEmptyState(
+                        title = stringResource(R.string.mcp_empty_title),
+                        summary = stringResource(R.string.mcp_empty_summary),
+                        icon = Icons.Rounded.Hub,
+                        action = {
+                            TextButton(
+                                text = stringResource(R.string.mcp_add_server),
+                                onClick = { showAdd = true },
+                            )
+                        },
+                    )
+                } else {
+                    servers.forEach { server ->
+                        val transportBadge = if (server.isStdio) "STDIO" else "HTTP"
+                        val summaryRes = if (server.toolsTruncationReason != null) {
+                            R.string.mcp_server_row_summary_with_transport_truncated
+                        } else {
+                            R.string.mcp_server_row_summary_with_transport
+                        }
+                        ArrowPreference(
+                            title = server.name,
+                            summary = stringResource(
+                                summaryRes,
+                                server.activeTools.size,
+                                server.tools.size,
+                                transportBadge,
+                            ),
+                            onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
+                        )
+                    }
                 }
             }
         }
@@ -868,19 +625,19 @@ internal fun McpServerDetailScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val servers by McpServerRepository.serversFlow().collectAsState(initial = emptyList())
+    val servers by McpServerRepository.serversFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     val server = servers.firstOrNull { it.id == serverId }
     var working by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
-    var token by remember { mutableStateOf("") }
+    val tokenState = remember { TextFieldState() }
     var showEditStdio by remember { mutableStateOf(false) }
-    var editCommand by remember { mutableStateOf("") }
-    var editArgs by remember { mutableStateOf("") }
-    var editCwd by remember { mutableStateOf("") }
+    val editCommandState = remember { TextFieldState() }
+    val editArgsState = remember { TextFieldState() }
+    val editCwdState = remember { TextFieldState() }
     var editStdioEnv by remember { mutableStateOf(McpStdioEnvironment.LINUX) }
     var showEditEnv by remember { mutableStateOf(false) }
-    var editEnvText by remember { mutableStateOf("") }
+    val editEnvState = remember { TextFieldState() }
     var editError by remember { mutableStateOf<String?>(null) }
 
     var optimisticServerEnabled by remember(server?.id, server?.enabled) {
@@ -969,7 +726,14 @@ internal fun McpServerDetailScreen(
             Toast.makeText(
                 context,
                 result.fold(
-                    onSuccess = { resources.getString(R.string.mcp_refreshed, it.tools.size) },
+                    onSuccess = {
+                        val messageRes = if (it.toolsTruncationReason != null) {
+                            R.string.mcp_refreshed_truncated
+                        } else {
+                            R.string.mcp_refreshed
+                        }
+                        resources.getString(messageRes, it.tools.size)
+                    },
                     onFailure = { it.message ?: resources.getString(R.string.mcp_refresh_failed) },
                 ),
                 Toast.LENGTH_SHORT,
@@ -977,34 +741,57 @@ internal fun McpServerDetailScreen(
         }
     }
 
+    val saveToken: () -> Unit = {
+        server?.let { current ->
+            val token = tokenState.text.toString()
+            scope.launch(Dispatchers.IO) {
+                McpServerRepository.update(
+                    current.copy(
+                        authorizationType = if (token.isBlank()) {
+                            McpAuthorizationType.NONE
+                        } else {
+                            McpAuthorizationType.BEARER
+                        },
+                    ),
+                    bearerToken = token,
+                )
+            }
+            tokenState.clearText()
+            showToken = false
+        }
+    }
+
     val onSaveStdio: () -> Unit = {
-        val cmdResult = runCatching { McpStdioClient.validateStdioCommand(editCommand) }
+        val cmdResult = runCatching { McpStdioClient.validateStdioCommand(editCommandState.text.toString()) }
         if (cmdResult.isFailure) {
             editError = cmdResult.exceptionOrNull()?.message
         } else {
             server?.let { current ->
-                val parsedArgs = if (editArgs.isBlank()) {
+                val argsRaw = editArgsState.text.toString()
+                val parsedArgs = if (argsRaw.isBlank()) {
                     emptyList()
                 } else {
-                    McpStdioClient.splitCommandLineArgs(editArgs)
+                    McpStdioClient.splitCommandLineArgs(argsRaw)
                 }
+                val updatedCwd = editCwdState.text.toString().trim()
                 scope.launch(Dispatchers.IO) {
                     McpServerRepository.update(
                         current.copy(
                             command = cmdResult.getOrThrow(),
                             args = parsedArgs,
                             stdioEnvironment = editStdioEnv,
-                            cwd = editCwd.trim(),
+                            cwd = updatedCwd,
                         ),
                     )
                 }
+                editError = null
                 showEditStdio = false
             }
         }
     }
 
     val onSaveEnv: () -> Unit = {
-        val envResult = runCatching { McpConfigJsonParser.parseEnvLines(editEnvText) }
+        val envResult = runCatching { McpConfigJsonParser.parseEnvLines(editEnvState.text.toString()) }
         if (envResult.isFailure) {
             editError = envResult.exceptionOrNull()?.message
         } else {
@@ -1016,512 +803,100 @@ internal fun McpServerDetailScreen(
                         envVars = envMap,
                     )
                 }
+                editError = null
                 showEditEnv = false
             }
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val dialogColors = CouiDialogDefaults.themeColors()
-            CouiLazyScaffoldPage(
-                title = server?.name ?: stringResource(R.string.route_mcp_server_detail),
-                onBack = onBack,
-                actions = {
-                    CouiTopAppBarIconButton(
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = stringResource(R.string.mcp_refresh_tools),
-                        enabled = server != null && !working,
-                        onClick = onRefresh,
-                    )
-                },
-            ) {
-                if (server == null) {
-                    item(key = "missing") {
-                        ListEmptyState(title = stringResource(R.string.mcp_server_missing))
-                    }
-                    return@CouiLazyScaffoldPage
-                }
-                item(key = "server-settings") {
-                    Group(title = stringResource(R.string.mcp_server_settings)) {
-                        CouiSwitchPreference(
-                            title = stringResource(R.string.mcp_enable_server),
-                            summary = server.endpointSummary,
-                            checked = optimisticServerEnabled,
-                            onCheckedChange = onToggleServerEnabled,
-                        )
-                        if (server.isStdio) {
-                            Divider()
-                            CouiPreference(
-                                title = stringResource(R.string.mcp_edit_stdio_config),
-                                summary = stdioEnvironmentSummary(server.stdioEnvironment),
-                                onClick = {
-                                    editCommand = server.command
-                                    editArgs = server.args.joinToString(" ")
-                                    editCwd = server.cwd
-                                    editStdioEnv = server.stdioEnvironment
-                                    editError = null
-                                    showEditStdio = true
-                                },
-                            )
-                            Divider()
-                            CouiPreference(
-                                title = stringResource(R.string.mcp_update_env_vars),
-                                summary = stringResource(
-                                    if (server.hasEnvVars) {
-                                        R.string.mcp_env_vars_configured
-                                    } else {
-                                        R.string.mcp_no_env_vars
-                                    },
-                                ),
-                                onClick = {
-                                    scope.launch {
-                                        val loaded = withContext(Dispatchers.IO) {
-                                            McpServerRepository.envVars(server.id)
-                                        }
-                                        editEnvText = McpConfigJsonParser.formatEnvLines(loaded)
-                                        editError = null
-                                        showEditEnv = true
-                                    }
-                                },
-                            )
-                        } else {
-                            Divider()
-                            CouiPreference(
-                                title = stringResource(R.string.mcp_update_token),
-                                summary = stringResource(
-                                    if (server.authorizationType == McpAuthorizationType.BEARER) {
-                                        R.string.mcp_token_configured
-                                    } else {
-                                        R.string.mcp_no_authentication
-                                    },
-                                ),
-                                onClick = { showToken = true },
-                            )
-                        }
-                    }
-                }
-
-                val enabledCount = server.tools.count { it.name in optimisticEnabledTools }
-                val allEnabled = server.tools.isNotEmpty() && enabledCount == server.tools.size
-                item(key = "tools-header") {
-                    CouiSectionTitle(
-                        text = "${stringResource(R.string.mcp_tools_count, server.tools.size)} · 已启用 $enabledCount",
-                        trailing = {
-                            if (server.tools.isNotEmpty()) {
-                                GroupBatchTogglePill(
-                                    allEnabled = allEnabled,
-                                    onToggleAll = { onToggleAllTools(!allEnabled) },
-                                )
-                            }
-                        },
-                    )
-                }
-
-                if (server.tools.isEmpty()) {
-                    item(key = "tools-empty") {
-                        Group {
-                            ListEmptyState(
-                                title = stringResource(R.string.mcp_no_tools),
-                                summary = stringResource(R.string.mcp_refresh_tools_hint),
-                                icon = Icons.Rounded.Refresh,
-                            )
-                        }
-                    }
-                } else {
-                    itemsIndexed(
-                        items = server.tools,
-                        key = { _, tool -> "mcp-tool-${tool.name}" },
-                    ) { index, tool ->
-                        EtaPreferenceGroupItem(
-                            isFirst = index == 0,
-                            isLast = index == server.tools.lastIndex,
-                        ) {
-                            McpToolSwitchRow(
-                                tool = tool,
-                                checked = tool.name in optimisticEnabledTools,
-                                onCheckedChange = { enabled -> onToggleTool(tool, enabled) },
-                            )
-                        }
-                    }
-                }
-
-                item(key = "delete-server") {
-                    Group {
-                        CouiPreference(
-                            title = stringResource(R.string.mcp_delete_server),
-                            titleColor = dialogColors.destructive,
-                            summary = stringResource(R.string.mcp_delete_server_summary),
-                            showChevron = false,
-                            onClick = { showDelete = true },
-                        )
-                    }
-                }
-            }
-
-            CouiInputDialog(
-                visible = showToken,
-                title = stringResource(R.string.mcp_update_token),
-                message = stringResource(R.string.mcp_update_token_summary),
-                value = token,
-                onValueChange = { token = it },
-                placeholder = stringResource(R.string.mcp_bearer_token),
-                confirmText = stringResource(R.string.action_save),
-                onConfirm = {
-                    server?.let { current ->
-                        scope.launch(Dispatchers.IO) {
-                            McpServerRepository.update(
-                                current.copy(
-                                    authorizationType = if (token.isBlank()) {
-                                        McpAuthorizationType.NONE
-                                    } else {
-                                        McpAuthorizationType.BEARER
-                                    },
-                                ),
-                                bearerToken = token,
-                            )
-                        }
-                        token = ""
-                        showToken = false
-                    }
-                },
-                onDismissRequest = { showToken = false },
+    ScaffoldPage(
+        title = server?.name ?: stringResource(R.string.route_mcp_server_detail),
+        onBack = onBack,
+        actions = {
+            TopBarActionButton(
+                icon = MiuixIcons.Glass.Refresh,
+                contentDescription = stringResource(R.string.mcp_refresh_tools),
+                enabled = server != null && !working,
+                onClick = onRefresh,
             )
-
-            CouiConfirmDialog(
-                visible = showEditStdio,
-                title = stringResource(R.string.mcp_edit_stdio_config),
-                message = null,
-                confirmText = stringResource(R.string.action_save),
-                onConfirm = onSaveStdio,
-                onDismissRequest = { showEditStdio = false },
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    CouiTextField(
-                        value = editCommand,
-                        onValueChange = { editCommand = it },
-                        label = stringResource(R.string.mcp_stdio_command),
-                        singleLine = true,
-                    )
-                    CouiTextField(
-                        value = editArgs,
-                        onValueChange = { editArgs = it },
-                        label = stringResource(R.string.mcp_stdio_args),
-                        singleLine = false,
-                    )
-                    Text(
-                        text = stringResource(R.string.mcp_stdio_env_label),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    StdioEnvironmentSelector(
-                        selected = editStdioEnv,
-                        enabled = true,
-                        onSelect = { editStdioEnv = it },
-                    )
-                    CouiTextField(
-                        value = editCwd,
-                        onValueChange = { editCwd = it },
-                        label = stringResource(R.string.mcp_stdio_cwd),
-                        singleLine = true,
-                    )
-                    editError?.let {
-                        Text(
-                            text = it,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-
-            CouiConfirmDialog(
-                visible = showEditEnv,
-                title = stringResource(R.string.mcp_update_env_vars),
-                message = stringResource(R.string.mcp_update_env_vars_summary),
-                confirmText = stringResource(R.string.action_save),
-                onConfirm = onSaveEnv,
-                onDismissRequest = { showEditEnv = false },
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    CouiTextField(
-                        value = editEnvText,
-                        onValueChange = { editEnvText = it },
-                        label = stringResource(R.string.mcp_stdio_env),
-                        singleLine = false,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-                    )
-                    editError?.let {
-                        Text(
-                            text = it,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-
-            CouiConfirmDialog(
-                visible = showDelete,
-                title = stringResource(R.string.mcp_delete_server),
-                message = stringResource(R.string.mcp_delete_confirm, server?.name.orEmpty()),
-                confirmText = stringResource(R.string.ui_delete_3755f5),
-                destructive = true,
-                onConfirm = {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { McpServerRepository.delete(serverId) }
-                        onBack()
-                    }
-                },
-                onDismissRequest = { showDelete = false },
-            )
-        }
-
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = server?.name ?: stringResource(R.string.route_mcp_server_detail),
-                onBack = onBack,
-                actions = {
-                    IconButton(
-                        enabled = server != null && !working,
-                        onClick = onRefresh,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.mcp_refresh_tools),
-                        )
-                    }
-                },
-            ) {
-                if (server == null) {
-                    item(key = "missing") {
-                        ListEmptyState(title = stringResource(R.string.mcp_server_missing))
-                    }
-                    return@MiuixScaffoldPage
-                }
-                item(key = "server-settings") {
-                    SmallTitle(stringResource(R.string.mcp_server_settings))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        SwitchPreference(
-                            title = stringResource(R.string.mcp_enable_server),
-                            summary = server.endpointSummary,
-                            checked = optimisticServerEnabled,
-                            onCheckedChange = onToggleServerEnabled,
-                        )
-                        if (server.isStdio) {
-                            ArrowPreference(
-                                title = stringResource(R.string.mcp_edit_stdio_config),
-                                summary = stdioEnvironmentSummary(server.stdioEnvironment),
-                                onClick = {
-                                    editCommand = server.command
-                                    editArgs = server.args.joinToString(" ")
-                                    editCwd = server.cwd
-                                    editStdioEnv = server.stdioEnvironment
-                                    editError = null
-                                    showEditStdio = true
-                                },
-                            )
-                            ArrowPreference(
-                                title = stringResource(R.string.mcp_update_env_vars),
-                                summary = stringResource(
-                                    if (server.hasEnvVars) {
-                                        R.string.mcp_env_vars_configured
-                                    } else {
-                                        R.string.mcp_no_env_vars
-                                    },
-                                ),
-                                onClick = {
-                                    scope.launch {
-                                        val loaded = withContext(Dispatchers.IO) {
-                                            McpServerRepository.envVars(server.id)
-                                        }
-                                        editEnvText = McpConfigJsonParser.formatEnvLines(loaded)
-                                        editError = null
-                                        showEditEnv = true
-                                    }
-                                },
-                            )
-                        } else {
-                            ArrowPreference(
-                                title = stringResource(R.string.mcp_update_token),
-                                summary = stringResource(
-                                    if (server.authorizationType == McpAuthorizationType.BEARER) {
-                                        R.string.mcp_token_configured
-                                    } else {
-                                        R.string.mcp_no_authentication
-                                    },
-                                ),
-                                onClick = { showToken = true },
-                            )
-                        }
-                    }
-                }
-
-                val enabledCount = server.tools.count { it.name in optimisticEnabledTools }
-                val allEnabled = server.tools.isNotEmpty() && enabledCount == server.tools.size
-                item(key = "tools-header") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            SmallTitle("${stringResource(R.string.mcp_tools_count, server.tools.size)} · 已启用 $enabledCount")
-                        }
-                        if (server.tools.isNotEmpty()) {
-                            GroupBatchTogglePill(
-                                allEnabled = allEnabled,
-                                onToggleAll = { onToggleAllTools(!allEnabled) },
-                            )
-                        }
-                    }
-                }
-
-                if (server.tools.isEmpty()) {
-                    item(key = "tools-empty") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ListEmptyState(
-                                title = stringResource(R.string.mcp_no_tools),
-                                summary = stringResource(R.string.mcp_refresh_tools_hint),
-                                icon = Icons.Rounded.Refresh,
-                            )
-                        }
-                    }
-                } else {
-                    itemsIndexed(
-                        items = server.tools,
-                        key = { _, tool -> "mcp-tool-${tool.name}" },
-                    ) { index, tool ->
-                        EtaPreferenceGroupItem(
-                            isFirst = index == 0,
-                            isLast = index == server.tools.lastIndex,
-                        ) {
-                            McpToolSwitchRow(
-                                tool = tool,
-                                checked = tool.name in optimisticEnabledTools,
-                                onCheckedChange = { enabled -> onToggleTool(tool, enabled) },
-                            )
-                        }
-                    }
-                }
-
-                item(key = "delete") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 4.dp, bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.mcp_delete_server),
-                            titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
-                            summary = stringResource(R.string.mcp_delete_server_summary),
-                            onClick = { showDelete = true },
-                        )
-                    }
-                }
-            }
-
-            WindowDialog(
+        },
+        overlay = {
+            val overlayBackdrop = currentGlassOverlayBackdrop()
+            GlassDialog(
                 show = showToken,
+                backdrop = overlayBackdrop,
                 title = stringResource(R.string.mcp_update_token),
                 summary = stringResource(R.string.mcp_update_token_summary),
                 onDismissRequest = { showToken = false },
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TextField(
-                        value = token,
-                        onValueChange = { token = it },
+                    SecureTextField(
+                        state = tokenState,
                         label = stringResource(R.string.mcp_bearer_token),
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = glassOverlayTextFieldColors(),
+                        visible = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    MiuixDialogActions(
+                    DialogActions(
                         confirmText = stringResource(R.string.action_save),
                         onCancel = { showToken = false },
-                        onConfirm = {
-                            server?.let { current ->
-                                scope.launch(Dispatchers.IO) {
-                                    McpServerRepository.update(
-                                        current.copy(
-                                            authorizationType = if (token.isBlank()) {
-                                                McpAuthorizationType.NONE
-                                            } else {
-                                                McpAuthorizationType.BEARER
-                                            },
-                                        ),
-                                        bearerToken = token,
-                                    )
-                                }
-                                token = ""
-                                showToken = false
-                            }
-                        },
+                        onConfirm = saveToken,
                     )
                 }
             }
 
-            WindowDialog(
+            GlassDialog(
                 show = showEditStdio,
+                backdrop = overlayBackdrop,
                 title = stringResource(R.string.mcp_edit_stdio_config),
                 onDismissRequest = { showEditStdio = false },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextField(
-                        value = editCommand,
-                        onValueChange = { editCommand = it },
-                        label = stringResource(R.string.mcp_stdio_command),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextField(
-                        value = editArgs,
-                        onValueChange = { editArgs = it },
-                        label = stringResource(R.string.mcp_stdio_args),
-                        singleLine = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = stringResource(R.string.mcp_stdio_env_label),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    StdioEnvironmentSelector(
-                        selected = editStdioEnv,
-                        enabled = true,
-                        onSelect = { editStdioEnv = it },
-                    )
-                    TextField(
-                        value = editCwd,
-                        onValueChange = { editCwd = it },
-                        label = stringResource(R.string.mcp_stdio_cwd),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    editError?.let {
-                        Text(
-                            text = it,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        GlassTextField(
+                            state = editCommandState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            label = stringResource(R.string.mcp_stdio_command),
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                        GlassTextField(
+                            state = editArgsState,
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
+                            label = stringResource(R.string.mcp_stdio_args),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = stringResource(R.string.mcp_stdio_env_label),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        StdioEnvironmentSelector(
+                            selected = editStdioEnv,
+                            enabled = true,
+                            onSelect = { editStdioEnv = it },
+                        )
+                        GlassTextField(
+                            state = editCwdState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            label = stringResource(R.string.mcp_stdio_cwd),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        editError?.let {
+                            Text(
+                                text = it,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.error,
+                            )
+                        }
                     }
-                    MiuixDialogActions(
+                    DialogActions(
+                        modifier = Modifier.padding(top = 16.dp),
                         confirmText = stringResource(R.string.action_save),
                         onCancel = { showEditStdio = false },
                         onConfirm = onSaveStdio,
@@ -1529,19 +904,19 @@ internal fun McpServerDetailScreen(
                 }
             }
 
-            WindowDialog(
+            GlassDialog(
                 show = showEditEnv,
+                backdrop = overlayBackdrop,
                 title = stringResource(R.string.mcp_update_env_vars),
                 summary = stringResource(R.string.mcp_update_env_vars_summary),
                 onDismissRequest = { showEditEnv = false },
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextField(
-                        value = editEnvText,
-                        onValueChange = { editEnvText = it },
+                    GlassTextField(
+                        state = editEnvState,
+                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4, maxHeightInLines = 8),
                         label = stringResource(R.string.mcp_stdio_env),
-                        singleLine = false,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     editError?.let {
                         Text(
@@ -1550,7 +925,7 @@ internal fun McpServerDetailScreen(
                             color = MiuixTheme.colorScheme.error,
                         )
                     }
-                    MiuixDialogActions(
+                    DialogActions(
                         confirmText = stringResource(R.string.action_save),
                         onCancel = { showEditEnv = false },
                         onConfirm = onSaveEnv,
@@ -1558,13 +933,14 @@ internal fun McpServerDetailScreen(
                 }
             }
 
-            WindowDialog(
+            GlassDialog(
                 show = showDelete,
+                backdrop = overlayBackdrop,
                 title = stringResource(R.string.mcp_delete_server),
                 summary = stringResource(R.string.mcp_delete_confirm, server?.name.orEmpty()),
                 onDismissRequest = { showDelete = false },
             ) {
-                MiuixDialogActions(
+                DialogActions(
                     confirmText = stringResource(R.string.ui_delete_3755f5),
                     destructive = true,
                     onCancel = { showDelete = false },
@@ -1574,6 +950,166 @@ internal fun McpServerDetailScreen(
                             onBack()
                         }
                     },
+                )
+            }
+        },
+    ) {
+        if (server == null) {
+            item(key = "missing") {
+                ListEmptyState(title = stringResource(R.string.mcp_server_missing))
+            }
+            return@ScaffoldPage
+        }
+        item(key = "server") {
+            SmallTitle(stringResource(R.string.mcp_server_settings))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                SwitchPreference(
+                    title = stringResource(R.string.mcp_enable_server),
+                    summary = server.endpointSummary,
+                    checked = optimisticServerEnabled,
+                    onCheckedChange = onToggleServerEnabled,
+                )
+                if (server.isStdio) {
+                    ArrowPreference(
+                        title = stringResource(R.string.mcp_edit_stdio_config),
+                        summary = stdioEnvironmentSummary(server.stdioEnvironment),
+                        onClick = {
+                            editCommandState.setTextAndPlaceCursorAtEnd(server.command)
+                            editArgsState.setTextAndPlaceCursorAtEnd(server.args.joinToString(" "))
+                            editCwdState.setTextAndPlaceCursorAtEnd(server.cwd)
+                            editStdioEnv = server.stdioEnvironment
+                            editError = null
+                            showEditStdio = true
+                        },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.mcp_update_env_vars),
+                        summary = stringResource(
+                            if (server.hasEnvVars) {
+                                R.string.mcp_env_vars_configured
+                            } else {
+                                R.string.mcp_no_env_vars
+                            },
+                        ),
+                        onClick = {
+                            scope.launch {
+                                val loaded = withContext(Dispatchers.IO) {
+                                    McpServerRepository.envVars(server.id)
+                                }
+                                editEnvState.setTextAndPlaceCursorAtEnd(
+                                    McpConfigJsonParser.formatEnvLines(loaded),
+                                )
+                                editError = null
+                                showEditEnv = true
+                            }
+                        },
+                    )
+                } else {
+                    ArrowPreference(
+                        title = stringResource(R.string.mcp_update_token),
+                        summary = stringResource(
+                            if (server.authorizationType == McpAuthorizationType.BEARER) {
+                                R.string.mcp_token_configured
+                            } else {
+                                R.string.mcp_no_authentication
+                            },
+                        ),
+                        onClick = { showToken = true },
+                    )
+                }
+            }
+        }
+
+        val enabledCount = server.tools.count { it.name in optimisticEnabledTools }
+        val allEnabled = server.tools.isNotEmpty() && enabledCount == server.tools.size
+        item(key = "tools-header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SmallTitle(
+                        stringResource(
+                            R.string.ui_misc_mcp_tools_enabled_header,
+                            stringResource(R.string.mcp_tools_count, server.tools.size),
+                            enabledCount,
+                        ),
+                    )
+                }
+                if (server.tools.isNotEmpty()) {
+                    GroupBatchTogglePill(
+                        allEnabled = allEnabled,
+                        onToggleAll = { onToggleAllTools(!allEnabled) },
+                    )
+                }
+            }
+        }
+
+        server.toolsTruncationReason?.let { reason ->
+            item(key = "tools-truncated") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    BasicComponent(
+                        title = stringResource(R.string.mcp_tools_truncated_title, server.tools.size),
+                        titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
+                        summary = stringResource(reason.summaryRes()),
+                    )
+                }
+            }
+        }
+
+        if (server.tools.isEmpty()) {
+            item(key = "tools-empty") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ListEmptyState(
+                        title = stringResource(R.string.mcp_no_tools),
+                        summary = stringResource(R.string.mcp_refresh_tools_hint),
+                        icon = Icons.Rounded.Refresh,
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = server.tools,
+                key = { _, tool -> "mcp-tool-${tool.name}" },
+            ) { index, tool ->
+                PreferenceGroupItem(
+                    isFirst = index == 0,
+                    isLast = index == server.tools.lastIndex,
+                ) {
+                    McpToolSwitchRow(
+                        tool = tool,
+                        checked = tool.name in optimisticEnabledTools,
+                        onCheckedChange = { enabled -> onToggleTool(tool, enabled) },
+                    )
+                }
+            }
+        }
+
+        item(key = "delete") {
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 4.dp, bottom = 12.dp),
+            ) {
+                BasicComponent(
+                    title = stringResource(R.string.mcp_delete_server),
+                    titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
+                    summary = stringResource(R.string.mcp_delete_server_summary),
+                    onClick = { showDelete = true },
                 )
             }
         }
@@ -1610,256 +1146,121 @@ private fun McpToolSwitchRow(
     var expanded by rememberSaveable(tool.name) { mutableStateOf(false) }
     val canExpand = rawDescription.isNotBlank() && (isinherentlyMultiLine || hasVisualOverflow || expanded)
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val dark = CouiTheme.isDark
-            val colors = CouiPageDefaults.themeColors(dark)
-            val view = LocalView.current
-            val headerInteraction = remember { MutableInteractionSource() }
-            var optimisticChecked by remember(checked) { mutableStateOf(checked) }
-            val commitToggle: (Boolean) -> Unit = { target ->
-                optimisticChecked = target
-                onCheckedChange(target)
-            }
-
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .animateContentSize()
-                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .toggleable(
-                            value = optimisticChecked,
-                            interactionSource = headerInteraction,
-                            indication = null,
-                            enabled = true,
-                            role = Role.Switch,
-                            onValueChange = { target ->
-                                view.performCouiHapticFeedback(CouiHapticFeedback.Switch, true)
-                                commitToggle(target)
-                            },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        CouiText(
-                            text = displayTitle,
-                            kind = CouiTextKind.ItemTitle,
-                            color = colors.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (showRawName) {
-                            CouiText(
-                                text = tool.name,
-                                kind = CouiTextKind.GroupFooter,
-                                color = colors.summary.copy(alpha = 0.75f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    CouiSwitch(
-                        checked = optimisticChecked,
-                        onCheckedChange = null,
-                        dark = dark,
-                        colors = CouiSwitchDefaults.colors(colors.accent, dark),
-                        enabled = true,
-                        interactionSource = headerInteraction,
-                        onDragCheckedChange = commitToggle,
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                if (!expanded) {
+    val headerInteraction = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize()
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = checked,
+                    interactionSource = headerInteraction,
+                    indication = null,
+                    enabled = true,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = displayTitle,
+                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (showRawName) {
                     Text(
-                        text = collapsedPreview,
-                        style = MiuixTheme.textStyles.body2,
-                        color = colors.summary,
-                        maxLines = 2,
+                        text = tool.name,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.78f),
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { result ->
-                            if (result.hasVisualOverflow != hasVisualOverflow) {
-                                hasVisualOverflow = result.hasVisualOverflow
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (canExpand) {
-                                    Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) { expanded = true }
-                                } else {
-                                    Modifier
-                                },
-                            ),
                     )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.title.copy(alpha = 0.04f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        StaticMarkdown(
-                            content = rawDescription,
-                            tone = MarkdownTone.Thinking,
-                        )
-                    }
                 }
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            )
+        }
 
-                if (canExpand) {
-                    Row(
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(role = Role.Button) { expanded = !expanded }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        CouiText(
-                            text = if (expanded) "收起说明" else "展开说明",
-                            kind = CouiTextKind.GroupFooter,
-                            color = colors.accent,
-                        )
-                        CouiIcon(
-                            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = colors.accent,
-                        )
+        Spacer(Modifier.height(4.dp))
+
+        if (!expanded) {
+            Text(
+                text = collapsedPreview,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result ->
+                    if (result.hasVisualOverflow != hasVisualOverflow) {
+                        hasVisualOverflow = result.hasVisualOverflow
                     }
-                }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (canExpand) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { expanded = true }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                StaticMarkdown(
+                    content = rawDescription,
+                    tone = MarkdownTone.Thinking,
+                )
             }
         }
 
-        AppearanceUiStyle.MIUIX -> {
-            val headerInteraction = remember { MutableInteractionSource() }
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .animateContentSize()
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
+        if (canExpand) {
+            Row(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = checked,
-                            interactionSource = headerInteraction,
-                            indication = null,
-                            enabled = true,
-                            role = Role.Switch,
-                            onValueChange = onCheckedChange,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = displayTitle,
-                            fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (showRawName) {
-                            Text(
-                                text = tool.name,
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = checked,
-                        onCheckedChange = onCheckedChange,
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                if (!expanded) {
-                    Text(
-                        text = collapsedPreview,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { result ->
-                            if (result.hasVisualOverflow != hasVisualOverflow) {
-                                hasVisualOverflow = result.hasVisualOverflow
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (canExpand) {
-                                    Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) { expanded = true }
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        StaticMarkdown(
-                            content = rawDescription,
-                            tone = MarkdownTone.Thinking,
-                        )
-                    }
-                }
-
-                if (canExpand) {
-                    Row(
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(role = Role.Button) { expanded = !expanded }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = if (expanded) "收起说明" else "展开说明",
-                            style = MiuixTheme.textStyles.footnote1.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = MiuixTheme.colorScheme.primary,
-                        )
-                        Icon(
-                            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(
+                        if (expanded) R.string.ui_misc_collapse_description else R.string.ui_misc_expand_description,
+                    ),
+                    style = MiuixTheme.textStyles.footnote1.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = MiuixTheme.colorScheme.primary,
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = MiuixTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -1881,3 +1282,10 @@ internal fun collapseDescriptionPreview(raw: String): String =
         }
         .filter { it.isNotEmpty() }
         .joinToString(" · ")
+
+private fun McpDiscoveryTruncation.summaryRes(): Int = when (this) {
+    McpDiscoveryTruncation.TOOL_LIMIT -> R.string.mcp_tools_truncated_tool_limit
+    McpDiscoveryTruncation.PAGE_LIMIT -> R.string.mcp_tools_truncated_page_limit
+    McpDiscoveryTruncation.SIZE_LIMIT -> R.string.mcp_tools_truncated_size_limit
+    McpDiscoveryTruncation.CURSOR_LOOP -> R.string.mcp_tools_truncated_cursor_loop
+}

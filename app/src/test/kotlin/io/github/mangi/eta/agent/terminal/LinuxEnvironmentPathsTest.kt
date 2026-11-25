@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

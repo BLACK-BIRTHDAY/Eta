@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import io.github.mangi.eta.R
+import io.github.mangi.eta.core.AppStrings
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -27,14 +29,16 @@ internal class McpSecretStore(context: Context) {
     fun setBearerToken(serverId: String, token: String) {
         val normalized = token.trim()
         if (normalized.isBlank()) {
-            check(preferences.edit().remove(tokenKey(serverId)).commit()) { "MCP 凭据删除失败" }
+            check(preferences.edit().remove(tokenKey(serverId)).commit()) {
+                AppStrings.get(R.string.repo_err_mcp_secret_delete_failed, "MCP 凭据删除失败")
+            }
             return
         }
         check(
             preferences.edit()
                 .putString(tokenKey(serverId), encryptValue(normalized))
                 .commit()
-        ) { "MCP 凭据保存失败" }
+        ) { AppStrings.get(R.string.repo_err_mcp_secret_save_failed, "MCP 凭据保存失败") }
     }
 
     @Synchronized
@@ -78,7 +82,9 @@ internal class McpSecretStore(context: Context) {
                 .remove(tokenKey(serverId))
                 .remove(envKey(serverId))
                 .commit()
-        ) { "MCP 凭据删除失败" }
+        ) {
+            AppStrings.get(R.string.repo_err_mcp_secret_delete_failed, "MCP 凭据删除失败")
+        }
     }
 
     private fun cipher(): Cipher {

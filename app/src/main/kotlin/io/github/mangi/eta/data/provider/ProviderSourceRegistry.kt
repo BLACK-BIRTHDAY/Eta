@@ -52,9 +52,6 @@ internal object ProviderSourceRegistry {
         if (providerType == ProviderTypes.ANTHROPIC) {
             return ProviderSourceTypes.ANTHROPIC
         }
-        if (providerType == ProviderTypes.GEMINI) {
-            return ProviderSourceTypes.GEMINI
-        }
         return ProviderSourceTypes.CUSTOM
     }
 
@@ -64,7 +61,6 @@ internal object ProviderSourceRegistry {
             BuiltinProviders.XAI_ID -> ProviderSourceTypes.XAI
             BuiltinProviders.GEMINI_ID -> ProviderSourceTypes.GEMINI
             BuiltinProviders.ANTHROPIC_ID -> ProviderSourceTypes.ANTHROPIC
-            BuiltinProviders.GEMINI_ID -> ProviderSourceTypes.GEMINI
             BuiltinProviders.BAILIAN_ID -> ProviderSourceTypes.BAILIAN
             BuiltinProviders.DEEPSEEK_ID -> ProviderSourceTypes.DEEPSEEK
             BuiltinProviders.KIMI_ID -> ProviderSourceTypes.MOONSHOT

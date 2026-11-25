@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.runtime
 
 import android.os.Handler
 import android.os.Looper
+import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 

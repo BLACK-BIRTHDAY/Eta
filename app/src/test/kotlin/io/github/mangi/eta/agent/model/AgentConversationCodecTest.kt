@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.model
 
-import io.github.mangi.eta.agent.media.GeneratedImageStore
-import io.github.mangi.eta.agent.runtime.AgentLegacyConversationProjection
+import io.github.mangi.eta.agent.media.InlineGeneratedMediaStore
+import io.github.mangi.eta.agent.runtime.archive.AgentLegacyConversationProjection
 import io.github.mangi.eta.ui.components.isChatVideoSource
 import java.io.File
 import java.nio.file.Files
@@ -13,6 +13,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.openai.ResponsesEphemeralState
 
 class AgentConversationCodecTest {
     @Test
@@ -214,10 +216,10 @@ class AgentConversationCodecTest {
             )
             val b64 = Base64.getEncoder().encodeToString(mp4Bytes)
 
-            val uri = GeneratedImageStore.persistBase64("video/mp4", b64, tempDir)
+            val uri = InlineGeneratedMediaStore.persistBase64("video/mp4", b64, tempDir)
             assertNotNull(uri)
             assertTrue("Expected vid-*.mp4 URI but got $uri", uri!!.contains("/vid-") && uri.endsWith(".mp4"))
-            assertTrue(GeneratedImageStore.isVideoMedia("video/mp4", uri))
+            assertTrue(InlineGeneratedMediaStore.isVideoMedia("video/mp4", uri))
             assertTrue(isChatVideoSource(uri))
             assertFalse(isChatVideoSource("file:///tmp/img-123.jpg"))
 
@@ -226,14 +228,14 @@ class AgentConversationCodecTest {
                 writeBytes(mp4Bytes)
             }
             val legacyMarkdown = "生成结果：\n\n![Generated Image](${legacyFile.toURI()})"
-            val migrated = GeneratedImageStore.migrateInlineDataUrlsToFiles(legacyMarkdown, tempDir)
+            val migrated = InlineGeneratedMediaStore.migrateInlineDataUrlsToFiles(legacyMarkdown, tempDir)
             assertTrue("Expected repaired vid-*.mp4 markdown: $migrated", migrated.contains("![Generated Video](") && migrated.contains("vid-40f45db38f5b809ba304af71.mp4)"))
             // Second pass (after rename) must also resolve to vid-*.mp4 idempotently
-            val migratedSecondPass = GeneratedImageStore.migrateInlineDataUrlsToFiles(legacyMarkdown, tempDir)
+            val migratedSecondPass = InlineGeneratedMediaStore.migrateInlineDataUrlsToFiles(legacyMarkdown, tempDir)
             assertEquals(migrated, migratedSecondPass)
 
             // Context sanitization turns video markdown into [Generated Video]
-            val sanitized = GeneratedImageStore.sanitizeMarkdownImagesForContext(migrated)
+            val sanitized = InlineGeneratedMediaStore.sanitizeMarkdownImagesForContext(migrated)
             assertTrue("Expected [Generated Video] placeholder: $sanitized", sanitized.contains("[Generated Video]"))
             assertFalse(sanitized.contains("file:"))
         } finally {

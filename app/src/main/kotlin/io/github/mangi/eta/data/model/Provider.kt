@@ -16,8 +16,22 @@ internal object OpenAiEndpointMode {
 }
 
 internal object GeminiEndpointMode {
+    const val AI_STUDIO = "ai_studio"
     const val GENERATE_CONTENT = "generate_content"
-    const val INTERACTIONS = "interactions"
+    const val VERTEX_AI = "vertex_ai"
+    const val INTERACTIONS = AI_STUDIO
+
+    fun normalize(value: String?): String = when (value?.trim()?.lowercase()) {
+        VERTEX_AI -> VERTEX_AI
+        GENERATE_CONTENT -> GENERATE_CONTENT
+        else -> AI_STUDIO
+    }
+
+    fun isVertexAi(value: String?): Boolean = normalize(value) == VERTEX_AI
+
+    fun isGenerateContent(value: String?): Boolean = normalize(value) == GENERATE_CONTENT
+
+    fun isAiStudioInteractions(value: String?): Boolean = normalize(value) == AI_STUDIO
 }
 
 internal object ProviderAuthModes {
@@ -125,12 +139,23 @@ data class GeminiProviderSetting(
     override val customHeaders: List<CustomHeader> = emptyList(),
     override val customBody: List<CustomBody> = emptyList(),
     override val createdAt: Long = System.currentTimeMillis(),
-    val endpointMode: String = GeminiEndpointMode.INTERACTIONS,
     override val hostedWebSearchEnabled: Boolean = false,
-    override val authMode: String = ProviderAuthModes.API_KEY,
+    val endpointMode: String = GeminiEndpointMode.AI_STUDIO,
+    val vertexProject: String = "",
+    val vertexLocation: String = DEFAULT_VERTEX_LOCATION,
 ) : ProviderSetting {
+    override val authMode: String get() = ProviderAuthModes.API_KEY
+
+    val isVertexAi: Boolean
+        get() = GeminiEndpointMode.isVertexAi(endpointMode)
+
+    val isGenerateContent: Boolean
+        get() = GeminiEndpointMode.isGenerateContent(endpointMode)
+
     companion object {
-        const val DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
+        const val DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+        const val DEFAULT_VERTEX_BASE_URL = "https://aiplatform.googleapis.com/v1beta1"
+        const val DEFAULT_VERTEX_LOCATION = "global"
     }
 }
 
@@ -166,7 +191,11 @@ internal val ProviderSetting.runtimeProviderType: String
 internal val ProviderSetting.typeLabel: String
     get() = when (this) {
         is AnthropicProviderSetting -> "Anthropic Messages"
-        is GeminiProviderSetting -> if (endpointMode == GeminiEndpointMode.INTERACTIONS) "Gemini Interactions" else "Google Gemini"
+        is GeminiProviderSetting -> when (GeminiEndpointMode.normalize(endpointMode)) {
+            GeminiEndpointMode.VERTEX_AI -> "Vertex AI"
+            GeminiEndpointMode.GENERATE_CONTENT -> "Google Gemini"
+            else -> "Gemini Interactions"
+        }
         is OpenAiCompatibleProviderSetting -> "OpenAI-compatible"
         is CustomProviderSetting -> "Custom OpenAI-compatible"
     }

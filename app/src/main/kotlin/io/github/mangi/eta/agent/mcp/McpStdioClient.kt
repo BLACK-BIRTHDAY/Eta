@@ -2,15 +2,16 @@ package io.github.mangi.eta.agent.mcp
 
 import android.content.Context
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
-import io.github.mangi.eta.agent.terminal.LinuxEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
-import io.github.mangi.eta.agent.terminal.SharedFolderMounts
 import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.agent.terminal.isLinux
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 import io.github.mangi.eta.agent.terminal.shellQuote
 import io.github.mangi.eta.agent.terminal.terminalEnvironment
+import io.github.mangi.eta.data.model.McpDiscoveryTruncation
 import io.github.mangi.eta.data.model.McpProtocolMode
 import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.model.McpStdioEnvironment
@@ -44,6 +45,7 @@ internal interface McpClient : AutoCloseable {
         val protocolVersion: String,
         val tools: List<McpToolDefinition>,
         val cacheTtlMs: Long?,
+        val truncation: McpDiscoveryTruncation? = null,
     )
 
     fun discoverTools(): Discovery

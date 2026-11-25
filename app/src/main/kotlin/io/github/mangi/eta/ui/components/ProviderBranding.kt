@@ -17,7 +17,6 @@ internal fun providerBrandLogoRes(sourceType: String): Int? =
         ProviderSourceTypes.XAI -> R.drawable.model_logo_grok
         ProviderSourceTypes.GEMINI -> R.drawable.model_logo_gemini
         ProviderSourceTypes.ANTHROPIC -> R.drawable.provider_logo_anthropic
-        ProviderSourceTypes.GEMINI -> R.drawable.model_logo_gemini
         ProviderSourceTypes.BAILIAN -> R.drawable.provider_logo_bailian
         ProviderSourceTypes.DEEPSEEK -> R.drawable.provider_logo_deepseek
         ProviderSourceTypes.MOONSHOT -> R.drawable.provider_logo_kimi

@@ -42,13 +42,16 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
     private var currentRunId: String? = null
     private var isPromoted = false
 
-    // 前后台感知状态
+    // 前后台感知与运行期退避状态
     @Volatile
     var isAppInForeground = false
         private set
     private var startedActivityCount = 0
     @Volatile
     private var isAssistantOverlayVisible = false
+    @Volatile
+    private var isRuntimeOverlaySuppressed = false
+    private val silentRunIds = mutableSetOf<String>()
 
     // 缓存最新进度，以便从前台切到后台时瞬间恢复流体云
     private var latestShortText = "🧠 构思"
@@ -78,10 +81,10 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
         }
     }
 
-    fun init(application: Application) {
-        appContext = application.applicationContext
-        application.registerActivityLifecycleCallbacks(this)
-        initChannel(application)
+    fun init(context: Context) {
+        appContext = context.applicationContext
+        (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(this)
+        initChannel(context)
     }
 
     fun setAssistantOverlayVisible(visible: Boolean) {
@@ -91,6 +94,23 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
             checkForegroundState(startedActivityCount > 0 || isAssistantOverlayVisible)
         }
     }
+
+    /**
+     * 运行期 GUI 悬浮胶囊 / 虚拟屏接管顶部视觉位或全量任务静默时退避，避免双胶囊冲突。
+     */
+    @Synchronized
+    fun setRuntimeOverlaySuppressed(suppressed: Boolean) {
+        if (isRuntimeOverlaySuppressed == suppressed) return
+        isRuntimeOverlaySuppressed = suppressed
+        if (suppressed) {
+            hideNotificationOnly()
+        } else if (!shouldSuppressLiveCapsule() && currentRunId != null) {
+            showNotification(latestShortText, latestDetailText, latestProgress)
+        }
+    }
+
+    private fun shouldSuppressLiveCapsule(): Boolean =
+        isAppInForeground || isRuntimeOverlaySuppressed
 
     fun initChannel(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -135,8 +155,8 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
             // 用户回到前台看着对话框：立即撤销通知栏与胶囊，保持前台视觉纯净
             hideNotificationOnly()
         } else {
-            // 用户切到后台（桌面、其他应用、锁屏）：若当前有运行任务，立即升起流体云胶囊
-            if (currentRunId != null) {
+            // 用户切到后台（桌面、其他应用、锁屏）：若当前有非静默运行任务且未被 GUI 悬浮窗退避，立即升起流体云胶囊
+            if (!shouldSuppressLiveCapsule() && currentRunId != null) {
                 showNotification(latestShortText, latestDetailText, latestProgress)
             }
         }
@@ -146,7 +166,17 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
      * 在前台服务启动时注册任务
      */
     @Synchronized
-    fun start(service: Service, runId: String, initialPrompt: String) {
+    fun start(
+        service: Service,
+        runId: String,
+        initialPrompt: String,
+        suppressLiveUpdate: Boolean = false,
+    ) {
+        if (suppressLiveUpdate) {
+            silentRunIds.add(runId)
+            return
+        }
+        silentRunIds.remove(runId)
         boundService = service
         currentRunId = runId
         mainHandler.removeCallbacks(demoteCapsuleRunnable)
@@ -156,11 +186,11 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
         latestDetailText = initialPrompt.ifBlank { "正在执行任务..." }
         latestProgress = null
 
-        // 仅在用户处于后台时才挂载流体云通知；若用户正在看对话框，保持完全静默
-        if (!isAppInForeground) {
+        // 仅在用户处于后台且未被 GUI 浮窗退避时才挂载流体云通知；若用户正在看对话框，保持完全静默
+        if (!shouldSuppressLiveCapsule()) {
             showNotification(latestShortText, latestDetailText, latestProgress)
         } else {
-            AndroidAgentLogger.debug { "EtaLiveUpdateManager: App in foreground, suppressing live notification" }
+            AndroidAgentLogger.debug { "EtaLiveUpdateManager: Foreground or overlay active, suppressing live notification" }
         }
     }
 
@@ -169,14 +199,15 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
      */
     @Synchronized
     fun update(runId: String, shortText: String, detailText: String, progress: Int? = null) {
+        if (runId in silentRunIds) return
         val activeRunId = currentRunId ?: return
         if (activeRunId != runId) return
         latestShortText = shortText
         latestDetailText = detailText
         latestProgress = progress
 
-        // 若用户在前台看着对话框，绝不发送通知打扰
-        if (isAppInForeground) return
+        // 若用户在前台看着对话框或处于 GUI 浮窗退避期，绝不发送通知打扰
+        if (shouldSuppressLiveCapsule()) return
 
         showNotification(shortText, detailText, progress)
     }
@@ -186,6 +217,7 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
      */
     @Synchronized
     fun finish(runId: String, success: Boolean, summary: String) {
+        if (silentRunIds.remove(runId)) return
         val isCurrent = currentRunId == runId
         if (isCurrent) {
             currentRunId = null
@@ -201,12 +233,7 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
         // 任务已终态，解绑前台服务附着（STOP_FOREGROUND_DETACH），保留通知供用户查看
         if (service != null && isPromoted) {
             runCatching {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    service.stopForeground(Service.STOP_FOREGROUND_DETACH)
-                } else {
-                    @Suppress("DEPRECATION")
-                    service.stopForeground(false)
-                }
+                service.stopForeground(Service.STOP_FOREGROUND_DETACH)
             }
             isPromoted = false
         }
@@ -230,7 +257,7 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
         }
 
         // 2. 若用户在后台且属于当前激活的胶囊任务，以 Promoted 状态展示胶囊 5 秒完成态动画，随后收回胶囊，保留通知栏普通通知
-        if (!isAppInForeground && isCurrent) {
+        if (!shouldSuppressLiveCapsule() && isCurrent) {
             lastFinishedRunId = runId
             lastFinishedShortText = shortText
             lastFinishedDetailText = detail
@@ -260,15 +287,11 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
 
         try {
             if (!isPromoted) {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    service.startForeground(
-                        NOTIFICATION_ID,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                    )
-                } else {
-                    service.startForeground(NOTIFICATION_ID, notification)
-                }
+                service.startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
                 isPromoted = true
             } else {
                 val nm = service.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -285,12 +308,7 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
         val service = boundService
         if (service != null && isPromoted) {
             runCatching {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    service.stopForeground(true)
-                }
+                service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
             }
             isPromoted = false
         }
@@ -307,6 +325,8 @@ internal object EtaLiveUpdateManager : Application.ActivityLifecycleCallbacks {
         EtaFluidCloudStateMapper.reset()
         hideNotificationOnly()
         currentRunId = null
+        silentRunIds.clear()
+        isRuntimeOverlaySuppressed = false
     }
 
     internal fun buildNotification(

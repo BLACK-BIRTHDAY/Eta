@@ -28,37 +28,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Group
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.skill.ParsedSkillFile
 import io.github.mangi.eta.agent.skill.SkillParser
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.AgentSkillsStore
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.EtaChoiceChip
-import io.github.mangi.eta.ui.components.MiuixScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
-import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarTextButton
+import io.github.mangi.eta.ui.components.ChoiceChip
+import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
+import io.github.mangi.eta.ui.state.AgentSkillsStore
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 private val CardHorizontalPadding = 12.dp
 private val CardBottomPadding = 12.dp
 
 /**
- * SKILL.md 编辑与预览双模页面（支持 COUI 与 Miuix 双界面样式无损切换）。
+ * SKILL.md 编辑与预览双模页面（Miuix Glass）。
  */
 @Composable
 internal fun SkillEditorScreen(
@@ -99,19 +94,21 @@ fun SkillEditorScreen(
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var retainedErrorMessage by remember { mutableStateOf<String?>(null) }
+    if (errorMessage != null) retainedErrorMessage = errorMessage
     var showSuccessNotice by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-
     val parsed = remember(textFieldValue.text) {
         SkillParser.parseSkillContent(textFieldValue.text)
     }
 
     val pageTitle = if (skillName.isNotBlank() && skillName != skillId) {
-        "编辑 $skillName"
+        stringResource(R.string.skills_editor_title_named, skillName)
     } else {
-        "编辑 SKILL.md"
+        stringResource(R.string.skills_editor_title_default)
     }
+    val saveFailedFallback = stringResource(R.string.skills_editor_save_failed_title)
 
     val triggerSave: () -> Unit = {
         if (hasChanges && !isSaving) {
@@ -124,7 +121,7 @@ fun SkillEditorScreen(
                     hasChanges = false
                     showSuccessNotice = true
                 } else {
-                    errorMessage = result.exceptionOrNull()?.message ?: "保存失败"
+                    errorMessage = result.exceptionOrNull()?.message ?: saveFailedFallback
                 }
             }
         }
@@ -133,305 +130,201 @@ fun SkillEditorScreen(
     val lines = textFieldValue.text.lines()
     val lineCount = lines.size.coerceAtLeast(1)
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val pageColors = CouiPageDefaults.themeColors()
-            CouiScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                compactTitle = true,
-                actions = {
-                    CouiTopAppBarTextButton(
-                        text = if (isSaving) "保存中…" else "保存",
-                        enabled = hasChanges && !isSaving,
-                        onClick = triggerSave,
-                    )
-                },
-                modifier = modifier,
-            ) {
-                Row(
+    ScaffoldPage(
+        title = pageTitle,
+        onBack = onBack,
+        compactTitle = true,
+        actions = {
+            if (isSaving) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .size(width = 48.dp, height = 36.dp)
+                        .padding(end = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    EtaChoiceChip(
-                        text = "编辑",
-                        selected = selectedTabIndex == 0,
-                        onClick = { selectedTabIndex = 0 },
-                    )
-                    EtaChoiceChip(
-                        text = "预览",
-                        selected = selectedTabIndex == 1,
-                        onClick = { selectedTabIndex = 1 },
-                    )
+                    InfiniteProgressIndicator(size = 20.dp)
                 }
-
-                if (selectedTabIndex == 0) {
-                    Group(
-                        title = "SKILL.md ($lineCount 行 · ${textFieldValue.text.length} 字)",
-                        modifier = Modifier.padding(top = CouiPageDefaults.groupSpacing),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                        ) {
-                            val gutterNumbers = (1..lineCount).joinToString("\n")
-                            Text(
-                                text = gutterNumbers,
-                                style = TextStyle(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
-                                    color = pageColors.summary,
-                                ),
-                                modifier = Modifier.padding(start = 12.dp, end = 10.dp),
-                            )
-                            BasicTextField(
-                                value = textFieldValue,
-                                onValueChange = {
-                                    textFieldValue = it
-                                    hasChanges = true
-                                },
-                                textStyle = TextStyle(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
-                                    color = pageColors.title,
-                                ),
-                                cursorBrush = SolidColor(pageColors.accent),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 12.dp)
-                                    .defaultMinSize(minHeight = 400.dp),
-                            )
-                        }
-                    }
-                } else {
-                    Group(
-                        title = "技能元数据",
-                        modifier = Modifier.padding(top = CouiPageDefaults.groupSpacing),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            SkillPreviewMetadataContent(
-                                parsed = parsed,
-                                rawText = textFieldValue.text,
-                                fallbackSkillName = skillName,
-                            )
-                        }
-                    }
-                    Group(
-                        title = "正文预览",
-                        modifier = Modifier.padding(top = CouiPageDefaults.groupSpacing),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            val bodyText = parsed?.body?.ifBlank { null }
-                                ?: textFieldValue.text.ifBlank { "（内容为空）" }
-                            StaticMarkdown(
-                                content = bodyText,
-                                tone = MarkdownTone.Answer,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (errorMessage != null) {
-                CouiNoticeDialog(
-                    visible = true,
-                    title = "保存失败",
-                    message = errorMessage ?: "",
-                    confirmText = stringResource(R.string.ui_knew_cb63c6),
-                    onDismissRequest = { errorMessage = null },
+            } else {
+                TextButton(
+                    text = stringResource(R.string.action_save),
+                    enabled = hasChanges && !isSaving,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = triggerSave,
                 )
             }
+        },
+        overlay = {
+            val overlayBackdrop = currentGlassOverlayBackdrop()
+            val activeError = errorMessage ?: retainedErrorMessage
+            GlassDialog(
+                show = errorMessage != null,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.skills_editor_save_failed_title),
+                summary = activeError.orEmpty(),
+                onDismissRequest = { errorMessage = null },
+                onDismissFinished = { if (errorMessage == null) retainedErrorMessage = null },
+            ) {
+                GlassDialogButton(
+                    onClick = { errorMessage = null },
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ui_knew_cb63c6),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
 
-            if (showSuccessNotice) {
-                CouiNoticeDialog(
-                    visible = true,
-                    title = "保存成功",
-                    message = "SKILL.md 已成功保存并更新索引",
-                    confirmText = stringResource(R.string.ui_knew_cb63c6),
-                    onDismissRequest = { showSuccessNotice = false },
+            GlassDialog(
+                show = showSuccessNotice,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.skills_editor_save_success_title),
+                summary = stringResource(R.string.skills_editor_save_success_message),
+                onDismissRequest = { showSuccessNotice = false },
+            ) {
+                GlassDialogButton(
+                    onClick = { showSuccessNotice = false },
+                    role = GlassDialogButtonRole.Primary,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ui_knew_cb63c6),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
+        },
+        modifier = modifier,
+    ) {
+        item(key = "mode-switcher") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CardHorizontalPadding, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChoiceChip(
+                    text = stringResource(R.string.skills_editor_tab_edit),
+                    selected = selectedTabIndex == 0,
+                    onClick = { selectedTabIndex = 0 },
+                )
+                ChoiceChip(
+                    text = stringResource(R.string.skills_editor_tab_preview),
+                    selected = selectedTabIndex == 1,
+                    onClick = { selectedTabIndex = 1 },
                 )
             }
         }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                actions = {
-                    if (isSaving) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 48.dp, height = 36.dp)
-                                .padding(end = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            InfiniteProgressIndicator(size = 20.dp)
-                        }
-                    } else {
-                        TextButton(
-                            text = "保存",
-                            enabled = hasChanges && !isSaving,
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = triggerSave,
-                        )
-                    }
-                },
-                modifier = modifier,
-            ) {
-                item(key = "mode-switcher") {
-                    TabRow(
-                        tabs = listOf("编辑", "预览"),
-                        selectedTabIndex = selectedTabIndex,
-                        onTabSelected = { selectedTabIndex = it },
+        if (selectedTabIndex == 0) {
+            item(key = "editor-title") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CardHorizontalPadding + 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallTitle("SKILL.md")
+                    Text(
+                        text = stringResource(
+                            R.string.skills_editor_line_char_stats,
+                            lineCount,
+                            textFieldValue.text.length,
+                        ),
+                        style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+
+            item(key = "editor-card") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CardHorizontalPadding)
+                        .padding(bottom = CardBottomPadding)
+                        .imePadding(),
+                ) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = CardHorizontalPadding, vertical = 6.dp),
-                    )
+                            .padding(vertical = 12.dp),
+                    ) {
+                        val gutterNumbers = (1..lineCount).joinToString("\n")
+                        Text(
+                            text = gutterNumbers,
+                            style = TextStyle(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            ),
+                            modifier = Modifier.padding(start = 12.dp, end = 10.dp),
+                        )
+
+                        BasicTextField(
+                            value = textFieldValue,
+                            onValueChange = {
+                                textFieldValue = it
+                                hasChanges = true
+                            },
+                            textStyle = TextStyle(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                                .defaultMinSize(minHeight = 400.dp),
+                        )
+                    }
                 }
-
-                if (selectedTabIndex == 0) {
-                    item(key = "editor-title") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = CardHorizontalPadding + 4.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SmallTitle("SKILL.md")
-                            Text(
-                                text = "$lineCount 行 · ${textFieldValue.text.length} 字",
-                                style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
-
-                    item(key = "editor-card") {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = CardHorizontalPadding)
-                                .padding(bottom = CardBottomPadding)
-                                .imePadding(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
-                            ) {
-                                val gutterNumbers = (1..lineCount).joinToString("\n")
-                                Text(
-                                    text = gutterNumbers,
-                                    style = TextStyle(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 13.sp,
-                                        lineHeight = 20.sp,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                    ),
-                                    modifier = Modifier
-                                        .padding(start = 12.dp, end = 10.dp),
-                                )
-
-                                BasicTextField(
-                                    value = textFieldValue,
-                                    onValueChange = {
-                                        textFieldValue = it
-                                        hasChanges = true
-                                    },
-                                    textStyle = TextStyle(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 13.sp,
-                                        lineHeight = 20.sp,
-                                        color = MiuixTheme.colorScheme.onSurface,
-                                    ),
-                                    cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 12.dp)
-                                        .defaultMinSize(minHeight = 400.dp),
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    item(key = "preview-metadata") {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = CardHorizontalPadding)
-                                .padding(bottom = 8.dp),
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                SkillPreviewMetadataContent(
-                                    parsed = parsed,
-                                    rawText = textFieldValue.text,
-                                    fallbackSkillName = skillName,
-                                )
-                            }
-                        }
-                    }
-
-                    item(key = "preview-body-title") {
-                        SmallTitle("正文预览")
-                    }
-
-                    item(key = "preview-card") {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = CardHorizontalPadding)
-                                .padding(bottom = CardBottomPadding),
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                val bodyText = parsed?.body?.ifBlank { null }
-                                    ?: textFieldValue.text.ifBlank { "（内容为空）" }
-                                StaticMarkdown(
-                                    content = bodyText,
-                                    tone = MarkdownTone.Answer,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
+            }
+        } else {
+            item(key = "preview-metadata") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CardHorizontalPadding)
+                        .padding(bottom = 8.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        SkillPreviewMetadataContent(
+                            parsed = parsed,
+                            rawText = textFieldValue.text,
+                            fallbackSkillName = skillName,
+                        )
                     }
                 }
             }
 
-            if (errorMessage != null) {
-                WindowDialog(
-                    show = true,
-                    title = "保存失败",
-                    summary = errorMessage ?: "",
-                    onDismissRequest = { errorMessage = null },
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.ui_knew_cb63c6),
-                        onClick = { errorMessage = null },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+            item(key = "preview-body-title") {
+                SmallTitle(stringResource(R.string.skills_editor_preview_body_title))
             }
 
-            if (showSuccessNotice) {
-                WindowDialog(
-                    show = true,
-                    title = "保存成功",
-                    summary = "SKILL.md 已成功保存并更新索引",
-                    onDismissRequest = { showSuccessNotice = false },
+            item(key = "preview-card") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CardHorizontalPadding)
+                        .padding(bottom = CardBottomPadding),
                 ) {
-                    TextButton(
-                        text = stringResource(R.string.ui_knew_cb63c6),
-                        onClick = { showSuccessNotice = false },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        val emptyFallback = stringResource(R.string.skills_editor_empty_content)
+                        val bodyText = parsed?.body?.ifBlank { null }
+                            ?: textFieldValue.text.ifBlank { emptyFallback }
+                        StaticMarkdown(
+                            content = bodyText,
+                            tone = MarkdownTone.Answer,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -453,7 +346,11 @@ private fun SkillPreviewMetadataContent(
         ?: SkillParser.extractSummaryFromMarkdown(parsed?.body ?: rawText)
 
     Text(
-        text = if (isDerived) "技能名称: $effectiveName (自动推导)" else "技能名称: $effectiveName",
+        text = if (isDerived) {
+            stringResource(R.string.skills_editor_skill_name_derived, effectiveName)
+        } else {
+            stringResource(R.string.skills_editor_skill_name, effectiveName)
+        },
         style = MiuixTheme.textStyles.headline1,
         fontWeight = FontWeight.Medium,
         color = MiuixTheme.colorScheme.onBackground,

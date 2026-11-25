@@ -3,7 +3,9 @@ package io.github.mangi.eta.data.repository
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.web.WebToolsRuntimeConfig
+import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.DeepSeekWebConfig
 import io.github.mangi.eta.data.model.GeminiProviderSetting
@@ -64,7 +66,10 @@ internal object WebToolsSettingsRepository {
                 .putString(KEY_CREDENTIALS, Base64.getEncoder().encodeToString(encrypted))
                 .commit(),
         ) {
-            "网页工具凭据保存失败"
+            AppStrings.get(
+                R.string.repo_err_web_tools_credentials_save_failed,
+                "网页工具凭据保存失败",
+            )
         }
     }
 
@@ -180,4 +185,9 @@ internal data class GeminiWebCredentials(
     val providerId: String = "",
 )
 
-internal class WebToolsCredentialsUnavailable : Exception("网页工具凭据无法解密，请重新填写并保存")
+internal class WebToolsCredentialsUnavailable : Exception(
+    AppStrings.get(
+        R.string.repo_err_web_tools_credentials_unavailable,
+        "网页工具凭据无法解密，请重新填写并保存",
+    ),
+)

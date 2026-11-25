@@ -89,20 +89,24 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.widget.MediaController
+import android.widget.Toast
 import android.widget.VideoView
+import androidx.compose.ui.platform.LocalResources
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.StatusWarning
+import io.github.mangi.eta.ui.components.chat.rememberChatImageBitmap
 import io.github.mangi.eta.ui.components.isChatVideoSource
-import io.github.mangi.eta.ui.components.rememberChatImageBitmap
 import io.github.mangi.eta.ui.components.rememberChatVideoThumbnail
 import io.github.mangi.eta.ui.components.resolveChatMediaFile
-import io.github.mangi.eta.ui.components.saveChatImageToGallery
 import io.github.mangi.eta.ui.components.saveChatVideoToGallery
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -234,11 +238,22 @@ private fun MarkdownBlockView(block: MarkdownBlock, scope: MarkdownRenderScope) 
             modifier = Modifier.semantics { heading() },
         )
         is MarkdownCode -> MarkdownCodeBlock(block, scope)
+        is MarkdownMath -> MarkdownDisplayMathBlock(
+            block = block,
+            style = scope.style,
+            inQuote = scope.inQuote,
+            reveal = scope.reveal,
+        )
         is MarkdownQuote -> MarkdownQuoteBlock(block, scope)
         is MarkdownAlert -> MarkdownAlertBlock(block, scope)
         is MarkdownList -> MarkdownListBlock(block, scope)
         is MarkdownTable -> MarkdownTableBlock(block, scope)
-        is MarkdownTableCell -> MarkdownText(block, scope.style.table, scope)
+        is MarkdownTableCell -> MarkdownText(
+            block = block,
+            style = scope.style.table,
+            scope = scope,
+            maxInlineMathWidth = TableMaxColumnWidth - 24.dp,
+        )
         is MarkdownRule -> Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -257,22 +272,48 @@ private fun MarkdownText(
     scope: MarkdownRenderScope,
     modifier: Modifier = Modifier,
     softWrap: Boolean = true,
+    maxInlineMathWidth: Dp? = null,
 ) {
+    val inlineContent = if (block.inlineMath.isEmpty()) {
+        emptyMap()
+    } else {
+        rememberInlineMathContentMap(
+            text = block.text,
+            specs = block.inlineMath,
+            textStyle = style,
+            fallbackColor = scope.style.textColor,
+            maxInlineWidthDp = maxInlineMathWidth,
+        )
+    }
     val reveal = scope.reveal
     // 空单元格没有可显现的文字，也不占用显现协调器的 key。
     if (reveal == null || block.text.isEmpty()) {
-        Text(text = block.text, style = style, softWrap = softWrap, modifier = modifier)
+        Text(
+            text = block.text,
+            style = style,
+            softWrap = softWrap,
+            inlineContent = inlineContent,
+            modifier = modifier,
+        )
         return
     }
     val revealState = rememberSmoothTextRevealState(block.revealKey, reveal)
+    val atomicSpans = if (block.inlineMath.isEmpty()) {
+        emptyList()
+    } else {
+        remember(block.inlineMath) {
+            block.inlineMath.map { RevealAtomicSpan(it.rangeStart, it.rangeEnd) }
+        }
+    }
     // 显现裁剪按字素边界逐帧变化，关闭像素对齐可避免裁剪边缘抖动。
     val animatedStyle = remember(style) { style.copy(textMotion = TextMotion.Animated) }
     Text(
         text = block.text,
         style = animatedStyle,
         softWrap = softWrap,
+        inlineContent = inlineContent,
         modifier = modifier.smoothTextReveal(revealState),
-        onTextLayout = { layout -> revealState.onTextLayout(block.text.text, layout) },
+        onTextLayout = { layout -> revealState.onTextLayout(block.text.text, layout, atomicSpans) },
     )
 }
 
@@ -698,6 +739,7 @@ private fun MarkdownTableBlock(block: MarkdownTable, scope: MarkdownRenderScope)
                                 scope = scope,
                                 // 单元格以固定宽度测量，不需要 fill；fill 会干扰列宽的固有尺寸查询。
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                maxInlineMathWidth = TableMaxColumnWidth - 24.dp,
                             )
                         }
                     }
@@ -786,7 +828,7 @@ private fun MarkdownImageBlock(block: MarkdownImage, scope: MarkdownRenderScope)
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = block.alt.ifBlank { "图片加载中…" },
+                text = block.alt.ifBlank { stringResource(R.string.ui_misc_markdown_image_loading) },
                 style = scope.style.body,
                 color = scope.style.secondaryColor,
             )
@@ -841,6 +883,7 @@ private fun MarkdownImageBlock(block: MarkdownImage, scope: MarkdownRenderScope)
 
     if (previewer == null && showFallbackDialog) {
         val context = LocalContext.current
+        val resources = LocalResources.current
         val coroutineScope = rememberCoroutineScope()
         var saving by remember { mutableStateOf(false) }
 
@@ -875,11 +918,22 @@ private fun MarkdownImageBlock(block: MarkdownImage, scope: MarkdownRenderScope)
                         .clickable(enabled = !saving) {
                             saving = true
                             coroutineScope.launch {
-                                try {
-                                    saveChatImageToGallery(context, block.destination)
-                                } finally {
-                                    saving = false
+                                val result = withContext(Dispatchers.IO) {
+                                    val targetSource = resolveChatMediaFile(block.destination)?.absolutePath ?: block.destination
+                                    GeneratedImageStore.saveToSystemGallery(context, targetSource)
                                 }
+                                saving = false
+                                Toast.makeText(
+                                    context,
+                                    resources.getString(
+                                        if (result.isSuccess) {
+                                            R.string.ui_misc_image_saved_gallery
+                                        } else {
+                                            R.string.ui_misc_save_failed_retry
+                                        },
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
                             }
                         }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -893,7 +947,7 @@ private fun MarkdownImageBlock(block: MarkdownImage, scope: MarkdownRenderScope)
                         tint = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
                     )
                     Text(
-                        text = stringResource(if (saving) R.string.page_saving_d70d42 else R.string.action_save),
+                        text = stringResource(if (saving) R.string.ui_misc_saving else R.string.action_save),
                         style = MiuixTheme.textStyles.footnote1.copy(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
@@ -919,7 +973,7 @@ private fun MarkdownVideoBlock(block: MarkdownImage, scope: MarkdownRenderScope)
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = block.alt.ifBlank { "视频加载中…" },
+                text = block.alt.ifBlank { stringResource(R.string.ui_misc_markdown_video_loading) },
                 style = scope.style.body,
                 color = scope.style.secondaryColor,
             )
@@ -945,7 +999,7 @@ private fun MarkdownVideoBlock(block: MarkdownImage, scope: MarkdownRenderScope)
     ) {
         Image(
             bitmap = thumbnail.bitmap,
-            contentDescription = block.alt.ifBlank { "Generated Video" },
+            contentDescription = block.alt.ifBlank { stringResource(R.string.ui_misc_markdown_generated_video) },
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
@@ -958,7 +1012,7 @@ private fun MarkdownVideoBlock(block: MarkdownImage, scope: MarkdownRenderScope)
         ) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "播放视频",
+                contentDescription = stringResource(R.string.ui_misc_markdown_play_video),
                 modifier = Modifier.size(32.dp),
                 tint = Color.White,
             )
