@@ -1599,6 +1599,206 @@ class GeminiGenerateContentProviderTest {
         }
     }
 
+    @Test
+    fun streamingNeverStealsServerSideToolCallSignatureForParallelFunctionCallAndProxyReplaysVerbatimParts() {
+        val searchToolCallSig = "EqwbCqkbCAISServerSideGoogleSearchSignature"
+        withSseServer(
+            writeBody = { output ->
+                output.write(
+                    geminiSseChunk(
+                        JSONObject().put(
+                            "content",
+                            JSONObject().put(
+                                "parts",
+                                JSONArray()
+                                    .put(
+                                        JSONObject()
+                                            .put(
+                                                "toolCall",
+                                                JSONObject()
+                                                    .put("id", "tc_search_parallel_1")
+                                                    .put("toolType", "GOOGLE_SEARCH_WEB")
+                                                    .put("args", JSONObject().put("queries", JSONArray().put("国航 日本 0570")))
+                                            )
+                                            .put("thoughtSignature", searchToolCallSig)
+                                    )
+                                    .put(
+                                        JSONObject().put(
+                                            "functionCall",
+                                            JSONObject()
+                                                .put("id", "call_xhs_1")
+                                                .put("name", "mcp_xhs_search")
+                                                .put("args", JSONObject().put("keyword", "国航 日本 客服"))
+                                        )
+                                    )
+                                    .put(
+                                        JSONObject().put(
+                                            "toolResponse",
+                                            JSONObject()
+                                                .put("id", "tc_search_parallel_1")
+                                                .put("toolType", "GOOGLE_SEARCH_WEB")
+                                                .put("response", JSONObject().put("results", JSONArray()))
+                                        )
+                                    )
+                            )
+                        ),
+                        finishReason = "STOP",
+                    ).toByteArray()
+                )
+                output.write("data: [DONE]\n\n".toByteArray())
+                output.flush()
+            }
+        ) { baseUrl ->
+            val response = GeminiGenerateContentProvider.complete(
+                ProviderRequest(
+                    config = AgentModelClient.ModelConfig(
+                        providerType = ProviderTypes.GEMINI,
+                        baseUrl = baseUrl,
+                        apiKey = "test-key",
+                        model = "gemini-4-neon-search",
+                        systemPrompt = "",
+                        thinkingEnabled = true,
+                        hostedWebSearchEnabled = true,
+                    ),
+                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "查国航电话")),
+                    tools = JSONArray(),
+                ),
+                AgentRunController(),
+            ) {}
+
+            val assistant = response.assistantMessage
+            // Server-side toolCall signature must NEVER be stolen onto client functionCall or durable assistant thoughtSignature
+            assertFalse(assistant.has("thoughtSignature"))
+            val calls = assistant.getJSONArray("tool_calls")
+            assertEquals(1, calls.length())
+            assertFalse(calls.getJSONObject(0).has("thoughtSignature"))
+            assertFalse(calls.getJSONObject(0).has("thought_signature"))
+
+            // Same-run replay on a third-party proxy (non-official Google URL) MUST preserve verbatim parts
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "user").put("content", "查国航电话").also(GeminiEphemeralState::markRunStart))
+                .put(AgentConversationCodec.assistantHistoryMessage(assistant, AgentConversationCodec.parseToolCalls(assistant)))
+                .put(
+                    JSONObject()
+                        .put("role", "tool")
+                        .put("tool_call_id", "call_xhs_1")
+                        .put("content", """{"ok":true}""")
+                )
+
+            val proxyPayload = GeminiGenerateContentProvider.buildRequestJson(
+                config = AgentModelClient.ModelConfig(
+                    providerType = ProviderTypes.GEMINI,
+                    baseUrl = "https://aistudio2api.example.run.app/",
+                    apiKey = "test-key",
+                    model = "gemini-4-neon-search",
+                    systemPrompt = "",
+                    thinkingEnabled = true,
+                    hostedWebSearchEnabled = true,
+                ),
+                messages = messages,
+                tools = JSONArray("""[{"type":"function","function":{"name":"mcp_xhs_search","parameters":{"type":"object"}}}]"""),
+            )
+
+            val modelParts = proxyPayload.getJSONArray("contents").getJSONObject(1).getJSONArray("parts")
+            assertEquals(3, modelParts.length())
+            assertEquals("tc_search_parallel_1", modelParts.getJSONObject(0).getJSONObject("toolCall").getString("id"))
+            assertEquals(searchToolCallSig, modelParts.getJSONObject(0).getString("thoughtSignature"))
+            assertEquals("mcp_xhs_search", modelParts.getJSONObject(1).getJSONObject("functionCall").getString("name"))
+            assertFalse(modelParts.getJSONObject(1).has("thoughtSignature"))
+            assertEquals("tc_search_parallel_1", modelParts.getJSONObject(2).getJSONObject("toolResponse").getString("id"))
+        }
+    }
+
+    @Test
+    fun crossRunDbHistoryBeforeRunStartFlattensStaleToolCallsAndPreservesPriorUserImages() {
+        val staleSearchSig = "EqwbCqkbCAISStolenSearchSignatureFromPriorRun"
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "系统指令"))
+            .put(
+                JSONObject()
+                    .put("role", "user")
+                    .put(
+                        "content",
+                        JSONArray()
+                            .put(JSONObject().put("type", "text").put("text", "国航日本电话0570收费，有替代吗"))
+                            .put(
+                                JSONObject()
+                                    .put("type", "image_url")
+                                    .put("image_url", JSONObject().put("url", "data:image/png;base64,iVBORw0KGgo="))
+                            )
+                    )
+            )
+            .put(
+                JSONObject()
+                    .put("role", "assistant")
+                    .put("content", "正在为您查询...")
+                    .put("thoughtSignature", staleSearchSig)
+                    .put(
+                        "tool_calls",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", "call_old_xhs")
+                                .put("type", "function")
+                                .put(
+                                    "function",
+                                    JSONObject()
+                                        .put("name", "mcp_xhs_search")
+                                        .put("arguments", """{"redacted":true}""")
+                                )
+                                .put("thoughtSignature", staleSearchSig)
+                        )
+                    )
+            )
+            .put(
+                JSONObject()
+                    .put("role", "tool")
+                    .put("tool_call_id", "call_old_xhs")
+                    .put("content", "[敏感工具参数与原始结果仅供当前回合使用，未写入持久会话]")
+            )
+            .put(JSONObject().put("role", "assistant").put("content", "直接打 +86-10-59281588 最省心。"))
+            .put(
+                JSONObject()
+                    .put("role", "user")
+                    .put("content", "加上0037-692能打折，怎么拨号")
+                    .also(GeminiEphemeralState::markRunStart)
+            )
+
+        val payload = GeminiGenerateContentProvider.buildRequestJson(
+            config = AgentModelClient.ModelConfig(
+                providerType = ProviderTypes.GEMINI,
+                baseUrl = "https://aistudio2api.example.run.app/",
+                apiKey = "test-key",
+                model = "gemini-4-neon-search",
+                systemPrompt = "",
+                thinkingEnabled = true,
+                hostedWebSearchEnabled = true,
+            ),
+            messages = messages,
+            tools = JSONArray("""[{"type":"function","function":{"name":"mcp_xhs_search","parameters":{"type":"object"}}}]"""),
+            fallbackSignature = staleSearchSig,
+        )
+
+        val contents = payload.getJSONArray("contents")
+        // Prior run turns are flattened into text history + preserved image + current user turn -> single user turn, zero stale functionCall!
+        assertEquals(1, contents.length())
+        assertEquals("user", contents.getJSONObject(0).getString("role"))
+        val parts = contents.getJSONObject(0).getJSONArray("parts")
+        assertEquals(3, parts.length())
+        val historyText = parts.getJSONObject(0).getString("text")
+        assertTrue(historyText.contains("历史对话文本记录"))
+        assertTrue(historyText.contains("国航日本电话0570收费"))
+        assertTrue(historyText.contains("mcp_xhs_search"))
+        assertTrue(historyText.contains("+86-10-59281588"))
+        assertFalse("Stale signature must not leak into history text", historyText.contains(staleSearchSig))
+        assertEquals("image/png", parts.getJSONObject(1).getJSONObject("inlineData").getString("mimeType"))
+        assertEquals("加上0037-692能打折，怎么拨号", parts.getJSONObject(2).getString("text"))
+        // Ensure zero functionCall or thoughtSignature anywhere in contents
+        val contentsRaw = contents.toString()
+        assertFalse(contentsRaw.contains("functionCall"))
+        assertFalse(contentsRaw.contains("functionResponse"))
+        assertFalse(contentsRaw.contains(staleSearchSig))
+    }
+
     private fun providerRequest(baseUrl: String): ProviderRequest =
         ProviderRequest(
             config = AgentModelClient.ModelConfig(

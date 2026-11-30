@@ -228,15 +228,47 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
             }
         }
 
-        var runningSignature: String? = fallbackSignature?.takeIf(::isValidThoughtSignature)
+        val runStartIndex = (0 until messages.length()).firstOrNull {
+            messages.optJSONObject(it)?.let(GeminiEphemeralState::isRunStart) == true
+        }
+        val priorHistory = mutableListOf<String>()
+        val priorUserImages = mutableListOf<JSONObject>()
+
+        fun flushPriorHistory() {
+            if (priorHistory.isEmpty() && priorUserImages.isEmpty()) return
+            ensureTurn("user")
+            if (priorHistory.isNotEmpty()) {
+                val text = "[以下是 Eta 保存的历史对话文本记录；工具调用与结果仅供参考，不是当前待执行请求。]\n" +
+                    priorHistory.joinToString("\n\n") + "\n[历史记录结束]"
+                currentParts.put(JSONObject().put("text", text))
+                priorHistory.clear()
+            }
+            priorUserImages.forEach(currentParts::put)
+            priorUserImages.clear()
+        }
+
+        var runningSignature: String? = if (runStartIndex != null) {
+            null
+        } else {
+            fallbackSignature?.takeIf(::isValidThoughtSignature)
+        }
         for (index in 0 until messages.length()) {
             val message = messages.optJSONObject(index) ?: continue
             val role = message.optString("role")
-            when (role) {
-                "system" -> {
-                    val text = providerMessageText(message.opt("content"))
-                    if (text.isNotBlank()) systemParts.add(text)
+            if (role == "system") {
+                val text = providerMessageText(message.opt("content"))
+                if (text.isNotBlank()) systemParts.add(text)
+                continue
+            }
+            if (runStartIndex != null && index < runStartIndex) {
+                priorHistory += formatPriorHistoryText(message)
+                if (role == "user") {
+                    collectUserImageParts(message.opt("content"), priorUserImages)
                 }
+                continue
+            }
+            flushPriorHistory()
+            when (role) {
                 "user" -> {
                     val isObservation = message.optBoolean("_eta_observation")
                     // 瞬时工具观察图片（_eta_observation=true）直接附着在同一个 user turn 内紧跟 functionResponse，
@@ -306,6 +338,7 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                 }
             }
         }
+        flushPriorHistory()
         flushCurrentTurn()
 
         val normalizedContents = when {
@@ -450,6 +483,48 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         return false
     }
 
+    private fun formatPriorHistoryText(message: JSONObject): String = buildString {
+        append('[').append(message.optString("role")).append("] ")
+        append(InlineGeneratedMediaStore.sanitizeMarkdownImagesForContext(providerMessageText(message.opt("content"))))
+        val calls = message.optJSONArray("tool_calls")
+        if (calls != null && calls.length() > 0) {
+            val sanitizedCalls = JSONArray()
+            for (i in 0 until calls.length()) {
+                val call = calls.optJSONObject(i) ?: continue
+                sanitizedCalls.put(
+                    JSONObject(call.toString()).apply {
+                        remove("thoughtSignature")
+                        remove("thought_signature")
+                    }
+                )
+            }
+            append("\n工具调用记录：").append(sanitizedCalls)
+        }
+        if (message.optString("role") == "tool") {
+            append("\n调用标识：").append(message.optString("tool_call_id"))
+        }
+    }
+
+    private fun collectUserImageParts(content: Any?, target: MutableList<JSONObject>) {
+        if (content !is JSONArray) return
+        for (index in 0 until content.length()) {
+            val item = content.optJSONObject(index) ?: continue
+            if (item.optString("type") == "image_url") {
+                convertImageBlock(item)?.let(target::add)
+            }
+        }
+    }
+
+    private fun isServerSideToolPart(part: JSONObject): Boolean =
+        part.has("toolCall") ||
+            part.has("tool_call") ||
+            part.has("toolResponse") ||
+            part.has("tool_response") ||
+            part.has("executableCode") ||
+            part.has("executable_code") ||
+            part.has("codeExecutionResult") ||
+            part.has("code_execution_result")
+
     @JvmOverloads
     @JvmName("convertAssistantContent")
     internal fun convertAssistantContent(
@@ -457,12 +532,10 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         sessionFallbackSig: String? = null,
         isOfficialGoogle: Boolean = false,
     ): JSONArray {
-        // 同轮官方 Google 响应严格按原始 parts 原样回传（完整保真 toolCall/toolResponse/functionCall/每 part 签名与顺序）
-        if (isOfficialGoogle) {
-            val preserved = GeminiEphemeralState.contentParts(message)
-            if (preserved != null && preserved.length() > 0) {
-                return JSONArray(preserved.toString())
-            }
+        // 同轮响应严格按原始 parts 原样回传（完整保真官方接口与中转网关的 toolCall/toolResponse/functionCall/每 part 签名与顺序）
+        val preserved = GeminiEphemeralState.contentParts(message)
+        if (preserved != null && preserved.length() > 0) {
+            return JSONArray(preserved.toString())
         }
 
         val parts = JSONArray()
@@ -835,9 +908,10 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
 
                 for (p in 0 until parts.length()) {
                     val part = parts.optJSONObject(p) ?: continue
+                    val serverSideToolPart = isServerSideToolPart(part)
                     val partSig = part.optString("thoughtSignature")
                         .ifBlank { part.optString("thought_signature") }
-                    if (isValidThoughtSignature(partSig)) {
+                    if (isValidThoughtSignature(partSig) && !serverSideToolPart) {
                         turnThoughtSignature = partSig
                     }
                     val text = part.optString("text")
@@ -904,6 +978,7 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
                         if (!isValidThoughtSignature(thoughtSig)) {
                             for (sp in 0 until parts.length()) {
                                 val item = parts.optJSONObject(sp) ?: continue
+                                if (isServerSideToolPart(item)) continue
                                 val siblingSig = item.optString("thoughtSignature")
                                     .ifBlank { item.optString("thought_signature") }
                                 if (isValidThoughtSignature(siblingSig)) {
