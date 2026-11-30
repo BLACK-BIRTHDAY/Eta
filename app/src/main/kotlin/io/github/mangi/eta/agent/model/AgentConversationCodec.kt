@@ -348,37 +348,59 @@ internal object AgentConversationCodec {
         )
     }
 
-    /** 防止生图工具调用误传内联 data URL 或原始本地文件路径落入持久 transcript。 */
+    /** 防止生图/视频工具调用误传内联 data URL 或原始本地文件路径落入持久 transcript。 */
     private fun sanitizeToolCallsJson(raw: String): String {
-        if (raw.isBlank() || !raw.contains("generate_image")) return raw
+        if (raw.isBlank() || (!raw.contains("generate_image") && !raw.contains("generate_video"))) return raw
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return raw
         var modified = false
         for (index in 0 until array.length()) {
             val call = array.optJSONObject(index) ?: continue
             val fn = call.optJSONObject("function") ?: continue
-            if (fn.optString("name") != "generate_image") continue
+            val toolName = fn.optString("name")
+            if (toolName != "generate_image" && toolName != "generate_video") continue
             val argsRaw = fn.optString("arguments")
             val args = runCatching { JSONObject(argsRaw) }.getOrNull() ?: continue
-            val refs = args.optJSONArray("reference_images") ?: continue
-            val sanitizedRefs = JSONArray()
-            var refsChanged = false
-            for (i in 0 until refs.length()) {
-                val item = refs.optString(i).trim()
-                val safe = when {
-                    item.startsWith("data:", ignoreCase = true) -> {
-                        refsChanged = true
-                        "<redacted_inline_image>"
-                    }
-                    item.startsWith("/") || item.startsWith("file://", ignoreCase = true) -> {
-                        refsChanged = true
-                        "<redacted_local_path>"
-                    }
-                    else -> item
-                }
-                sanitizedRefs.put(safe)
+            var argsChanged = false
+
+            fun sanitizeRefValue(item: String, inlineToken: String): String? = when {
+                item.startsWith("data:", ignoreCase = true) -> inlineToken
+                item.startsWith("/") || item.startsWith("file://", ignoreCase = true) -> "<redacted_local_path>"
+                else -> null
             }
-            if (refsChanged) {
-                args.put("reference_images", sanitizedRefs)
+
+            for (arrayKey in listOf("reference_images", "clips")) {
+                val arr = args.optJSONArray(arrayKey) ?: continue
+                val sanitizedArr = JSONArray()
+                var changed = false
+                val inlineToken = if (arrayKey == "clips") "<redacted_inline_media>" else "<redacted_inline_image>"
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i).trim()
+                    val replaced = sanitizeRefValue(item, inlineToken)
+                    if (replaced != null) {
+                        changed = true
+                        sanitizedArr.put(replaced)
+                    } else {
+                        sanitizedArr.put(item)
+                    }
+                }
+                if (changed) {
+                    args.put(arrayKey, sanitizedArr)
+                    argsChanged = true
+                }
+            }
+
+            for (stringKey in listOf("initial_frame", "end_frame", "source_video")) {
+                if (!args.has(stringKey) || args.isNull(stringKey)) continue
+                val item = args.optString(stringKey).trim()
+                val inlineToken = if (stringKey == "source_video") "<redacted_inline_media>" else "<redacted_inline_image>"
+                val replaced = sanitizeRefValue(item, inlineToken)
+                if (replaced != null) {
+                    args.put(stringKey, replaced)
+                    argsChanged = true
+                }
+            }
+
+            if (argsChanged) {
                 fn.put("arguments", args.toString())
                 modified = true
             }

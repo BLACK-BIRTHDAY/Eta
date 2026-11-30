@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.tool
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentToolCatalog
 import io.github.mangi.eta.agent.roleplay.CharacterMemoryTools
+import io.github.mangi.eta.agent.videogen.VideoGenToolCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -17,6 +18,7 @@ class AgentToolRequirementsTest {
         val tools = catalog(root = true)
             .also { CharacterMemoryTools.appendSchemas(it) }
             .also { ImageGenToolCatalog.appendTo(it) }
+            .also { VideoGenToolCatalog.appendTo(it) }
         val executionOnly = setOf("input_text", "replace_text", "clear_text", "paste_text")
         assertEquals(AgentToolRequirements.toolNames - executionOnly, tools.names())
         executionOnly.forEach { name -> assertFalse("$name 仅保留执行兼容，不再向模型暴露", name in tools.names()) }
@@ -28,6 +30,7 @@ class AgentToolRequirementsTest {
     fun ordinaryCatalogDoesNotExposeCharacterMemoryTools() {
         assertTrue(catalog(root = true).names().none { it in CharacterMemoryTools.NAMES })
         assertTrue(catalog(root = true).names().none { it in ImageGenToolCatalog.names })
+        assertTrue(catalog(root = true).names().none { it in VideoGenToolCatalog.names })
     }
 
     @Test

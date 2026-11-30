@@ -48,8 +48,10 @@ internal fun AgentOverlayStatus.localizedText(resources: Resources): String = wh
 internal fun toolDisplayName(name: String): String = toolDisplayName(LocalResources.current, name)
 
 internal fun toolDisplayName(resources: Resources, name: String): String {
-    val resource = toolDisplayNameResource(name) ?: return io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog.entries.firstOrNull { it.name == name }?.title
-        ?: io.github.mangi.eta.agent.context.PersonalSearchTools.searches.firstOrNull { it.name == name }?.title ?: name
+    val resource = toolDisplayNameResource(name) ?: return io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog.entries
+        .firstOrNull { it.name == name }?.title
+        ?: io.github.mangi.eta.agent.context.PersonalSearchTools.searches.firstOrNull { it.name == name }?.title
+        ?: name
     return resources.getString(resource)
 }
 
@@ -85,6 +87,7 @@ internal fun toolDisplayNameResource(name: String): Int? = when (name) {
     "web_search" -> R.string.tool_web_search
     "fetch_url" -> R.string.tool_fetch_url
     "generate_image" -> R.string.tool_generate_image
+    "generate_video" -> R.string.tool_generate_video
     "terminal" -> R.string.tool_terminal
     "terminal_job" -> R.string.tool_terminal_job
     "terminal_daemon" -> R.string.tool_terminal_daemon

@@ -67,9 +67,12 @@ import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.voice.AssistantRoleHelper
 import io.github.mangi.eta.config.PowerAssistantTarget
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.model.ImageGenSettings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.model.VideoGenSettings
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
+import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.data.update.AppLatestRelease
@@ -223,6 +226,19 @@ private fun SettingsPageContent(
         val providerDisplayName = BuiltinProviders.defaultNameRes(provider.id, provider.name)?.let { stringResource(it) } ?: provider.name
         "$providerDisplayName / ${selectedModel?.displayName ?: stringResource(R.string.settings_model_not_selected)}"
     } ?: stringResource(R.string.settings_not_configured)
+
+    val imageGenSettings by ImageGenSettingsRepository.settingsFlow()
+        .collectAsStateWithLifecycle(initialValue = ImageGenSettings())
+    val videoGenSettings by ImageGenSettingsRepository.videoGenSettingsFlow()
+        .collectAsStateWithLifecycle(initialValue = VideoGenSettings())
+    val mediaGenSummary = stringResource(
+        when {
+            imageGenSettings.enabled && videoGenSettings.enabled -> R.string.imagegen_settings_summary_both
+            imageGenSettings.enabled -> R.string.imagegen_settings_summary_image_only
+            videoGenSettings.enabled -> R.string.imagegen_settings_summary_video_only
+            else -> R.string.imagegen_settings_summary_off
+        },
+    )
 
     // prefs 绑定到 XposedService：service 到达时切换到 RemotePreferences（跨进程提交到
     // LSPosed 数据库）；未就绪时保持 null，UI 禁止修改。
@@ -648,6 +664,7 @@ private fun SettingsPageContent(
                 )
                 ArrowPreference(
                     title = stringResource(R.string.image_gen_settings_title),
+                    summary = mediaGenSummary,
                     startAction = { SettingsIcon(Icons.Rounded.Image) },
                     onClick = { onNavigate(AppRoute.ImageGenSettings) },
                 )

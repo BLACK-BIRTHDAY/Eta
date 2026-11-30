@@ -7,6 +7,7 @@
     <string name="imagegen_backend_doubao">豆包（火山方舟 Seedream）</string>
     <string name="imagegen_backend_qwen">千問（阿里雲百煉 Qwen-Image）</string>
     <string name="imagegen_backend_siliconflow">矽基流動（SiliconFlow）</string>
+    <string name="imagegen_backend_gflow_mcp">Google Flow（GFLOW MCP）</string>
 
     <string name="imagegen_backend_short_gemini">Gemini</string>
     <string name="imagegen_backend_short_openai">OpenAI 相容</string>
@@ -14,6 +15,7 @@
     <string name="imagegen_backend_short_doubao">豆包 Seedream</string>
     <string name="imagegen_backend_short_qwen">千問 Qwen-Image</string>
     <string name="imagegen_backend_short_siliconflow">矽基流動</string>
+    <string name="imagegen_backend_short_gflow_mcp">GFLOW MCP</string>
 
     <!-- Aspect ratios -->
     <string name="imagegen_aspect_ratio_auto">自動</string>
@@ -69,11 +71,13 @@
     <string name="imagegen_official_default">官方預設</string>
     <string name="imagegen_linked_provider_footer_with_url">目前完整複用「%1$s」的 API Key 與連線位址（%2$s）。如需指定其他位址或地域，請將「憑據來源」切換為「獨立填寫 API Key」。</string>
     <string name="imagegen_linked_provider_footer">已複用「%1$s」的金鑰與位址</string>
+    <string name="imagegen_linked_gemini_provider_footer">已複用「%1$s」的金鑰與位址（%2$s）</string>
     <string name="imagegen_section_connection">連線與模型參數</string>
     <string name="imagegen_field_model_id">模型 ID</string>
     <string name="imagegen_field_model_or_endpoint_id">模型 ID 或 Endpoint ID</string>
     <string name="imagegen_gemini_platform">接入平台</string>
     <string name="imagegen_gemini_endpoint_ai_studio">Google AI Studio（Interactions API）</string>
+    <string name="imagegen_gemini_endpoint_generate_content">Google AI Studio（GenerateContent API）</string>
     <string name="imagegen_gemini_endpoint_vertex">Google Cloud Vertex AI</string>
     <string name="imagegen_field_base_url_optional">介面位址（留空使用官方預設）</string>
     <string name="imagegen_field_vertex_project">Vertex Project（Express 模式留空）</string>
@@ -227,4 +231,128 @@
     <string name="imagegen_http_error_summary">%1$s請求失敗（HTTP %2$d）：%3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s請求失敗（HTTP %2$d / %3$s）：%4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI 官方已下線 gpt-image-1，請改用 gpt-image-2.6-flare / gpt-image-2.5-flare 或 gpt-image-1.5</string>
+
+    <!-- Settings entry summary -->
+    <string name="imagegen_settings_summary_both">已開啟生圖與生影片</string>
+    <string name="imagegen_settings_summary_image_only">已開啟生圖</string>
+    <string name="imagegen_settings_summary_video_only">已開啟生影片</string>
+    <string name="imagegen_settings_summary_off">已關閉</string>
+
+    <!-- Video generation settings -->
+    <string name="videogen_section_title">AI 生影片</string>
+    <string name="videogen_enable_title">啟用 AI 生影片</string>
+    <string name="videogen_enable_summary">開啟後對話模型可呼叫生影片工具生成、延長、編輯、超分、拼接或連拍影片，並直接在聊天中播放</string>
+    <string name="videogen_backend_label">影片提供商</string>
+    <string name="videogen_backend_gflow_mcp">Google Flow（GFLOW MCP）</string>
+    <string name="videogen_backend_gemini">Google Gemini</string>
+    <string name="videogen_gemini_connection_source">Gemini 服務商來源</string>
+    <string name="videogen_gemini_link_auto_match">自動匹配現有 Gemini 服務商</string>
+    <string name="videogen_gemini_link_auto_match_found">自動匹配（%1$s）</string>
+    <string name="videogen_gemini_link_standalone">獨立填寫介面與 API Key</string>
+    <string name="videogen_gemini_link_standalone_summary">單獨設定 Gemini 影片介面位址與 API Key</string>
+    <string name="videogen_gemini_linked_provider_title">已關聯 Gemini 服務商：%1$s</string>
+    <string name="videogen_gemini_linked_key_present">已設定 API Key</string>
+    <string name="videogen_gemini_linked_key_absent">未設定 API Key</string>
+    <string name="videogen_gemini_field_base_url">介面位址（留空預設 https://generativelanguage.googleapis.com）</string>
+    <string name="videogen_error_gemini_requires_api_key">請先填寫 Gemini API Key 或關聯現有 Gemini 服務商</string>
+    <string name="videogen_error_gemini_endpoint_required">請先填寫 Gemini 介面位址或關聯現有 Gemini 服務商</string>
+    <string name="videogen_model_presets">影片模型預設</string>
+    <string name="videogen_field_model_id">影片模型 ID</string>
+    <string name="videogen_default_aspect_ratio">預設影片比例</string>
+    <string name="videogen_aspect_ratio_16_9">16:9 橫螢幕</string>
+    <string name="videogen_aspect_ratio_9_16">9:16 直螢幕</string>
+    <string name="videogen_default_duration">預設時長</string>
+    <string name="videogen_duration_seconds">%1$d 秒</string>
+    <string name="videogen_default_resolution">預設解析度</string>
+    <string name="videogen_resolution_360p">360p 標準</string>
+    <string name="videogen_resolution_720p">720p 高畫質</string>
+    <string name="videogen_resolution_1080p">1080p 超清</string>
+    <string name="videogen_resolution_4k">4K 極清</string>
+
+    <!-- Shared GFLOW MCP connection -->
+    <string name="gflow_section_connection">GFLOW MCP 連線（生圖與生影片共用）</string>
+    <string name="gflow_connection_source">連線來源</string>
+    <string name="gflow_link_auto_match">自動匹配現有 HTTP MCP 伺服器</string>
+    <string name="gflow_link_standalone">獨立填寫位址</string>
+    <string name="gflow_link_server_disabled">%1$s（未啟用）</string>
+    <string name="gflow_linked_server_title">已關聯 MCP 伺服器：%1$s</string>
+    <string name="gflow_linked_token_present">已設定 Bearer Token</string>
+    <string name="gflow_linked_token_absent">未設定 Bearer Token（本機環回可留空）</string>
+    <string name="gflow_field_endpoint_url">MCP 位址（如 http://192.168.1.83:8000/mcp）</string>
+    <string name="gflow_field_bearer_token">Bearer Token（本機環回選填）</string>
+    <string name="gflow_field_profile">Flow Profile（留空使用伺服器預設）</string>
+    <string name="gflow_field_max_credits">單次積分上限（預設 1000，0 跟隨伺服器）</string>
+    <string name="gflow_action_test_connection">測試連線與積分</string>
+    <string name="gflow_action_testing_connection">正在測試連線…</string>
+    <string name="gflow_test_connected_title">連線成功（不消耗積分）</string>
+    <string name="gflow_test_unauthenticated_title">已連上 MCP，但 Flow 尚未登入</string>
+    <string name="gflow_test_failed_title">連線測試失敗</string>
+    <string name="gflow_test_profile_line">Profile：%1$s</string>
+    <string name="gflow_test_email_line">帳號：%1$s</string>
+    <string name="gflow_test_credits_line">剩餘積分：%1$d</string>
+    <string name="gflow_test_endpoint_line">端點：%1$s</string>
+    <string name="gflow_error_endpoint_required">請先填寫 GFLOW MCP 位址或關聯現有 HTTP MCP 伺服器</string>
+    <string name="gflow_error_video_model_empty">影片模型 ID 不能為空</string>
+    <string name="gflow_status_saved_both">已儲存並啟用 AI 生圖與生影片</string>
+    <string name="gflow_status_saved_video_enabled">已儲存並啟用 AI 生影片</string>
+
+    <!-- Media card upscale & billing status -->
+    <string name="imagegen_card_upscaling">正在超分圖片</string>
+    <string name="imagegen_card_upscale_badge">圖片超分</string>
+    <string name="media_charged_no">未扣費</string>
+    <string name="media_charged_maybe">可能已扣費，請檢查 Flow 專案</string>
+    <string name="media_charged_yes">已扣費</string>
+
+    <!-- Video chat card & player -->
+    <string name="videogen_action_generate">生成影片</string>
+    <string name="videogen_action_extend">延長影片</string>
+    <string name="videogen_action_edit">編輯影片</string>
+    <string name="videogen_action_upscale">影片超分</string>
+    <string name="videogen_action_concat">拼接影片</string>
+    <string name="videogen_action_chain">連拍影片</string>
+    <string name="videogen_card_chain_progress">第 %1$d/%2$d 段</string>
+    <string name="videogen_card_chain_total">共 %1$d 段</string>
+    <string name="videogen_card_completed">影片生成完成</string>
+    <string name="videogen_card_failed">影片生成失敗</string>
+    <string name="videogen_card_cancelled">影片生成已取消</string>
+    <string name="videogen_card_partial_notice">部分片段已生成，後續步驟未完成</string>
+    <string name="videogen_card_save_gallery">儲存相簿</string>
+    <string name="videogen_card_save_all">全部儲存</string>
+    <string name="videogen_card_saved_single">已儲存至相簿 Movies/Eta</string>
+    <string name="videogen_card_saved_multiple">已儲存 %1$d 部影片至相簿</string>
+    <string name="videogen_card_save_failed">儲存影片失敗，請重試</string>
+    <string name="videogen_card_share_failed">分享影片失敗</string>
+    <string name="videogen_card_details_label">詳情</string>
+    <string name="videogen_card_video_missing">本機影片已被清理</string>
+    <string name="videogen_card_credits_spent">消耗 %1$d 積分</string>
+    <string name="videogen_card_remote_id">遠端 ID：%1$s</string>
+    <string name="videogen_card_clip_index">片段 %1$d</string>
+    <string name="videogen_player_close_desc">關閉影片播放</string>
+    <string name="videogen_player_missing">無法載入本機影片檔案</string>
+    <string name="videogen_generated_video_desc">AI 生成的影片</string>
+    <string name="videogen_share_chooser_title">分享影片</string>
+
+    <!-- Unified AI Media Gallery -->
+    <string name="media_gallery_section_title">本機媒體</string>
+    <string name="media_gallery_open_title">AI 媒體畫廊</string>
+    <string name="media_gallery_summary_empty">暫無本機圖片或影片</string>
+    <string name="media_gallery_summary_counts">%1$d 張圖 · %2$d 部影片 · %3$s</string>
+    <string name="media_gallery_tab_all">全部 (%1$d)</string>
+    <string name="media_gallery_tab_images">圖片 (%1$d)</string>
+    <string name="media_gallery_tab_videos">影片 (%1$d)</string>
+    <string name="media_gallery_header_summary">共 %1$d 項 · 佔用 %2$s</string>
+    <string name="media_gallery_empty_all_title">還沒有生成的媒體</string>
+    <string name="media_gallery_empty_all_summary">開啟 AI 生圖或生影片後，在聊天中生成的圖片和影片會自動儲存到這裡</string>
+    <string name="media_gallery_empty_videos_title">還沒有生成的影片</string>
+    <string name="media_gallery_empty_videos_summary">開啟 AI 生影片後，在聊天中讓 Eta 生成影片即可自動儲存到這裡</string>
+    <string name="media_gallery_delete_video_title">刪除這部影片</string>
+    <string name="media_gallery_delete_video_message">刪除後將無法在聊天記錄中再次播放這部本機影片。</string>
+    <string name="media_gallery_delete_video_desc">刪除影片</string>
+    <string name="media_gallery_clear_all_title">清空全部本機媒體</string>
+    <string name="media_gallery_clear_all_message">將刪除本機快取的 %1$d 項媒體（約 %2$s），已儲存至系統相簿的檔案不受影響。</string>
+    <string name="media_gallery_clear_videos_title">清空已生成影片</string>
+    <string name="media_gallery_clear_videos_message">將刪除本機快取的 %1$d 部影片（約 %2$s），已儲存至系統相簿的影片不受影響。</string>
+    <string name="media_gallery_cleared_items">已清理 %1$d 項本機媒體</string>
+    <string name="media_gallery_cleared_videos">已清理 %1$d 部本機影片</string>
+    <string name="media_gallery_nothing_to_clear">沒有可清理的內容</string>
 </resources>

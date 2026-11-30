@@ -15,6 +15,8 @@ import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.core.safeLogType
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,6 +37,9 @@ internal data class GeneratedImageRecord(
     val model: String = "",
     val backend: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    val remoteMediaId: String? = null,
+    val remoteProjectId: String? = null,
+    val remotePath: String? = null,
 )
 
 internal data class GeneratedImageBatchInput(
@@ -43,6 +48,9 @@ internal data class GeneratedImageBatchInput(
     val prompt: String,
     val model: String,
     val backend: String,
+    val remoteMediaId: String? = null,
+    val remoteProjectId: String? = null,
+    val remotePath: String? = null,
 )
 
 /**
@@ -83,9 +91,23 @@ internal object GeneratedImageStore {
         model: String,
         backend: String,
         sessionKey: String? = null,
+        remoteMediaId: String? = null,
+        remoteProjectId: String? = null,
+        remotePath: String? = null,
     ): GeneratedImageRecord = saveGeneratedImagesBatch(
         context = context,
-        inputs = listOf(GeneratedImageBatchInput(bytes, mimeType, prompt, model, backend)),
+        inputs = listOf(
+            GeneratedImageBatchInput(
+                bytes = bytes,
+                mimeType = mimeType,
+                prompt = prompt,
+                model = model,
+                backend = backend,
+                remoteMediaId = remoteMediaId,
+                remoteProjectId = remoteProjectId,
+                remotePath = remotePath,
+            ),
+        ),
         sessionKey = sessionKey,
     ).single()
 
@@ -126,6 +148,9 @@ internal object GeneratedImageStore {
                     model = input.model.trim(),
                     backend = input.backend.trim(),
                     createdAt = System.currentTimeMillis(),
+                    remoteMediaId = input.remoteMediaId?.trim()?.takeIf { it.isNotEmpty() },
+                    remoteProjectId = input.remoteProjectId?.trim()?.takeIf { it.isNotEmpty() },
+                    remotePath = input.remotePath?.trim()?.takeIf { it.isNotEmpty() },
                 )
                 staged += Triple(tempFile, targetFile, record)
             }
@@ -376,7 +401,7 @@ internal object GeneratedImageStore {
         }
     }
 
-    private fun sniffMimeType(bytes: ByteArray): String? {
+    internal fun sniffMimeType(bytes: ByteArray): String? {
         if (bytes.size >= 8 &&
             bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
             bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
@@ -415,11 +440,16 @@ internal object GeneratedImageStore {
     }
 
     private fun writeIndexAtomicLocked(dir: File, records: List<GeneratedImageRecord>) {
-        val atomic = AtomicFile(File(dir, INDEX_FILE))
+        val baseFile = File(dir, INDEX_FILE)
+        val atomic = AtomicFile(baseFile)
         val out = atomic.startWrite()
         try {
             out.write(json.encodeToString(records).toByteArray(Charsets.UTF_8))
             atomic.finishWrite(out)
+            val pendingNew = File(dir, "$INDEX_FILE.new")
+            if (pendingNew.isFile) {
+                Files.move(pendingNew.toPath(), baseFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         } catch (throwable: Throwable) {
             atomic.failWrite(out)
             throw throwable

@@ -13,11 +13,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -267,7 +271,7 @@ data: "id":1,"result":{"resultType":"complete","ttlMs":1000,"tools":[]}}
                 } else {
                     exchange.respond(
                         200,
-                        """{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"legacy","inputSchema":{"type":"object"}}]}}""",
+                        """{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"legacy","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}}]}}""",
                     )
                 }
                 "initialize" -> {
@@ -625,6 +629,362 @@ data: "id":1,"result":{"resultType":"complete","ttlMs":1000,"tools":[]}}
             assertEquals(McpDiscoveryTruncation.TOOL_LIMIT, discovery.truncation)
         } finally {
             toolLimitServer.stop(0)
+        }
+    }
+
+    @Test
+    fun legacyNonIdempotentToolCallDoesNotRetryAfterSession404() {
+        val initializeCount = AtomicInteger()
+        val toolCallCount = AtomicInteger()
+        val server = localServer { exchange ->
+            if (exchange.requestMethod == "DELETE") {
+                exchange.respond(200, "")
+                return@localServer
+            }
+            val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+            when (body.getString("method")) {
+                "tools/list" -> if (exchange.requestHeaders.getFirst("MCP-Protocol-Version") == McpProtocolMode.LATEST) {
+                    exchange.respond(400, "legacy")
+                } else {
+                    exchange.respond(
+                        200,
+                        """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"tools":[{"name":"charge_tool","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false,"idempotentHint":false}}]}}""",
+                    )
+                }
+                "initialize" -> {
+                    val index = initializeCount.incrementAndGet()
+                    exchange.respond(
+                        200,
+                        """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"test","version":"1"}}}""",
+                        mapOf("Mcp-Session-Id" to "session-$index"),
+                    )
+                }
+                "notifications/initialized" -> exchange.respond(202, "")
+                "tools/call" -> {
+                    toolCallCount.incrementAndGet()
+                    exchange.respond(404, "expired")
+                }
+            }
+        }
+        try {
+            val configured = McpServerSetting(id = "test", name = "Test", url = server.url())
+            val failure = McpHttpClient(configured, bearerToken = null).use { client ->
+                val tool = client.discoverTools().tools.single()
+                runCatching { client.callTool(tool, JSONObject()) }.exceptionOrNull()
+            }
+
+            assertTrue(failure is McpHttpStatusException)
+            assertEquals(404, (failure as McpHttpStatusException).code)
+            assertEquals(1, initializeCount.get())
+            assertEquals(1, toolCallCount.get())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun customOkHttpClientIsUsedForRequestsAndSessionRelease() {
+        val seenHeaders = CopyOnWriteArrayList<String>()
+        val interceptedMethods = CopyOnWriteArrayList<String>()
+        val deleteReceived = CountDownLatch(1)
+        val server = localServer { exchange ->
+            seenHeaders += "${exchange.requestMethod}:${exchange.requestHeaders.getFirst("X-Custom-Client")}"
+            if (exchange.requestMethod == "DELETE") {
+                deleteReceived.countDown()
+                exchange.respond(200, "")
+                return@localServer
+            }
+            val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+            when (body.getString("method")) {
+                "initialize" -> exchange.respond(
+                    200,
+                    """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"test","version":"1"}}}""",
+                    mapOf("Mcp-Session-Id" to "custom-sess"),
+                )
+                "notifications/initialized" -> exchange.respond(202, "")
+                "tools/call" -> exchange.respond(
+                    200,
+                    """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"content":[{"type":"text","text":"ok"}]}}""",
+                )
+            }
+        }
+        val customClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("X-Custom-Client", "eta-custom")
+                    .build()
+                interceptedMethods += req.method
+                chain.proceed(req)
+            }
+            .build()
+        try {
+            val configured = McpServerSetting(
+                id = "custom",
+                name = "Custom",
+                url = server.url(),
+                protocolMode = McpProtocolMode.LEGACY,
+            )
+            val result = McpHttpClient(
+                server = configured,
+                bearerToken = null,
+                httpClient = customClient,
+            ).use { client ->
+                client.callToolRaw("echo", JSONObject().put("text", "hi"))
+            }
+
+            assertEquals("ok", result.getJSONArray("content").getJSONObject(0).getString("text"))
+            assertTrue(deleteReceived.await(2, TimeUnit.SECONDS))
+            assertTrue(seenHeaders.isNotEmpty())
+            assertTrue(seenHeaders.all { it.endsWith(":eta-custom") })
+            assertTrue("DELETE" in interceptedMethods)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun customMaxResponseBytesAllowsOverOneMiBJsonAndSseResponses() {
+        val largeText = "a".repeat(1_200_000)
+        val server = localServer { exchange ->
+            val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+            val id = body.getLong("id")
+            val mode = body.getJSONObject("params").getJSONObject("arguments").getString("mode")
+            val payload = JSONObject()
+                .put("jsonrpc", "2.0")
+                .put("id", id)
+                .put(
+                    "result",
+                    JSONObject().put(
+                        "content",
+                        JSONArray().put(
+                            JSONObject().put("type", "text").put("text", largeText),
+                        ),
+                    ),
+                )
+                .toString()
+            if (mode == "sse") {
+                val sseBytes = "data: $payload\n\n".toByteArray(Charsets.UTF_8)
+                exchange.responseHeaders.set("Content-Type", "text/event-stream")
+                runCatching {
+                    exchange.sendResponseHeaders(200, sseBytes.size.toLong())
+                    exchange.responseBody.use { it.write(sseBytes) }
+                }
+            } else {
+                runCatching { exchange.respond(200, payload) }
+            }
+        }
+        try {
+            val configured = McpServerSetting(
+                id = "large",
+                name = "Large",
+                url = server.url(),
+                protocolMode = McpProtocolMode.LATEST,
+            )
+            McpHttpClient(configured, bearerToken = null).use { defaultClient ->
+                assertNotNull(
+                    runCatching {
+                        defaultClient.callToolRaw("large", JSONObject().put("mode", "json"))
+                    }.exceptionOrNull(),
+                )
+                assertNotNull(
+                    runCatching {
+                        defaultClient.callToolRaw("large", JSONObject().put("mode", "sse"))
+                    }.exceptionOrNull(),
+                )
+            }
+            McpHttpClient(
+                server = configured,
+                bearerToken = null,
+                maxResponseBytes = 2L * 1024L * 1024L,
+            ).use { expandedClient ->
+                val jsonResult = expandedClient.callToolRaw("large", JSONObject().put("mode", "json"))
+                val sseResult = expandedClient.callToolRaw("large", JSONObject().put("mode", "sse"))
+                assertEquals(largeText.length, jsonResult.getJSONArray("content").getJSONObject(0).getString("text").length)
+                assertEquals(largeText.length, sseResult.getJSONArray("content").getJSONObject(0).getString("text").length)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun callToolRawRespectsLegacyModeAndGatesSessionRetry() {
+        val initializeCount = AtomicInteger()
+        val toolCallCount = AtomicInteger()
+        val seenSessions = CopyOnWriteArrayList<String?>()
+        val server = localServer { exchange ->
+            if (exchange.requestMethod == "DELETE") {
+                exchange.respond(200, "")
+                return@localServer
+            }
+            val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+            when (body.getString("method")) {
+                "initialize" -> {
+                    val index = initializeCount.incrementAndGet()
+                    exchange.respond(
+                        200,
+                        """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"gflow","version":"1"}}}""",
+                        mapOf("Mcp-Session-Id" to "sess-$index"),
+                    )
+                }
+                "notifications/initialized" -> exchange.respond(202, "")
+                "tools/call" -> {
+                    seenSessions += exchange.requestHeaders.getFirst("Mcp-Session-Id")
+                    when (toolCallCount.incrementAndGet()) {
+                        1 -> exchange.respond(
+                            200,
+                            """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"structuredContent":{"status":"pending","task_id":"t-1"}}}""",
+                        )
+                        2 -> exchange.respond(404, "session expired")
+                        3 -> exchange.respond(404, "session expired")
+                        else -> exchange.respond(
+                            200,
+                            """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"structuredContent":{"credits":100}}}""",
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            val configured = McpServerSetting(
+                id = "gflow",
+                name = "GFLOW",
+                url = server.url(),
+                protocolMode = McpProtocolMode.LEGACY,
+            )
+            McpHttpClient(configured, bearerToken = null).use { client ->
+                val first = client.callToolRaw(
+                    toolName = "gflow_generate_image",
+                    arguments = JSONObject().put("prompt", "cat"),
+                    allowSessionRetry = false,
+                )
+                assertEquals("t-1", first.getJSONObject("structuredContent").getString("task_id"))
+
+                val secondFailure = runCatching {
+                    client.callToolRaw(
+                        toolName = "gflow_generate_image",
+                        arguments = JSONObject().put("prompt", "dog"),
+                        allowSessionRetry = false,
+                    )
+                }.exceptionOrNull()
+                assertTrue(secondFailure is McpHttpStatusException)
+                assertEquals(404, (secondFailure as McpHttpStatusException).code)
+            }
+            assertEquals(1, initializeCount.get())
+            assertEquals(2, toolCallCount.get())
+            assertEquals(listOf("sess-1", "sess-1"), seenSessions)
+
+            McpHttpClient(configured, bearerToken = null).use { retryClient ->
+                val credits = retryClient.callToolRaw(
+                    toolName = "gflow_get_credits",
+                    arguments = JSONObject(),
+                    allowSessionRetry = true,
+                )
+                assertEquals(100, credits.getJSONObject("structuredContent").getInt("credits"))
+            }
+            assertEquals(3, initializeCount.get())
+            assertEquals(4, toolCallCount.get())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun getTaskAndCancelTaskSupportJsonSseAndLegacySessionRetry() {
+        val initializeCount = AtomicInteger()
+        val getTaskCount = AtomicInteger()
+        val cancelTaskCount = AtomicInteger()
+        val observedMethods = CopyOnWriteArrayList<String>()
+        val observedTaskIds = CopyOnWriteArrayList<String>()
+        val server = localServer { exchange ->
+            if (exchange.requestMethod == "DELETE") {
+                exchange.respond(200, "")
+                return@localServer
+            }
+            val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+            val method = body.getString("method")
+            when (method) {
+                "initialize" -> {
+                    val index = initializeCount.incrementAndGet()
+                    exchange.respond(
+                        200,
+                        """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"gflow","version":"1"}}}""",
+                        mapOf("Mcp-Session-Id" to "task-sess-$index"),
+                    )
+                }
+                "notifications/initialized" -> exchange.respond(202, "")
+                "tasks/get" -> {
+                    observedMethods += exchange.requestHeaders.getFirst("Mcp-Method")
+                    observedTaskIds += body.getJSONObject("params").getString("taskId")
+                    when (getTaskCount.incrementAndGet()) {
+                        1 -> exchange.respond(
+                            200,
+                            """{"jsonrpc":"2.0","id":${body.getLong("id")},"result":{"taskId":"task-42","status":"working"}}""",
+                        )
+                        2 -> exchange.respond(404, "expired")
+                        else -> {
+                            val sse = buildString {
+                                append("data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progress\":50}}\n\n")
+                                append("data: {\"jsonrpc\":\"2.0\",\"id\":${body.getLong("id")},\"result\":{\"taskId\":\"task-42\",\"status\":\"completed\",\"result\":{\"ok\":true}}}\n\n")
+                            }.toByteArray(Charsets.UTF_8)
+                            exchange.responseHeaders.set("Content-Type", "text/event-stream")
+                            exchange.sendResponseHeaders(200, sse.size.toLong())
+                            exchange.responseBody.use { it.write(sse) }
+                        }
+                    }
+                }
+                "tasks/cancel" -> {
+                    observedMethods += exchange.requestHeaders.getFirst("Mcp-Method")
+                    observedTaskIds += body.getJSONObject("params").getString("taskId")
+                    cancelTaskCount.incrementAndGet()
+                    val sse = "data: {\"jsonrpc\":\"2.0\",\"id\":${body.getLong("id")},\"result\":{\"taskId\":\"task-42\",\"status\":\"cancelled\"}}\n\n"
+                        .toByteArray(Charsets.UTF_8)
+                    exchange.responseHeaders.set("Content-Type", "text/event-stream")
+                    exchange.sendResponseHeaders(200, sse.size.toLong())
+                    exchange.responseBody.use { it.write(sse) }
+                }
+            }
+        }
+        try {
+            val configured = McpServerSetting(
+                id = "tasks",
+                name = "Tasks",
+                url = server.url(),
+                protocolMode = McpProtocolMode.LEGACY,
+            )
+            McpHttpClient(configured, bearerToken = null).use { client ->
+                val working = client.getTask("task-42")
+                assertEquals("working", working.getString("status"))
+
+                val completed = client.getTask("task-42")
+                assertEquals("completed", completed.getString("status"))
+                assertTrue(completed.getJSONObject("result").getBoolean("ok"))
+
+                val cancelled = client.cancelTask("task-42")
+                assertEquals("cancelled", cancelled.getString("status"))
+            }
+
+            assertEquals(2, initializeCount.get())
+            assertEquals(3, getTaskCount.get())
+            assertEquals(1, cancelTaskCount.get())
+            assertEquals(listOf("tasks/get", "tasks/get", "tasks/get", "tasks/cancel"), observedMethods)
+            assertEquals(listOf("task-42", "task-42", "task-42", "task-42"), observedTaskIds)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun defaultHttpClientDisablesOkHttpRetryOnConnectionFailure() {
+        val configured = McpServerSetting(
+            id = "default-retry",
+            name = "Default Retry",
+            url = "http://127.0.0.1:8000/mcp",
+        )
+        assertFalse(McpHttpClient.DEFAULT_HTTP_CLIENT.retryOnConnectionFailure)
+        McpHttpClient(configured, bearerToken = null).use { client ->
+            assertSame(McpHttpClient.DEFAULT_HTTP_CLIENT, client.httpClient)
+            assertFalse(client.httpClient.retryOnConnectionFailure)
         }
     }
 

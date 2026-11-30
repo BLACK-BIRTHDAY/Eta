@@ -1425,11 +1425,13 @@
   <string name="speech_recognition_disabled_note">关闭后隐藏麦克风入口，保留当前配置。</string>
   <string name="web_tools_settings_title">网页搜索与读取</string>
   <string name="web_tools_configure_action">配置服务</string>
-  <string name="image_gen_settings_title">AI 生图</string>
-  <string name="image_gen_gallery_title">已生成图片</string>
-  <string name="image_gen_configure_action">配置生图</string>
+  <string name="image_gen_settings_title">AI 生图与生视频</string>
+  <string name="image_gen_gallery_title">AI 媒体画廊</string>
+  <string name="image_gen_configure_action">配置服务</string>
   <string name="tool_generate_image">AI 生图</string>
-  <string name="tool_generate_image_description">使用已配置的生图模型根据文字描述创作图片，或基于参考图进行图像编辑与风格迁移。</string>
+  <string name="tool_generate_image_description">使用已配置的生图模型根据文字描述创作图片，或基于参考图进行图像编辑、风格迁移与超分。</string>
+  <string name="tool_generate_video">AI 生视频</string>
+  <string name="tool_generate_video_description">使用已配置的生视频服务生成、延长、编辑、超分、拼接或连拍视频，并在聊天中直接播放。</string>
   <string name="web_tools_group_service">服务</string>
   <string name="web_tools_search_service">网页搜索</string>
   <string name="web_tools_fetch_service">网页读取</string>

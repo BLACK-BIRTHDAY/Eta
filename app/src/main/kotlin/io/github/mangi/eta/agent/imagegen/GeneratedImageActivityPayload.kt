@@ -13,6 +13,7 @@ import org.json.JSONObject
 @Serializable
 internal data class GeneratedImageActivityPayload(
     val version: Int = VERSION,
+    val action: String = "generate",
     val prompt: String = "",
     val aspectRatio: String = "auto",
     val resolution: String = "",
@@ -22,6 +23,8 @@ internal data class GeneratedImageActivityPayload(
     val referenceCount: Int = 0,
     val images: List<GeneratedImageItem> = emptyList(),
     val errorMessage: String? = null,
+    val charged: String? = null,
+    val remediationHint: String? = null,
 ) {
     @Immutable
     @Serializable
@@ -51,12 +54,16 @@ internal data class GeneratedImageActivityPayload(
         fun initialFromArguments(argumentsJson: String): GeneratedImageActivityPayload? =
             runCatching {
                 val args = JSONObject(argumentsJson)
+                val action = args.optString("action").trim().lowercase().ifEmpty { "generate" }
                 val prompt = args.optString("prompt").trim().take(400)
                 val ratio = args.optString("aspect_ratio").trim().ifEmpty { "auto" }
-                val res = args.optString("resolution").trim()
-                val count = args.optInt("count", 1).coerceIn(1, 4)
+                val res = args.optString("resolution").trim().ifEmpty {
+                    if (action == "upscale") args.optString("scale").trim().uppercase().ifEmpty { "2K" } else ""
+                }
+                val count = if (action == "upscale") 1 else args.optInt("count", 1).coerceIn(1, 4)
                 val refCount = args.optJSONArray("reference_images")?.length() ?: 0
                 GeneratedImageActivityPayload(
+                    action = action,
                     prompt = prompt,
                     aspectRatio = ratio,
                     resolution = res,

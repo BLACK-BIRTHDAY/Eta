@@ -85,24 +85,22 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import android.widget.MediaController
 import android.widget.Toast
-import android.widget.VideoView
 import androidx.compose.ui.platform.LocalResources
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
+import io.github.mangi.eta.ui.components.ChatVideoPlayerDialog
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.StatusWarning
 import io.github.mangi.eta.ui.components.chat.rememberChatImageBitmap
+import io.github.mangi.eta.ui.components.formatVideoDuration
 import io.github.mangi.eta.ui.components.isChatVideoSource
 import io.github.mangi.eta.ui.components.rememberChatVideoThumbnail
 import io.github.mangi.eta.ui.components.resolveChatMediaFile
-import io.github.mangi.eta.ui.components.saveChatVideoToGallery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1018,10 +1016,7 @@ private fun MarkdownVideoBlock(block: MarkdownImage, scope: MarkdownRenderScope)
             )
         }
         if (thumbnail.durationMs >= 1000L) {
-            val totalSeconds = (thumbnail.durationMs / 1000L).toInt()
-            val minutes = totalSeconds / 60
-            val seconds = totalSeconds % 60
-            val durationText = "%d:%02d".format(minutes, seconds)
+            val durationText = formatVideoDuration(thumbnail.durationMs)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -1043,91 +1038,10 @@ private fun MarkdownVideoBlock(block: MarkdownImage, scope: MarkdownRenderScope)
     }
 
     if (showPlayerDialog) {
-        val context = LocalContext.current
-        val coroutineScope = rememberCoroutineScope()
-        var saving by remember { mutableStateOf(false) }
-        val videoFile = remember(block.destination) { resolveChatMediaFile(block.destination) }
-        var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
-
-        DisposableEffect(Unit) {
-            onDispose {
-                runCatching { videoViewRef?.stopPlayback() }
-                videoViewRef = null
-            }
-        }
-
-        Dialog(
-            onDismissRequest = { showPlayerDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.96f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { showPlayerDialog = false },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (videoFile != null) {
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                val controller = MediaController(ctx)
-                                controller.setAnchorView(this)
-                                setMediaController(controller)
-                                setVideoPath(videoFile.absolutePath)
-                                setOnPreparedListener { mp ->
-                                    mp.isLooping = true
-                                    start()
-                                }
-                                videoViewRef = this
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 64.dp),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 20.dp, bottom = 20.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .clickable(enabled = !saving) {
-                            saving = true
-                            coroutineScope.launch {
-                                try {
-                                    saveChatVideoToGallery(context, block.destination)
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
-                    )
-                    Text(
-                        text = stringResource(if (saving) R.string.page_saving_d70d42 else R.string.action_save),
-                        style = MiuixTheme.textStyles.footnote1.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
-                    )
-                }
-            }
-        }
+        ChatVideoPlayerDialog(
+            source = block.destination,
+            onDismiss = { showPlayerDialog = false },
+            title = block.alt.takeIf { it.isNotBlank() },
+        )
     }
 }

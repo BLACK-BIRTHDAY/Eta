@@ -8,6 +8,9 @@ import io.github.mangi.eta.agent.model.provider.CustomHeaderFilter
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.agent.videogen.GflowMcpConnection
+import io.github.mangi.eta.agent.videogen.GflowMcpException
+import io.github.mangi.eta.agent.videogen.GflowMcpMediaClient
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.GeminiProviderSetting
@@ -19,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -53,12 +57,18 @@ internal data class ImageGenOutputImage(
     val bytes: ByteArray,
     val mimeType: String,
     val revisedPrompt: String? = null,
+    val remoteMediaId: String? = null,
+    val remoteProjectId: String? = null,
+    val remotePath: String? = null,
+    val upscaleWarning: String? = null,
 )
 
 internal class ImageGenException(
     val code: String,
     override val message: String,
     val httpCode: Int? = null,
+    val charged: String? = null,
+    val remediationHint: String? = null,
 ) : RuntimeException(message)
 
 /**
@@ -114,7 +124,7 @@ internal object ImageGenClient {
         imageDownloadClient: OkHttpClient = if (httpClient === authHttpClient) downloadHttpClient else httpClient,
     ): List<ImageGenOutputImage> {
         runController?.throwIfCancelled()
-        if (config.apiKey.isBlank()) {
+        if (config.backend != ImageGenBackend.GFLOW_MCP && config.apiKey.isBlank()) {
             throw ImageGenException(
                 "IMAGE_GEN_MISSING_API_KEY",
                 AppStrings.get(
@@ -180,6 +190,193 @@ internal object ImageGenClient {
             ImageGenBackend.DOUBAO -> generateDoubao(config, normalizedRequest, runController, httpClient, imageDownloadClient)
             ImageGenBackend.QWEN -> generateQwen(config, normalizedRequest, runController, httpClient, imageDownloadClient)
             ImageGenBackend.SILICONFLOW -> generateSiliconFlow(config, normalizedRequest, runController, httpClient, imageDownloadClient)
+            ImageGenBackend.GFLOW_MCP -> generateGflowMcp(config, normalizedRequest, runController, httpClient, imageDownloadClient)
+        }
+    }
+
+    fun upscaleGflowMcp(
+        config: ImageGenRuntimeConfig,
+        mediaId: String,
+        scale: String = "2k",
+        project: String? = null,
+        runController: AgentRunController? = null,
+        httpClient: OkHttpClient = GflowMcpMediaClient.syncMcpHttpClient,
+        transferHttpClient: OkHttpClient = GflowMcpMediaClient.mediaTransferHttpClient,
+    ): ImageGenOutputImage {
+        runController?.throwIfCancelled()
+        ImageGenSettingsRepository.validateEndpointUrl(config.baseUrl)?.let { err ->
+            throw ImageGenException("IMAGE_GEN_INVALID_URL", err)
+        }
+        return try {
+            val result = GflowMcpMediaClient.upscaleImage(
+                connection = GflowMcpConnection(
+                    endpointUrl = config.baseUrl,
+                    bearerToken = config.apiKey,
+                    profile = config.gflowProfile,
+                    maxCredits = config.gflowMaxCredits,
+                ),
+                mediaId = mediaId,
+                scale = scale,
+                project = project,
+                runController = runController,
+                mcpHttpClient = httpClient,
+                transferHttpClient = transferHttpClient,
+            )
+            ImageGenOutputImage(
+                bytes = result.bytes,
+                mimeType = result.mimeType,
+                remoteMediaId = result.remoteMediaId,
+                remoteProjectId = result.remoteProjectId,
+                remotePath = result.remotePath,
+            )
+        } catch (err: GflowMcpException) {
+            throw ImageGenException(
+                code = err.code,
+                message = err.message,
+                httpCode = err.httpCode,
+                charged = err.charged,
+                remediationHint = err.remediationHint,
+            )
+        }
+    }
+
+    private fun generateGflowMcp(
+        config: ImageGenRuntimeConfig,
+        request: ImageGenRequest,
+        runController: AgentRunController?,
+        httpClient: OkHttpClient,
+        imageDownloadClient: OkHttpClient,
+    ): List<ImageGenOutputImage> {
+        val mcpClient = if (httpClient === authHttpClient) GflowMcpMediaClient.asyncMcpHttpClient else httpClient
+        val syncClient = if (httpClient === authHttpClient) GflowMcpMediaClient.syncMcpHttpClient else httpClient
+        val transferClient = if (imageDownloadClient === downloadHttpClient) {
+            GflowMcpMediaClient.mediaTransferHttpClient
+        } else {
+            imageDownloadClient
+        }
+        val connection = GflowMcpConnection(
+            endpointUrl = config.baseUrl,
+            bearerToken = config.apiKey,
+            profile = config.gflowProfile,
+            maxCredits = config.gflowMaxCredits,
+        )
+        val autoUpscaleScale = when (request.resolution) {
+            ImageGenResolution.R_2K -> "2k"
+            ImageGenResolution.R_4K -> "4k"
+            ImageGenResolution.R_1K -> null
+        }
+        return try {
+            val rawOutputs = if (autoUpscaleScale != null && request.count > 1) {
+                // 多图且要求 2K/4K 自动超分时逐张独立生成，确保每张图拿到各自独立的 flow_media_id，避免串图。
+                buildList {
+                    repeat(request.count) {
+                        runController?.throwIfCancelled()
+                        addAll(
+                            GflowMcpMediaClient.generateImage(
+                                connection = connection,
+                                prompt = request.prompt,
+                                model = config.model,
+                                aspectRatio = request.aspectRatio,
+                                count = 1,
+                                referenceImages = request.referenceImages,
+                                runController = runController,
+                                mcpHttpClient = mcpClient,
+                                transferHttpClient = transferClient,
+                            ),
+                        )
+                    }
+                }
+            } else {
+                GflowMcpMediaClient.generateImage(
+                    connection = connection,
+                    prompt = request.prompt,
+                    model = config.model,
+                    aspectRatio = request.aspectRatio,
+                    count = request.count,
+                    referenceImages = request.referenceImages,
+                    runController = runController,
+                    mcpHttpClient = mcpClient,
+                    transferHttpClient = transferClient,
+                )
+            }
+
+            if (autoUpscaleScale == null) {
+                return rawOutputs.map { out ->
+                    ImageGenOutputImage(
+                        bytes = out.bytes,
+                        mimeType = out.mimeType,
+                        remoteMediaId = out.remoteMediaId,
+                        remoteProjectId = out.remoteProjectId,
+                        remotePath = out.remotePath,
+                    )
+                }
+            }
+
+            val upscaledMediaIds = mutableSetOf<String>()
+            rawOutputs.map { out ->
+                runController?.throwIfCancelled()
+                val mediaId = out.remoteMediaId?.trim().orEmpty()
+                if (mediaId.isEmpty() || !upscaledMediaIds.add(mediaId)) {
+                    return@map ImageGenOutputImage(
+                        bytes = out.bytes,
+                        mimeType = out.mimeType,
+                        remoteMediaId = out.remoteMediaId,
+                        remoteProjectId = out.remoteProjectId,
+                        remotePath = out.remotePath,
+                        upscaleWarning = "未获取到独立的 Flow 资产 ID，已保留 1K 原图",
+                    )
+                }
+                try {
+                    val upscaled = GflowMcpMediaClient.upscaleImage(
+                        connection = connection,
+                        mediaId = mediaId,
+                        scale = autoUpscaleScale,
+                        project = out.remoteProjectId,
+                        runController = runController,
+                        mcpHttpClient = syncClient,
+                        transferHttpClient = transferClient,
+                    )
+                    ImageGenOutputImage(
+                        bytes = upscaled.bytes,
+                        mimeType = upscaled.mimeType,
+                        remoteMediaId = upscaled.remoteMediaId ?: out.remoteMediaId,
+                        remoteProjectId = upscaled.remoteProjectId ?: out.remoteProjectId,
+                        remotePath = upscaled.remotePath ?: out.remotePath,
+                    )
+                } catch (err: GflowMcpException) {
+                    if (err.code == "GFLOW_TASK_CANCELLED" || runController?.isCancelled == true) {
+                        throw err
+                    }
+                    ImageGenOutputImage(
+                        bytes = out.bytes,
+                        mimeType = out.mimeType,
+                        remoteMediaId = out.remoteMediaId,
+                        remoteProjectId = out.remoteProjectId,
+                        remotePath = out.remotePath,
+                        upscaleWarning = "自动超分至 ${autoUpscaleScale.uppercase()} 失败（${err.message}），已保留 1K 原图",
+                    )
+                } catch (err: Exception) {
+                    if (runController?.isCancelled == true) {
+                        runController.throwIfCancelled()
+                    }
+                    ImageGenOutputImage(
+                        bytes = out.bytes,
+                        mimeType = out.mimeType,
+                        remoteMediaId = out.remoteMediaId,
+                        remoteProjectId = out.remoteProjectId,
+                        remotePath = out.remotePath,
+                        upscaleWarning = "自动超分至 ${autoUpscaleScale.uppercase()} 失败（${err.javaClass.simpleName}），已保留 1K 原图",
+                    )
+                }
+            }
+        } catch (err: GflowMcpException) {
+            throw ImageGenException(
+                code = err.code,
+                message = err.message,
+                httpCode = err.httpCode,
+                charged = err.charged,
+                remediationHint = err.remediationHint,
+            )
         }
     }
 
@@ -193,15 +390,15 @@ internal object ImageGenClient {
         runController: AgentRunController?,
         httpClient: OkHttpClient,
     ): List<ImageGenOutputImage> {
-        val useVertex = GeminiEndpointMode.normalize(config.geminiEndpointMode) == GeminiEndpointMode.VERTEX_AI
+        val endpointMode = GeminiEndpointMode.normalize(config.geminiEndpointMode)
         val results = mutableListOf<ImageGenOutputImage>()
         var totalBytes = 0L
         repeat(request.count) {
             runController?.throwIfCancelled()
-            val batch = if (useVertex) {
-                callGeminiVertex(config, request, runController, httpClient)
-            } else {
-                callGeminiAiStudioInteractions(config, request, runController, httpClient)
+            val batch = when (endpointMode) {
+                GeminiEndpointMode.VERTEX_AI -> callGeminiVertex(config, request, runController, httpClient)
+                GeminiEndpointMode.GENERATE_CONTENT -> callGeminiGenerateContent(config, request, runController, httpClient)
+                else -> callGeminiAiStudioInteractions(config, request, runController, httpClient)
             }
             totalBytes = accumulateBatchBudget(totalBytes, batch)
             results += batch
@@ -318,6 +515,30 @@ internal object ImageGenClient {
             .build()
         val responseText = executeForJsonBody(httpReq, "Gemini", runController, httpClient)
         return parseGeminiInteractionsResponse(responseText)
+    }
+
+    private fun callGeminiGenerateContent(
+        config: ImageGenRuntimeConfig,
+        request: ImageGenRequest,
+        runController: AgentRunController?,
+        httpClient: OkHttpClient,
+    ): List<ImageGenOutputImage> {
+        val url = ProviderUrls.geminiGenerateContentUrl(config.baseUrl, config.model)
+        val bodyJson = buildGeminiVertexBody(config, request).toString()
+        val isOfficial = url.toHttpUrlOrNull()?.host?.let(ProviderUrls::isOfficialGeminiHost) == true
+        val builder = Request.Builder()
+            .url(url)
+            .applyCustomHeaders(config)
+            .header("x-goog-api-key", config.apiKey)
+            .header("Content-Type", "application/json")
+        if (!isOfficial) {
+            builder.header("Authorization", "Bearer ${config.apiKey}")
+        }
+        val httpReq = builder
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        val responseText = executeForJsonBody(httpReq, "Gemini", runController, httpClient)
+        return parseGeminiGenerateContentResponse(responseText)
     }
 
     private fun callGeminiVertex(
@@ -999,6 +1220,7 @@ internal object ImageGenClient {
         val w = bounds.outWidth
         val h = bounds.outHeight
         val detectedMime = bounds.outMimeType?.lowercase().orEmpty()
+            .ifEmpty { GeneratedImageStore.sniffMimeType(rawBytes).orEmpty() }
         if (w <= 0 || h <= 0 || !detectedMime.startsWith("image/")) {
             throw ImageGenException(
                 "INVALID_REFERENCE_IMAGE",

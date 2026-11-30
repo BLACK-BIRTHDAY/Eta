@@ -5,6 +5,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.ImageGenRuntimeConfig
+import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.agent.videogen.GflowMcpConnection
+import io.github.mangi.eta.agent.videogen.GflowMcpMediaClient
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.CustomProviderSetting
@@ -12,9 +15,13 @@ import io.github.mangi.eta.data.model.DoubaoImageConfig
 import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.GeminiImageConfig
 import io.github.mangi.eta.data.model.GeminiProviderSetting
+import io.github.mangi.eta.data.model.GeminiVideoConfig
+import io.github.mangi.eta.data.model.GflowMcpConfig
 import io.github.mangi.eta.data.model.ImageGenBackend
 import io.github.mangi.eta.data.model.ImageGenCredentials
 import io.github.mangi.eta.data.model.ImageGenSettings
+import io.github.mangi.eta.data.model.McpServerSetting
+import io.github.mangi.eta.data.model.McpTransportType
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.OpenAiImageConfig
 import io.github.mangi.eta.data.model.ProviderAuthModes
@@ -22,8 +29,14 @@ import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.QwenImageConfig
 import io.github.mangi.eta.data.model.SiliconFlowImageConfig
+import io.github.mangi.eta.data.model.VideoGenBackend
+import io.github.mangi.eta.data.model.VideoGenModelPreset
+import io.github.mangi.eta.data.model.VideoGenModelPresets
+import io.github.mangi.eta.data.model.VideoGenRuntimeConfig
+import io.github.mangi.eta.data.model.VideoGenSettings
 import io.github.mangi.eta.data.model.XaiImageConfig
 import io.github.mangi.eta.data.provider.BuiltinProviders
+import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import io.github.mangi.eta.data.provider.ProviderSourceRegistry
 import java.net.InetAddress
 import java.net.URI
@@ -52,6 +65,34 @@ internal data class LinkedImageProviderOption(
     val baseUrl: String,
 )
 
+internal data class LinkedMcpServerOption(
+    val id: String,
+    val name: String,
+    val url: String,
+    val hasBearerToken: Boolean,
+    val enabled: Boolean,
+)
+
+internal data class LinkableGeminiVideoProvider(
+    val id: String,
+    val name: String,
+    val baseUrl: String,
+    val endpointMode: String,
+    val hasApiKey: Boolean,
+    val videoModels: List<VideoGenModelPreset> = emptyList(),
+)
+
+internal data class GflowConnectionTestResult(
+    val ok: Boolean,
+    val authenticated: Boolean,
+    val profile: String = "",
+    val userEmail: String? = null,
+    val credits: Int? = null,
+    val endpointUrl: String = "",
+    val message: String = "",
+    val remediationHint: String? = null,
+)
+
 internal object ImageGenSettingsRepository {
     private const val PREFS_NAME = "eta_image_gen_secrets"
     private const val KEY_CREDENTIALS = "credentials"
@@ -63,6 +104,12 @@ internal object ImageGenSettingsRepository {
     suspend fun settings(): ImageGenSettings = SettingsDataStore.imageGenSettings()
 
     suspend fun save(settings: ImageGenSettings) = SettingsDataStore.setImageGenSettings(settings)
+
+    fun videoGenSettingsFlow(): Flow<VideoGenSettings> = SettingsDataStore.videoGenSettingsFlow()
+
+    suspend fun loadVideoGenSettings(): VideoGenSettings = SettingsDataStore.videoGenSettings()
+
+    suspend fun saveVideoGenSettings(settings: VideoGenSettings) = SettingsDataStore.setVideoGenSettings(settings)
 
     suspend fun credentials(context: Context): ImageGenCredentials = withContext(Dispatchers.IO) {
         val encoded = context.applicationContext
@@ -122,6 +169,7 @@ internal object ImageGenSettingsRepository {
                             ImageGenBackend.SILICONFLOW ->
                                 ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.SILICONFLOW ||
                                     provider.baseUrl.contains("siliconflow", ignoreCase = true)
+                            ImageGenBackend.GFLOW_MCP -> false
                         }
                     }
                     .map { provider ->
@@ -135,6 +183,57 @@ internal object ImageGenSettingsRepository {
             }.getOrDefault(emptyList())
         }
 
+    /** 列出可用于 GFLOW MCP 一键关联的 HTTP MCP 服务器（过滤 STDIO 与空地址）。 */
+    suspend fun listLinkableMcpServers(): List<LinkedMcpServerOption> = withContext(Dispatchers.IO) {
+        runCatching {
+            McpServerRepository.servers()
+                .filter { it.transportType == McpTransportType.HTTP && it.url.isNotBlank() }
+                .map { server ->
+                    val token = runCatching { McpServerRepository.bearerToken(server.id) }.getOrNull()
+                    LinkedMcpServerOption(
+                        id = server.id,
+                        name = server.name,
+                        url = server.url.trim(),
+                        hasBearerToken = !token.isNullOrBlank(),
+                        enabled = server.enabled,
+                    )
+                }
+        }.getOrDefault(emptyList())
+    }
+
+    /** 列出可用于 Google Gemini 视频后端一键关联的非 OAuth Gemini 服务商，并自动提取其已拉取/配置的视频模型。 */
+    suspend fun listLinkableGeminiVideoProviders(): List<LinkableGeminiVideoProvider> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                listLinkableGeminiVideoProvidersPure(ProviderRepository.allProviders())
+            }.getOrDefault(emptyList())
+        }
+
+    internal fun listLinkableGeminiVideoProvidersPure(
+        allProviders: List<ProviderSetting>,
+    ): List<LinkableGeminiVideoProvider> = allProviders
+        .filterIsInstance<GeminiProviderSetting>()
+        .filterNot { ProviderAuthModes.isOAuth(it.authMode) }
+        .map { provider ->
+            val seen = LinkedHashSet<String>()
+            val videoModels = provider.models.mapNotNull { model ->
+                val rawId = model.modelId.trim()
+                if (rawId.isEmpty() || !GeminiModelCapabilities.isVideoGenerationModel(rawId)) return@mapNotNull null
+                if (!seen.add(rawId.lowercase())) return@mapNotNull null
+                val baseCap = VideoGenModelPresets.resolveCapability(VideoGenBackend.GEMINI, rawId)
+                val label = model.displayName.trim().ifEmpty { baseCap.label }
+                baseCap.copy(id = rawId, label = label)
+            }
+            LinkableGeminiVideoProvider(
+                id = provider.id,
+                name = provider.name,
+                baseUrl = provider.baseUrl.trim(),
+                endpointMode = GeminiEndpointMode.normalize(provider.endpointMode),
+                hasApiKey = provider.apiKey.isNotBlank(),
+                videoModels = videoModels,
+            )
+        }
+
     suspend fun resolveRuntimeConfig(
         context: Context,
         settingsOverride: ImageGenSettings? = null,
@@ -143,7 +242,71 @@ internal object ImageGenSettingsRepository {
         val settings = settingsOverride ?: runCatching { settings() }.getOrDefault(ImageGenSettings())
         val credentials = credentialsOverride ?: runCatching { credentials(context) }.getOrDefault(ImageGenCredentials())
         val allProviders = runCatching { ProviderRepository.allProviders() }.getOrDefault(emptyList())
-        resolveRuntimeConfigPure(settings, credentials, allProviders)
+        val (mcpServers, mcpTokens) = loadMcpServersAndTokens(context)
+        resolveRuntimeConfigPure(settings, credentials, allProviders, mcpServers, mcpTokens)
+    }
+
+    suspend fun resolveVideoGenRuntimeConfig(
+        context: Context,
+        videoSettingsOverride: VideoGenSettings? = null,
+        imageSettingsOverride: ImageGenSettings? = null,
+        credentialsOverride: ImageGenCredentials? = null,
+    ): VideoGenRuntimeConfig = withContext(Dispatchers.IO) {
+        val videoSettings = videoSettingsOverride ?: runCatching { loadVideoGenSettings() }.getOrDefault(VideoGenSettings())
+        val imageSettings = imageSettingsOverride ?: runCatching { settings() }.getOrDefault(ImageGenSettings())
+        val credentials = credentialsOverride ?: runCatching { credentials(context) }.getOrDefault(ImageGenCredentials())
+        val allProviders = runCatching { ProviderRepository.allProviders() }.getOrDefault(emptyList())
+        val (mcpServers, mcpTokens) = loadMcpServersAndTokens(context)
+        resolveVideoGenRuntimeConfigPure(videoSettings, imageSettings, credentials, mcpServers, mcpTokens, allProviders)
+    }
+
+    suspend fun testGflowConnectionAndCredits(
+        context: Context,
+        imageSettingsOverride: ImageGenSettings? = null,
+        credentialsOverride: ImageGenCredentials? = null,
+        runController: AgentRunController? = null,
+    ): GflowConnectionTestResult = withContext(Dispatchers.IO) {
+        val resolved = resolveVideoGenRuntimeConfig(
+            context = context,
+            videoSettingsOverride = VideoGenSettings(enabled = true),
+            imageSettingsOverride = imageSettingsOverride,
+            credentialsOverride = credentialsOverride,
+        )
+        validateEndpointUrl(resolved.endpointUrl)?.let { err ->
+            return@withContext GflowConnectionTestResult(
+                ok = false,
+                authenticated = false,
+                profile = resolved.profile,
+                endpointUrl = resolved.endpointUrl,
+                message = err,
+            )
+        }
+        GflowMcpMediaClient.probeAuthAndCredits(
+            connection = GflowMcpConnection(
+                endpointUrl = resolved.endpointUrl,
+                bearerToken = resolved.bearerToken,
+                profile = resolved.profile,
+                maxCredits = resolved.maxCredits,
+            ),
+            runController = runController,
+        )
+    }
+
+    private suspend fun loadMcpServersAndTokens(context: Context): Pair<List<McpServerSetting>, Map<String, String>> {
+        val servers = runCatching { McpServerRepository.servers() }.getOrDefault(emptyList())
+        if (servers.isEmpty()) return emptyList<McpServerSetting>() to emptyMap()
+        val secretStore = runCatching { McpSecretStore(context.applicationContext) }.getOrNull()
+        val tokens = buildMap {
+            servers.forEach { server ->
+                val token = runCatching {
+                    secretStore?.bearerToken(server.id) ?: McpServerRepository.bearerToken(server.id)
+                }.getOrNull()
+                if (!token.isNullOrBlank()) {
+                    put(server.id, token.trim())
+                }
+            }
+        }
+        return servers to tokens
     }
 
     /**
@@ -155,6 +318,8 @@ internal object ImageGenSettingsRepository {
         settings: ImageGenSettings,
         credentials: ImageGenCredentials,
         allProviders: List<ProviderSetting>,
+        mcpServers: List<McpServerSetting> = emptyList(),
+        mcpBearerTokens: Map<String, String> = emptyMap(),
     ): ImageGenRuntimeConfig = when (settings.backend) {
         ImageGenBackend.GEMINI -> resolveGemini(settings, credentials, allProviders)
         ImageGenBackend.OPENAI_COMPATIBLE -> resolveOpenAi(settings, credentials, allProviders)
@@ -162,6 +327,229 @@ internal object ImageGenSettingsRepository {
         ImageGenBackend.DOUBAO -> resolveDoubao(settings, credentials, allProviders)
         ImageGenBackend.QWEN -> resolveQwen(settings, credentials, allProviders)
         ImageGenBackend.SILICONFLOW -> resolveSiliconFlow(settings, credentials, allProviders)
+        ImageGenBackend.GFLOW_MCP -> resolveGflowImage(settings, credentials, mcpServers, mcpBearerTokens)
+    }
+
+    internal fun resolveVideoGenRuntimeConfigPure(
+        videoSettings: VideoGenSettings,
+        imageSettings: ImageGenSettings,
+        credentials: ImageGenCredentials,
+        mcpServers: List<McpServerSetting> = emptyList(),
+        mcpBearerTokens: Map<String, String> = emptyMap(),
+        allProviders: List<ProviderSetting> = emptyList(),
+    ): VideoGenRuntimeConfig = when (videoSettings.backend) {
+        VideoGenBackend.GFLOW_MCP -> resolveGflowVideo(videoSettings, imageSettings, credentials, mcpServers, mcpBearerTokens)
+        VideoGenBackend.GEMINI -> resolveGeminiVideo(videoSettings, credentials, allProviders)
+    }
+
+    private fun resolveGflowVideo(
+        videoSettings: VideoGenSettings,
+        imageSettings: ImageGenSettings,
+        credentials: ImageGenCredentials,
+        mcpServers: List<McpServerSetting>,
+        mcpBearerTokens: Map<String, String>,
+    ): VideoGenRuntimeConfig {
+        val cfg = imageSettings.gflowMcp
+        val endpoint = resolveGflowEndpoint(cfg, credentials, mcpServers, mcpBearerTokens)
+        return VideoGenRuntimeConfig(
+            enabled = videoSettings.enabled,
+            backend = VideoGenBackend.GFLOW_MCP,
+            model = cfg.videoModel.trim().ifEmpty { GflowMcpConfig.DEFAULT_VIDEO_MODEL },
+            endpointUrl = endpoint.endpointUrl,
+            bearerToken = endpoint.bearerToken,
+            profile = cfg.profile.trim(),
+            maxCredits = cfg.maxCredits.coerceIn(0, GflowMcpConfig.MAX_CREDITS_LIMIT),
+            defaultAspectRatio = videoSettings.defaultAspectRatio,
+            defaultDurationSec = videoSettings.defaultDurationSec,
+            defaultResolution = videoSettings.defaultResolution,
+            linkedMcpServerId = endpoint.linkedServer?.id,
+            linkedMcpServerName = endpoint.linkedServer?.name,
+        )
+    }
+
+    private fun resolveGeminiVideo(
+        videoSettings: VideoGenSettings,
+        credentials: ImageGenCredentials,
+        allProviders: List<ProviderSetting>,
+    ): VideoGenRuntimeConfig {
+        val cfg = videoSettings.gemini
+        val standaloneKey = credentials.geminiVideoApiKey.trim()
+        val standaloneUrl = cfg.baseUrl.trim()
+        val linkId = cfg.linkedProviderId.trim()
+        val model = cfg.model.trim().ifEmpty { GeminiVideoConfig.DEFAULT_MODEL }
+
+        if (linkId == ImageGenSettings.STANDALONE_LINK_ID) {
+            return VideoGenRuntimeConfig(
+                enabled = videoSettings.enabled,
+                backend = VideoGenBackend.GEMINI,
+                model = model,
+                endpointUrl = standaloneUrl.ifEmpty { GeminiProviderSetting.DEFAULT_BASE_URL },
+                apiKey = standaloneKey,
+                geminiEndpointMode = GeminiEndpointMode.normalize(cfg.endpointMode),
+                defaultAspectRatio = videoSettings.defaultAspectRatio,
+                defaultDurationSec = videoSettings.defaultDurationSec,
+                defaultResolution = videoSettings.defaultResolution,
+            )
+        }
+
+        val geminiProviders = allProviders
+            .filterIsInstance<GeminiProviderSetting>()
+            .filterNot { ProviderAuthModes.isOAuth(it.authMode) }
+
+        if (linkId.isNotEmpty()) {
+            val explicit = geminiProviders.firstOrNull { it.id == linkId }
+            return if (explicit != null) {
+                VideoGenRuntimeConfig(
+                    enabled = videoSettings.enabled,
+                    backend = VideoGenBackend.GEMINI,
+                    model = model,
+                    endpointUrl = explicit.baseUrl.trim().ifEmpty { GeminiProviderSetting.DEFAULT_BASE_URL },
+                    apiKey = explicit.apiKey.trim(),
+                    customHeaders = explicit.customHeaders,
+                    geminiEndpointMode = GeminiEndpointMode.normalize(explicit.endpointMode),
+                    defaultAspectRatio = videoSettings.defaultAspectRatio,
+                    defaultDurationSec = videoSettings.defaultDurationSec,
+                    defaultResolution = videoSettings.defaultResolution,
+                    linkedProviderId = explicit.id,
+                    linkedProviderName = explicit.name,
+                )
+            } else {
+                // 显式关联的服务商已被删除时，失败关闭，不静默回退到独立 Key 跨主机发送。
+                VideoGenRuntimeConfig(
+                    enabled = videoSettings.enabled,
+                    backend = VideoGenBackend.GEMINI,
+                    model = model,
+                    endpointUrl = "",
+                    apiKey = "",
+                    geminiEndpointMode = GeminiEndpointMode.normalize(cfg.endpointMode),
+                    defaultAspectRatio = videoSettings.defaultAspectRatio,
+                    defaultDurationSec = videoSettings.defaultDurationSec,
+                    defaultResolution = videoSettings.defaultResolution,
+                )
+            }
+        }
+
+        if (standaloneKey.isNotEmpty()) {
+            return VideoGenRuntimeConfig(
+                enabled = videoSettings.enabled,
+                backend = VideoGenBackend.GEMINI,
+                model = model,
+                endpointUrl = standaloneUrl.ifEmpty { GeminiProviderSetting.DEFAULT_BASE_URL },
+                apiKey = standaloneKey,
+                geminiEndpointMode = GeminiEndpointMode.normalize(cfg.endpointMode),
+                defaultAspectRatio = videoSettings.defaultAspectRatio,
+                defaultDurationSec = videoSettings.defaultDurationSec,
+                defaultResolution = videoSettings.defaultResolution,
+            )
+        }
+
+        val autoMatched = geminiProviders.firstOrNull {
+            it.id == BuiltinProviders.GEMINI_ID && it.apiKey.isNotBlank()
+        } ?: geminiProviders.firstOrNull { it.apiKey.isNotBlank() }
+
+        return if (autoMatched != null) {
+            VideoGenRuntimeConfig(
+                enabled = videoSettings.enabled,
+                backend = VideoGenBackend.GEMINI,
+                model = model,
+                endpointUrl = autoMatched.baseUrl.trim().ifEmpty { GeminiProviderSetting.DEFAULT_BASE_URL },
+                apiKey = autoMatched.apiKey.trim(),
+                customHeaders = autoMatched.customHeaders,
+                geminiEndpointMode = GeminiEndpointMode.normalize(autoMatched.endpointMode),
+                defaultAspectRatio = videoSettings.defaultAspectRatio,
+                defaultDurationSec = videoSettings.defaultDurationSec,
+                defaultResolution = videoSettings.defaultResolution,
+                linkedProviderId = autoMatched.id,
+                linkedProviderName = autoMatched.name,
+            )
+        } else {
+            VideoGenRuntimeConfig(
+                enabled = videoSettings.enabled,
+                backend = VideoGenBackend.GEMINI,
+                model = model,
+                endpointUrl = standaloneUrl.ifEmpty { GeminiProviderSetting.DEFAULT_BASE_URL },
+                apiKey = "",
+                geminiEndpointMode = GeminiEndpointMode.normalize(cfg.endpointMode),
+                defaultAspectRatio = videoSettings.defaultAspectRatio,
+                defaultDurationSec = videoSettings.defaultDurationSec,
+                defaultResolution = videoSettings.defaultResolution,
+            )
+        }
+    }
+
+    private data class ResolvedGflowEndpoint(
+        val endpointUrl: String,
+        val bearerToken: String,
+        val linkedServer: McpServerSetting?,
+    )
+
+    private fun resolveGflowEndpoint(
+        cfg: GflowMcpConfig,
+        credentials: ImageGenCredentials,
+        mcpServers: List<McpServerSetting>,
+        mcpBearerTokens: Map<String, String>,
+    ): ResolvedGflowEndpoint {
+        val standaloneUrl = cfg.endpointUrl.trim()
+        val standaloneToken = credentials.gflowMcpBearerToken.trim()
+        val linkId = cfg.linkedMcpServerId.trim()
+        if (linkId == ImageGenSettings.STANDALONE_LINK_ID) {
+            return ResolvedGflowEndpoint(standaloneUrl, standaloneToken, null)
+        }
+        val httpServers = mcpServers.filter { it.transportType == McpTransportType.HTTP && it.url.isNotBlank() }
+        if (linkId.isNotEmpty()) {
+            val explicit = httpServers.firstOrNull { it.id == linkId }
+            return if (explicit != null) {
+                ResolvedGflowEndpoint(
+                    endpointUrl = explicit.url.trim(),
+                    bearerToken = mcpBearerTokens[explicit.id].orEmpty().trim(),
+                    linkedServer = explicit,
+                )
+            } else {
+                // 显式关联的服务器已被删除时，不静默回退到独立 Token 跨主机发送。
+                ResolvedGflowEndpoint("", "", null)
+            }
+        }
+        if (standaloneUrl.isNotEmpty() || standaloneToken.isNotEmpty()) {
+            return ResolvedGflowEndpoint(standaloneUrl, standaloneToken, null)
+        }
+        val autoMatched = httpServers.firstOrNull { server ->
+            server.tools.any { it.name == "gflow_generate_image" || it.name == "gflow_generate_video" }
+        } ?: httpServers.firstOrNull { server ->
+            server.name.contains("gflow", ignoreCase = true) ||
+                server.url.contains("gflow", ignoreCase = true)
+        }
+        return if (autoMatched != null) {
+            ResolvedGflowEndpoint(
+                endpointUrl = autoMatched.url.trim(),
+                bearerToken = mcpBearerTokens[autoMatched.id].orEmpty().trim(),
+                linkedServer = autoMatched,
+            )
+        } else {
+            ResolvedGflowEndpoint("", "", null)
+        }
+    }
+
+    private fun resolveGflowImage(
+        settings: ImageGenSettings,
+        credentials: ImageGenCredentials,
+        mcpServers: List<McpServerSetting>,
+        mcpBearerTokens: Map<String, String>,
+    ): ImageGenRuntimeConfig {
+        val cfg = settings.gflowMcp
+        val endpoint = resolveGflowEndpoint(cfg, credentials, mcpServers, mcpBearerTokens)
+        return ImageGenRuntimeConfig(
+            enabled = settings.enabled,
+            backend = ImageGenBackend.GFLOW_MCP,
+            model = cfg.imageModel.trim().ifEmpty { GflowMcpConfig.DEFAULT_IMAGE_MODEL },
+            baseUrl = endpoint.endpointUrl,
+            apiKey = endpoint.bearerToken,
+            defaultAspectRatio = settings.defaultAspectRatio,
+            defaultResolution = settings.defaultResolution,
+            gflowProfile = cfg.profile.trim(),
+            gflowMaxCredits = cfg.maxCredits.coerceIn(0, GflowMcpConfig.MAX_CREDITS_LIMIT),
+            gflowLinkedServerId = endpoint.linkedServer?.id,
+            gflowLinkedServerName = endpoint.linkedServer?.name,
+        )
     }
 
     private fun resolveGemini(

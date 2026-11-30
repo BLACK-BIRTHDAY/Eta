@@ -2,13 +2,16 @@ package io.github.mangi.eta.ui.components
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.LruCache
+import android.widget.MediaController
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,10 +38,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -77,16 +83,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
+import io.github.mangi.eta.agent.videogen.GeneratedVideoStore
 import io.github.mangi.eta.ui.components.chat.rememberChatImageBitmap
 import java.io.File
 import java.net.URI
@@ -225,7 +237,7 @@ internal suspend fun saveChatVideoToGallery(context: Context, source: String) {
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
-                showToast(appContext, appContext.getString(R.string.ui_misc_image_saved_gallery))
+                showToast(appContext, appContext.getString(R.string.videogen_card_saved_single))
             } else {
                 runCatching { resolver.delete(uri, null, null) }
                 showToast(appContext, appContext.getString(R.string.ui_misc_save_failed_retry))
@@ -234,6 +246,276 @@ internal suspend fun saveChatVideoToGallery(context: Context, source: String) {
             throw e
         } catch (_: Exception) {
             showToast(appContext, appContext.getString(R.string.ui_misc_save_failed_retry))
+        }
+    }
+}
+
+internal fun formatVideoDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs.coerceAtLeast(0L) / 1000L).toInt()
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
+}
+
+internal suspend fun shareChatVideo(
+    context: Context,
+    source: String,
+    videoIdOrPath: String? = null,
+): Result<Unit> = withContext(Dispatchers.IO) {
+    val candidate = videoIdOrPath?.trim()?.takeIf { it.isNotEmpty() } ?: source.trim()
+    val resolvedFile = resolveLocalMediaFile(source.trim())
+    if (videoIdOrPath != null || (resolvedFile != null && GeneratedVideoStore.isManagedGeneratedFile(context, resolvedFile))) {
+        val managedResult = GeneratedVideoStore.shareVideo(context, candidate)
+        if (managedResult.isSuccess) return@withContext managedResult
+    }
+    runCatching {
+        val file = resolvedFile ?: error("Local video file not found")
+        val appContext = context.applicationContext ?: context
+        val authority = "${appContext.packageName}.fileprovider"
+        val shareFile = runCatching {
+            FileProvider.getUriForFile(appContext, authority, file)
+            file
+        }.getOrElse {
+            val sharedDir = File(appContext.cacheDir, "shared_videos").apply { mkdirs() }
+            val ext = file.extension.ifBlank { "mp4" }
+            val copy = File(sharedDir, "share_${System.currentTimeMillis()}.$ext")
+            file.copyTo(copy, overwrite = true)
+            copy
+        }
+        val contentUri = FileProvider.getUriForFile(appContext, authority, shareFile)
+        val mimeType = when (shareFile.extension.lowercase()) {
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "mkv" -> "video/x-matroska"
+            "gif" -> "image/gif"
+            else -> "video/mp4"
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, contentUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(
+            sendIntent,
+            appContext.getString(R.string.videogen_share_chooser_title),
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    }
+}
+
+/**
+ * 复用型全屏视频播放器弹窗：支持原生 VideoView + MediaController 播放、保存至相册（Movies/Eta）与系统分享。
+ */
+@Composable
+internal fun ChatVideoPlayerDialog(
+    source: String,
+    onDismiss: () -> Unit,
+    videoIdOrPath: String? = null,
+    title: String? = null,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val coroutineScope = rememberCoroutineScope()
+    var saving by remember(source) { mutableStateOf(false) }
+    var sharing by remember(source) { mutableStateOf(false) }
+    val videoFile = remember(source) { resolveChatMediaFile(source) }
+    var videoViewRef by remember(source) { mutableStateOf<VideoView?>(null) }
+
+    DisposableEffect(source) {
+        onDispose {
+            runCatching { videoViewRef?.stopPlayback() }
+            videoViewRef = null
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.96f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onDismiss() },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (videoFile != null) {
+                AndroidView(
+                    factory = { ctx ->
+                        VideoView(ctx).apply {
+                            val controller = MediaController(ctx)
+                            controller.setAnchorView(this)
+                            setMediaController(controller)
+                            setVideoPath(videoFile.absolutePath)
+                            setOnPreparedListener { mp ->
+                                mp.isLooping = true
+                                start()
+                            }
+                            videoViewRef = this
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 72.dp),
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.videogen_player_missing),
+                    style = MiuixTheme.textStyles.body2,
+                    color = Color.White.copy(alpha = 0.78f),
+                )
+            }
+
+            // 顶部返回按钮与可选标题
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable { onDismiss() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.videogen_player_close_desc),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (!title.isNullOrBlank()) {
+                    Text(
+                        text = title,
+                        style = MiuixTheme.textStyles.footnote1.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = Color.White.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            // 底部操作胶囊：分享 + 保存到 Movies/Eta
+            if (videoFile != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 20.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable(enabled = !sharing) {
+                                sharing = true
+                                coroutineScope.launch {
+                                    try {
+                                        val res = shareChatVideo(context, source, videoIdOrPath)
+                                        if (res.isFailure) {
+                                            Toast.makeText(
+                                                context,
+                                                resources.getString(R.string.videogen_card_share_failed),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    } finally {
+                                        sharing = false
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = Color.White.copy(alpha = if (sharing) 0.6f else 0.94f),
+                        )
+                        Text(
+                            text = stringResource(R.string.imagegen_card_action_share),
+                            style = MiuixTheme.textStyles.footnote1.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = Color.White.copy(alpha = if (sharing) 0.6f else 0.94f),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable(enabled = !saving) {
+                                saving = true
+                                coroutineScope.launch {
+                                    try {
+                                        val managed = videoIdOrPath != null ||
+                                            GeneratedVideoStore.isManagedGeneratedFile(context, videoFile)
+                                        if (managed) {
+                                            val res = withContext(Dispatchers.IO + NonCancellable) {
+                                                GeneratedVideoStore.exportToGallery(
+                                                    context,
+                                                    videoIdOrPath ?: videoFile.absolutePath,
+                                                )
+                                            }
+                                            Toast.makeText(
+                                                context,
+                                                resources.getString(
+                                                    if (res.isSuccess) R.string.videogen_card_saved_single
+                                                    else R.string.videogen_card_save_failed,
+                                                ),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        } else {
+                                            saveChatVideoToGallery(context, source)
+                                        }
+                                    } finally {
+                                        saving = false
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
+                        )
+                        Text(
+                            text = stringResource(if (saving) R.string.page_saving_d70d42 else R.string.action_save),
+                            style = MiuixTheme.textStyles.footnote1.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = Color.White.copy(alpha = if (saving) 0.6f else 0.94f),
+                        )
+                    }
+                }
+            }
         }
     }
 }

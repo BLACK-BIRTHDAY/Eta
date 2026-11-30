@@ -7,6 +7,7 @@
     <string name="imagegen_backend_doubao">豆包（火山方舟 Seedream）</string>
     <string name="imagegen_backend_qwen">千问（阿里云百炼 Qwen-Image）</string>
     <string name="imagegen_backend_siliconflow">硅基流动（SiliconFlow）</string>
+    <string name="imagegen_backend_gflow_mcp">Google Flow（GFLOW MCP）</string>
 
     <string name="imagegen_backend_short_gemini">Gemini</string>
     <string name="imagegen_backend_short_openai">OpenAI 兼容</string>
@@ -14,6 +15,7 @@
     <string name="imagegen_backend_short_doubao">豆包 Seedream</string>
     <string name="imagegen_backend_short_qwen">千问 Qwen-Image</string>
     <string name="imagegen_backend_short_siliconflow">硅基流动</string>
+    <string name="imagegen_backend_short_gflow_mcp">GFLOW MCP</string>
 
     <!-- Aspect ratios -->
     <string name="imagegen_aspect_ratio_auto">自动</string>
@@ -69,11 +71,13 @@
     <string name="imagegen_official_default">官方默认</string>
     <string name="imagegen_linked_provider_footer_with_url">当前完整复用「%1$s」的 API Key 与连接地址（%2$s）。如需指定其他地址或地域，请将「凭据来源」切换为「独立填写 API Key」。</string>
     <string name="imagegen_linked_provider_footer">已复用「%1$s」的密钥与地址</string>
+    <string name="imagegen_linked_gemini_provider_footer">已复用「%1$s」的密钥与地址（%2$s）</string>
     <string name="imagegen_section_connection">连接与模型参数</string>
     <string name="imagegen_field_model_id">模型 ID</string>
     <string name="imagegen_field_model_or_endpoint_id">模型 ID 或 Endpoint ID</string>
     <string name="imagegen_gemini_platform">接入平台</string>
     <string name="imagegen_gemini_endpoint_ai_studio">Google AI Studio（Interactions API）</string>
+    <string name="imagegen_gemini_endpoint_generate_content">Google AI Studio（GenerateContent API）</string>
     <string name="imagegen_gemini_endpoint_vertex">Google Cloud Vertex AI</string>
     <string name="imagegen_field_base_url_optional">接口地址（留空使用官方默认）</string>
     <string name="imagegen_field_vertex_project">Vertex Project（Express 模式留空）</string>
@@ -227,4 +231,128 @@
     <string name="imagegen_http_error_summary">%1$s请求失败（HTTP %2$d）：%3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s请求失败（HTTP %2$d / %3$s）：%4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI 官方已下线 gpt-image-1，请改用 gpt-image-2.6-flare / gpt-image-2.5-flare 或 gpt-image-1.5</string>
+
+    <!-- Settings entry summary -->
+    <string name="imagegen_settings_summary_both">已开启生图与生视频</string>
+    <string name="imagegen_settings_summary_image_only">已开启生图</string>
+    <string name="imagegen_settings_summary_video_only">已开启生视频</string>
+    <string name="imagegen_settings_summary_off">已关闭</string>
+
+    <!-- Video generation settings -->
+    <string name="videogen_section_title">AI 生视频</string>
+    <string name="videogen_enable_title">启用 AI 生视频</string>
+    <string name="videogen_enable_summary">开启后对话模型可调用生视频工具生成、延长、编辑、超分、拼接或连拍视频，并直接在聊天中播放</string>
+    <string name="videogen_backend_label">视频提供商</string>
+    <string name="videogen_backend_gflow_mcp">Google Flow（GFLOW MCP）</string>
+    <string name="videogen_backend_gemini">Google Gemini</string>
+    <string name="videogen_gemini_connection_source">Gemini 服务商来源</string>
+    <string name="videogen_gemini_link_auto_match">自动匹配已有 Gemini 服务商</string>
+    <string name="videogen_gemini_link_auto_match_found">自动匹配（%1$s）</string>
+    <string name="videogen_gemini_link_standalone">独立填写接口与 API Key</string>
+    <string name="videogen_gemini_link_standalone_summary">单独配置 Gemini 视频接口地址与 API Key</string>
+    <string name="videogen_gemini_linked_provider_title">已关联 Gemini 服务商：%1$s</string>
+    <string name="videogen_gemini_linked_key_present">已配置 API Key</string>
+    <string name="videogen_gemini_linked_key_absent">未配置 API Key</string>
+    <string name="videogen_gemini_field_base_url">接口地址（留空默认 https://generativelanguage.googleapis.com）</string>
+    <string name="videogen_error_gemini_requires_api_key">请先填写 Gemini API Key 或关联已有 Gemini 服务商</string>
+    <string name="videogen_error_gemini_endpoint_required">请先填写 Gemini 接口地址或关联已有 Gemini 服务商</string>
+    <string name="videogen_model_presets">视频模型预设</string>
+    <string name="videogen_field_model_id">视频模型 ID</string>
+    <string name="videogen_default_aspect_ratio">默认视频比例</string>
+    <string name="videogen_aspect_ratio_16_9">16:9 横屏</string>
+    <string name="videogen_aspect_ratio_9_16">9:16 竖屏</string>
+    <string name="videogen_default_duration">默认时长</string>
+    <string name="videogen_duration_seconds">%1$d 秒</string>
+    <string name="videogen_default_resolution">默认分辨率</string>
+    <string name="videogen_resolution_360p">360p 标准</string>
+    <string name="videogen_resolution_720p">720p 高清</string>
+    <string name="videogen_resolution_1080p">1080p 超清</string>
+    <string name="videogen_resolution_4k">4K 极清</string>
+
+    <!-- Shared GFLOW MCP connection -->
+    <string name="gflow_section_connection">GFLOW MCP 连接（生图与生视频共享）</string>
+    <string name="gflow_connection_source">连接来源</string>
+    <string name="gflow_link_auto_match">自动匹配已有 HTTP MCP 服务器</string>
+    <string name="gflow_link_standalone">独立填写地址</string>
+    <string name="gflow_link_server_disabled">%1$s（未启用）</string>
+    <string name="gflow_linked_server_title">已关联 MCP 服务器：%1$s</string>
+    <string name="gflow_linked_token_present">已配置 Bearer Token</string>
+    <string name="gflow_linked_token_absent">未配置 Bearer Token（本机环回可留空）</string>
+    <string name="gflow_field_endpoint_url">MCP 地址（如 http://192.168.1.83:8000/mcp）</string>
+    <string name="gflow_field_bearer_token">Bearer Token（本机环回可选）</string>
+    <string name="gflow_field_profile">Flow Profile（留空使用服务端默认）</string>
+    <string name="gflow_field_max_credits">单次积分上限（默认 1000，0 跟随服务端）</string>
+    <string name="gflow_action_test_connection">测试连接与积分</string>
+    <string name="gflow_action_testing_connection">正在测试连接…</string>
+    <string name="gflow_test_connected_title">连接成功（不消耗积分）</string>
+    <string name="gflow_test_unauthenticated_title">已连上 MCP，但 Flow 尚未登录</string>
+    <string name="gflow_test_failed_title">连接测试失败</string>
+    <string name="gflow_test_profile_line">Profile：%1$s</string>
+    <string name="gflow_test_email_line">账号：%1$s</string>
+    <string name="gflow_test_credits_line">剩余积分：%1$d</string>
+    <string name="gflow_test_endpoint_line">端点：%1$s</string>
+    <string name="gflow_error_endpoint_required">请先填写 GFLOW MCP 地址或关联已有 HTTP MCP 服务器</string>
+    <string name="gflow_error_video_model_empty">视频模型 ID 不能为空</string>
+    <string name="gflow_status_saved_both">已保存并启用 AI 生图与生视频</string>
+    <string name="gflow_status_saved_video_enabled">已保存并启用 AI 生视频</string>
+
+    <!-- Media card upscale & billing status -->
+    <string name="imagegen_card_upscaling">正在超分图片</string>
+    <string name="imagegen_card_upscale_badge">图片超分</string>
+    <string name="media_charged_no">未扣费</string>
+    <string name="media_charged_maybe">可能已扣费，请检查 Flow 项目</string>
+    <string name="media_charged_yes">已扣费</string>
+
+    <!-- Video chat card & player -->
+    <string name="videogen_action_generate">生成视频</string>
+    <string name="videogen_action_extend">延长视频</string>
+    <string name="videogen_action_edit">编辑视频</string>
+    <string name="videogen_action_upscale">视频超分</string>
+    <string name="videogen_action_concat">拼接视频</string>
+    <string name="videogen_action_chain">连拍视频</string>
+    <string name="videogen_card_chain_progress">第 %1$d/%2$d 段</string>
+    <string name="videogen_card_chain_total">共 %1$d 段</string>
+    <string name="videogen_card_completed">视频生成完成</string>
+    <string name="videogen_card_failed">视频生成失败</string>
+    <string name="videogen_card_cancelled">视频生成已取消</string>
+    <string name="videogen_card_partial_notice">部分片段已生成，后续步骤未完成</string>
+    <string name="videogen_card_save_gallery">保存相册</string>
+    <string name="videogen_card_save_all">全部保存</string>
+    <string name="videogen_card_saved_single">已保存到相册 Movies/Eta</string>
+    <string name="videogen_card_saved_multiple">已保存 %1$d 个视频到相册</string>
+    <string name="videogen_card_save_failed">保存视频失败，请重试</string>
+    <string name="videogen_card_share_failed">分享视频失败</string>
+    <string name="videogen_card_details_label">详情</string>
+    <string name="videogen_card_video_missing">本地视频已被清理</string>
+    <string name="videogen_card_credits_spent">消耗 %1$d 积分</string>
+    <string name="videogen_card_remote_id">远端 ID：%1$s</string>
+    <string name="videogen_card_clip_index">片段 %1$d</string>
+    <string name="videogen_player_close_desc">关闭视频播放</string>
+    <string name="videogen_player_missing">无法加载本地视频文件</string>
+    <string name="videogen_generated_video_desc">AI 生成的视频</string>
+    <string name="videogen_share_chooser_title">分享视频</string>
+
+    <!-- Unified AI Media Gallery -->
+    <string name="media_gallery_section_title">本地媒体</string>
+    <string name="media_gallery_open_title">AI 媒体画廊</string>
+    <string name="media_gallery_summary_empty">暂无本地图片或视频</string>
+    <string name="media_gallery_summary_counts">%1$d 张图 · %2$d 个视频 · %3$s</string>
+    <string name="media_gallery_tab_all">全部 (%1$d)</string>
+    <string name="media_gallery_tab_images">图片 (%1$d)</string>
+    <string name="media_gallery_tab_videos">视频 (%1$d)</string>
+    <string name="media_gallery_header_summary">共 %1$d 项 · 占用 %2$s</string>
+    <string name="media_gallery_empty_all_title">还没有生成的媒体</string>
+    <string name="media_gallery_empty_all_summary">开启 AI 生图或生视频后，在聊天中生成的图片和视频会自动保存到这里</string>
+    <string name="media_gallery_empty_videos_title">还没有生成的视频</string>
+    <string name="media_gallery_empty_videos_summary">开启 AI 生视频后，在聊天中让 Eta 生成视频即可自动保存到这里</string>
+    <string name="media_gallery_delete_video_title">删除这个视频</string>
+    <string name="media_gallery_delete_video_message">删除后将无法在聊天历史中再次播放这个本地视频。</string>
+    <string name="media_gallery_delete_video_desc">删除视频</string>
+    <string name="media_gallery_clear_all_title">清空全部本地媒体</string>
+    <string name="media_gallery_clear_all_message">将删除本地缓存的 %1$d 项媒体（约 %2$s），已保存到系统相册的文件不受影响。</string>
+    <string name="media_gallery_clear_videos_title">清空已生成视频</string>
+    <string name="media_gallery_clear_videos_message">将删除本地缓存的 %1$d 个视频（约 %2$s），已保存到系统相册的视频不受影响。</string>
+    <string name="media_gallery_cleared_items">已清理 %1$d 项本地媒体</string>
+    <string name="media_gallery_cleared_videos">已清理 %1$d 个本地视频</string>
+    <string name="media_gallery_nothing_to_clear">没有可清理的内容</string>
 </resources>

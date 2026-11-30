@@ -522,4 +522,278 @@ class ImageGenClientsTest {
         val req = fn.getJSONObject("parameters").getJSONArray("required")
         assertEquals("prompt", req.getString(0))
     }
+
+    @Test
+    fun geminiGenerateContentModePostsModelsGenerateContentAndHandlesOfficialVsProxyAuth() {
+        val capturedUrls = mutableListOf<String>()
+        val capturedApiKeys = mutableListOf<String?>()
+        val capturedAuths = mutableListOf<String?>()
+        val capturedCustom = mutableListOf<String?>()
+
+        val fakeResp = JSONObject().put(
+            "candidates",
+            JSONArray().put(
+                JSONObject().put(
+                    "content",
+                    JSONObject().put(
+                        "parts",
+                        JSONArray()
+                            .put(
+                                JSONObject()
+                                    .put("thought", true)
+                                    .put(
+                                        "inlineData",
+                                        JSONObject().put("mimeType", "image/jpeg").put("data", sampleJpegBase64),
+                                    ),
+                            )
+                            .put(
+                                JSONObject().put(
+                                    "inlineData",
+                                    JSONObject().put("mimeType", "image/png").put("data", samplePngBase64),
+                                ),
+                            ),
+                    ),
+                ),
+            ),
+        ).toString()
+
+        val mockClient = OkHttpClient.Builder()
+            .followRedirects(false)
+            .addInterceptor { chain ->
+                val req = chain.request()
+                capturedUrls += req.url.toString()
+                capturedApiKeys += req.header("x-goog-api-key")
+                capturedAuths += req.header("Authorization")
+                capturedCustom += req.header("X-Proxy-Tag")
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Type", "application/json")
+                    .body(fakeResp.toResponseBody())
+                    .build()
+            }
+            .build()
+
+        // 1. 代理地址（非官方）同时携带 x-goog-api-key 与 Authorization: Bearer，路径为 :generateContent
+        val proxyConfig = ImageGenRuntimeConfig(
+            enabled = true,
+            backend = ImageGenBackend.GEMINI,
+            model = "gemini-3.1-flash-image",
+            baseUrl = "https://aistudio-proxy.example.com/v1beta",
+            apiKey = "proxy-secret",
+            geminiEndpointMode = GeminiEndpointMode.GENERATE_CONTENT,
+            customHeaders = listOf(CustomHeader("X-Proxy-Tag", "yes")),
+        )
+        val proxyOut = ImageGenClient.generate(
+            config = proxyConfig,
+            request = ImageGenRequest(prompt = "draw a cat", aspectRatio = ImageGenAspectRatio.RATIO_16_9),
+            httpClient = mockClient,
+        )
+        assertEquals(1, proxyOut.size)
+        assertEquals("image/png", proxyOut[0].mimeType)
+        assertEquals(
+            "https://aistudio-proxy.example.com/v1beta/models/gemini-3.1-flash-image:generateContent",
+            capturedUrls[0],
+        )
+        assertEquals("proxy-secret", capturedApiKeys[0])
+        assertEquals("Bearer proxy-secret", capturedAuths[0])
+        assertEquals("yes", capturedCustom[0])
+
+        // 2. 官方地址只携带 x-goog-api-key，不附带 Authorization: Bearer
+        val officialConfig = proxyConfig.copy(
+            baseUrl = "https://generativelanguage.googleapis.com",
+            apiKey = "AIza-official",
+        )
+        val officialOut = ImageGenClient.generate(
+            config = officialConfig,
+            request = ImageGenRequest(prompt = "draw a dog"),
+            httpClient = mockClient,
+        )
+        assertEquals(1, officialOut.size)
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent",
+            capturedUrls[1],
+        )
+        assertEquals("AIza-official", capturedApiKeys[1])
+        assertNull(capturedAuths[1])
+    }
+
+    @Test
+    fun gflowImageGenAutoUpscales2kAnd4kAndFallsBackTo1kOnUpscaleError() {
+        val genCalls = mutableListOf<JSONObject>()
+        val upscaleCalls = mutableListOf<JSONObject>()
+        var nextId = 0
+        var failUpscale = false
+        val raw1kBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4)
+        val upscaledBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 9, 8, 7, 6, 5, 4)
+
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = java.util.concurrent.Executors.newCachedThreadPool()
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            if (exchange.requestMethod == "DELETE") {
+                exchange.sendResponseHeaders(200, -1)
+                exchange.close()
+                return@createContext
+            }
+            when {
+                path == "/media/files/images/gen_1k.jpg" -> {
+                    exchange.responseHeaders.set("Content-Type", "image/jpeg")
+                    exchange.sendResponseHeaders(200, raw1kBytes.size.toLong())
+                    exchange.responseBody.use { it.write(raw1kBytes) }
+                }
+                path == "/media/files/images/up_hi.jpg" -> {
+                    exchange.responseHeaders.set("Content-Type", "image/jpeg")
+                    exchange.sendResponseHeaders(200, upscaledBytes.size.toLong())
+                    exchange.responseBody.use { it.write(upscaledBytes) }
+                }
+                path == "/mcp" -> {
+                    val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+                    val method = body.getString("method")
+                    val id = body.optLong("id", 0L)
+                    fun sendSse(json: JSONObject, sid: String? = null) {
+                        exchange.responseHeaders.set("Content-Type", "text/event-stream")
+                        sid?.let { exchange.responseHeaders.set("Mcp-Session-Id", it) }
+                        val data = "event: message\ndata: $json\n\n".toByteArray(Charsets.UTF_8)
+                        exchange.sendResponseHeaders(200, data.size.toLong())
+                        exchange.responseBody.use { it.write(data) }
+                    }
+                    fun toolResult(payload: JSONObject, isError: Boolean = false): JSONObject = JSONObject()
+                        .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", payload.toString())))
+                        .put("structuredContent", payload)
+                        .put("isError", isError)
+
+                    when (method) {
+                        "initialize" -> sendSse(
+                            JSONObject().put("jsonrpc", "2.0").put("id", id).put(
+                                "result",
+                                JSONObject().put("protocolVersion", "2025-11-25").put("capabilities", JSONObject()),
+                            ),
+                            sid = "sess-img-up",
+                        )
+                        "notifications/initialized" -> {
+                            exchange.sendResponseHeaders(202, -1)
+                            exchange.close()
+                        }
+                        "tools/call" -> {
+                            val params = body.getJSONObject("params")
+                            val name = params.getString("name")
+                            val args = params.getJSONObject("arguments")
+                            when (name) {
+                                "gflow_generate_image" -> {
+                                    genCalls += args
+                                    nextId += 1
+                                    sendSse(
+                                        JSONObject().put("jsonrpc", "2.0").put("id", id).put(
+                                            "result",
+                                            toolResult(JSONObject().put("status", "pending").put("task_id", "task-$nextId")),
+                                        ),
+                                    )
+                                }
+                                "gflow_upscale_image" -> {
+                                    upscaleCalls += args
+                                    if (failUpscale) {
+                                        sendSse(
+                                            JSONObject().put("jsonrpc", "2.0").put("id", id).put(
+                                                "result",
+                                                toolResult(
+                                                    JSONObject().put("status", "failed").put(
+                                                        "error",
+                                                        JSONObject()
+                                                            .put("title", "UpscaleUnavailableError")
+                                                            .put("message", "4k requires Ultra")
+                                                            .put("charged", "no"),
+                                                    ),
+                                                    isError = true,
+                                                ),
+                                            ),
+                                        )
+                                    } else {
+                                        sendSse(
+                                            JSONObject().put("jsonrpc", "2.0").put("id", id).put(
+                                                "result",
+                                                toolResult(
+                                                    JSONObject()
+                                                        .put("status", "ok")
+                                                        .put("media_id", args.getString("media_id"))
+                                                        .put("project_id", "proj-1")
+                                                        .put("path", "D:\\AI\\gflow-cli\\output\\images\\up_hi.jpg")
+                                                        .put("media_paths", JSONArray().put("images/up_hi.jpg")),
+                                                ),
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        "tasks/get" -> {
+                            val tid = body.getJSONObject("params").getString("taskId")
+                            val resultPayload = JSONObject()
+                                .put("status", "completed")
+                                .put("flow_media_id", "media-$tid")
+                                .put("flow_project_id", "proj-1")
+                                .put("files", JSONArray().put("D:\\AI\\gflow-cli\\output\\images\\gen_1k.jpg"))
+                                .put("media_paths", JSONArray().put("images/gen_1k.jpg"))
+                            sendSse(
+                                JSONObject().put("jsonrpc", "2.0").put("id", id).put(
+                                    "result",
+                                    JSONObject()
+                                        .put("status", "completed")
+                                        .put("result", toolResult(resultPayload)),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        server.start()
+        try {
+            val gflowCfg = ImageGenRuntimeConfig(
+                enabled = true,
+                backend = ImageGenBackend.GFLOW_MCP,
+                model = "nano2",
+                baseUrl = "http://127.0.0.1:${server.address.port}/mcp",
+                apiKey = "tok",
+            )
+            val testClient = OkHttpClient.Builder().retryOnConnectionFailure(false).build()
+
+            // 1. 2K 自动免费超分（count=2 逐张生成并独立超分，不串图）
+            val out2k = ImageGenClient.generate(
+                config = gflowCfg,
+                request = ImageGenRequest(prompt = "a Shiba Inu", resolution = ImageGenResolution.R_2K, count = 2),
+                httpClient = testClient,
+                imageDownloadClient = testClient,
+            )
+            assertEquals(2, out2k.size)
+            assertEquals(2, genCalls.size)
+            assertEquals(1, genCalls[0].getInt("count"))
+            assertEquals(1, genCalls[1].getInt("count"))
+            assertEquals(2, upscaleCalls.size)
+            assertEquals("2k", upscaleCalls[0].getString("scale"))
+            assertEquals("media-task-1", upscaleCalls[0].getString("media_id"))
+            assertEquals("media-task-2", upscaleCalls[1].getString("media_id"))
+            assertEquals(upscaledBytes.size, out2k[0].bytes.size)
+            assertNull(out2k[0].upscaleWarning)
+
+            // 2. 4K 超分失败时优雅回退保留 1K 原图并附带 upscaleWarning
+            genCalls.clear()
+            upscaleCalls.clear()
+            failUpscale = true
+            val out4kFallback = ImageGenClient.generate(
+                config = gflowCfg,
+                request = ImageGenRequest(prompt = "a sunset", resolution = ImageGenResolution.R_4K, count = 1),
+                httpClient = testClient,
+                imageDownloadClient = testClient,
+            )
+            assertEquals(1, out4kFallback.size)
+            assertEquals("4k", upscaleCalls[0].getString("scale"))
+            assertEquals(raw1kBytes.size, out4kFallback[0].bytes.size)
+            assertTrue(out4kFallback[0].upscaleWarning.orEmpty().contains("4K"))
+        } finally {
+            server.stop(0)
+        }
+    }
 }

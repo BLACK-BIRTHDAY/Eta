@@ -6,6 +6,13 @@ import io.github.mangi.eta.data.model.McpProtocolMode
 import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.model.McpToolDefinition
 import io.github.mangi.eta.data.repository.McpServerRepository
+import java.io.EOFException
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -112,6 +119,7 @@ internal class McpToolExecutor(
             envVars = tool.envVars,
         )
     },
+    private val retryDelayMs: Long = DEFAULT_RETRY_DELAY_MS,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
     private val lifecycleLock = Any()
     private val clients = mutableMapOf<String, McpClient>()
@@ -138,16 +146,26 @@ internal class McpToolExecutor(
                 return adaptResult(tool, client.callTool(tool.definition, arguments))
             } catch (throwable: Throwable) {
                 lastThrowable = throwable
-                // 仅对首轮失败且属于网络 IO / 管道中断 / 容器冷启动抖动时进行延迟重试
-                if (attempt == 1 && isRetryableNetworkError(throwable)) {
-                    synchronized(lifecycleLock) {
-                        clients.remove(tool.server.id)?.runCatching { close() }
+                if (synchronized(lifecycleLock) { closed }) {
+                    return failure("MCP_EXECUTOR_CLOSED", "MCP 工具执行器已关闭")
+                }
+                // 仅对幂等或只读工具在首轮遇到纯传输连接中断时延迟重试，避免对收费或有副作用工具重复触发
+                if (attempt == 1 && canRetryTool(tool.definition) && isRetryableNetworkError(throwable)) {
+                    val staleClient = synchronized(lifecycleLock) {
+                        if (closed) return failure("MCP_EXECUTOR_CLOSED", "MCP 工具执行器已关闭")
+                        clients.remove(tool.server.id)
                     }
-                    try {
-                        Thread.sleep(1500)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        break
+                    staleClient?.runCatching { close() }
+                    if (retryDelayMs > 0L) {
+                        try {
+                            Thread.sleep(retryDelayMs)
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            break
+                        }
+                    }
+                    if (synchronized(lifecycleLock) { closed }) {
+                        return failure("MCP_EXECUTOR_CLOSED", "MCP 工具执行器已关闭")
                     }
                     continue
                 }
@@ -158,13 +176,56 @@ internal class McpToolExecutor(
         return failure("MCP_CALL_FAILED", safeMsg)
     }
 
-    private fun isRetryableNetworkError(throwable: Throwable): Boolean =
-        throwable is java.io.IOException ||
-            throwable.javaClass.simpleName.contains("Socket", ignoreCase = true) ||
-            throwable.javaClass.simpleName.contains("Timeout", ignoreCase = true) ||
-            (throwable.message?.contains("502", ignoreCase = true) == true) ||
-            (throwable.message?.contains("503", ignoreCase = true) == true) ||
-            (throwable.message?.contains("504", ignoreCase = true) == true)
+    private fun canRetryTool(definition: McpToolDefinition): Boolean =
+        definition.readOnlyHint == true || definition.idempotentHint == true
+
+    private fun isRetryableNetworkError(throwable: Throwable): Boolean {
+        if (isNonRetryableError(throwable)) return false
+        var cause = throwable.cause
+        var depth = 0
+        while (cause != null && depth < 8) {
+            if (isNonRetryableError(cause)) return false
+            cause = cause.cause
+            depth += 1
+        }
+        return when (throwable) {
+            is ConnectException,
+            is UnknownHostException,
+            is EOFException,
+            is SocketException,
+            -> true
+            is IOException -> {
+                val msg = throwable.message.orEmpty()
+                !(
+                    msg.contains("timed out", ignoreCase = true) ||
+                        msg.contains("timeout", ignoreCase = true) ||
+                        msg.contains("超时") ||
+                        msg.contains("被中断") ||
+                        msg.contains("已关闭") ||
+                        msg.contains("canceled", ignoreCase = true) ||
+                        msg.contains("cancelled", ignoreCase = true)
+                    )
+            }
+            else -> isStdioBrokenPipeOrColdStartMessage(throwable.message)
+        }
+    }
+
+    private fun isNonRetryableError(throwable: Throwable): Boolean =
+        throwable is McpHttpStatusException ||
+            throwable is McpJsonRpcException ||
+            throwable is McpProtocolCompatibilityException ||
+            throwable is SocketTimeoutException ||
+            throwable is InterruptedIOException ||
+            throwable is InterruptedException
+
+    private fun isStdioBrokenPipeOrColdStartMessage(message: String?): Boolean {
+        if (message.isNullOrBlank()) return false
+        return message.contains("broken pipe", ignoreCase = true) ||
+            (message.contains("pipe", ignoreCase = true) && message.contains("closed", ignoreCase = true)) ||
+            message.contains("管道") ||
+            message.contains("进程已退出") ||
+            message.contains("冷启动")
+    }
 
     fun contains(toolName: String): Boolean = snapshot.resolve(toolName) != null
 
@@ -313,6 +374,7 @@ internal class McpToolExecutor(
     }
 
     private companion object {
+        const val DEFAULT_RETRY_DELAY_MS = 1_500L
         const val MAX_TEXT_BYTES = 64 * 1024
         const val MAX_STRUCTURED_BYTES = 64 * 1024
         const val MAX_IMAGE_BYTES = 2 * 1024 * 1024

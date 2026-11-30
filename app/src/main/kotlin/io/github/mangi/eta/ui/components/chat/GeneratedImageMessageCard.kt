@@ -82,6 +82,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.ChatImagePreviewer
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.StatusError
+import io.github.mangi.eta.ui.components.StatusSuccess
+import io.github.mangi.eta.ui.components.StatusWarning
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.label
 import androidx.compose.runtime.getValue
@@ -137,7 +139,11 @@ internal fun GeneratedImageMessageCard(
             }
 
             ToolActivityStatusUi.Failed, ToolActivityStatusUi.Unknown -> {
-                val failedTitle = stringResource(R.string.imagegen_card_failed)
+                val failedTitle = if (payload?.action == "upscale") {
+                    "${stringResource(R.string.imagegen_card_upscale_badge)} · ${stringResource(R.string.imagegen_card_failed)}"
+                } else {
+                    stringResource(R.string.imagegen_card_failed)
+                }
                 val detail = payload?.errorMessage
                     ?: message.outcomeLine()
                     ?: message.resultSummary
@@ -146,6 +152,8 @@ internal fun GeneratedImageMessageCard(
                     isError = true,
                     title = failedTitle,
                     detail = detail,
+                    charged = payload?.charged,
+                    remediationHint = payload?.remediationHint,
                 )
             }
         }
@@ -225,8 +233,10 @@ private fun GeneratingPlaceholderCard(
                     )
                 }
                 val requestedCount = payload?.requestedCount ?: 1
+                val isUpscaling = payload?.action == "upscale"
                 val isEditing = (payload?.referenceCount ?: 0) > 0
                 val actionLabel = when {
+                    isUpscaling -> stringResource(R.string.imagegen_card_upscaling)
                     isEditing && requestedCount > 1 -> stringResource(R.string.imagegen_card_editing_multiple, requestedCount)
                     isEditing -> stringResource(R.string.imagegen_card_editing)
                     requestedCount > 1 -> stringResource(R.string.imagegen_card_generating_multiple, requestedCount)
@@ -306,6 +316,31 @@ private fun GeneratedImagesGalleryCard(
             .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (payload.action == "upscale") {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = buildString {
+                            append(stringResource(R.string.imagegen_card_upscale_badge))
+                            if (payload.resolution.isNotBlank()) {
+                                append(" · ${payload.resolution}")
+                            }
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
         if (payload.images.size == 1) {
             val item = payload.images.first()
             val ratio = if (item.width > 0 && item.height > 0) {
@@ -606,6 +641,8 @@ private fun GeneratedImageStatusNotice(
     isError: Boolean,
     title: String,
     detail: String?,
+    charged: String? = null,
+    remediationHint: String? = null,
 ) {
     val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val bg = if (isError) {
@@ -635,7 +672,7 @@ private fun GeneratedImageStatusNotice(
                 .padding(top = 1.dp)
                 .size(18.dp),
         )
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = title,
                 fontSize = 13.sp,
@@ -650,7 +687,43 @@ private fun GeneratedImageStatusNotice(
                     color = summaryColor,
                 )
             }
+            MediaChargedNoticeBadge(charged = charged)
+            if (!remediationHint.isNullOrBlank()) {
+                Text(
+                    text = remediationHint,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = titleColor.copy(alpha = 0.78f),
+                )
+            }
         }
+    }
+}
+
+@Composable
+internal fun MediaChargedNoticeBadge(
+    charged: String?,
+    modifier: Modifier = Modifier,
+) {
+    val normalized = charged?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+    val (labelRes, badgeColor) = when (normalized) {
+        "no" -> R.string.media_charged_no to StatusSuccess
+        "maybe" -> R.string.media_charged_maybe to StatusWarning
+        "yes" -> R.string.media_charged_yes to StatusError
+        else -> return
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(badgeColor.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = badgeColor,
+        )
     }
 }
 

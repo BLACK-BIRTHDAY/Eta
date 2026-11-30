@@ -12,7 +12,19 @@ internal enum class ImageGenBackend(val wireValue: String) {
     XAI("xai"),
     DOUBAO("doubao"),
     QWEN("qwen"),
-    SILICONFLOW("siliconflow");
+    SILICONFLOW("siliconflow"),
+    GFLOW_MCP("gflow_mcp");
+
+    val fallbackDisplayLabel: String
+        get() = when (this) {
+            GEMINI -> "Google Gemini"
+            OPENAI_COMPATIBLE -> "OpenAI 兼容"
+            XAI -> "xAI Grok"
+            DOUBAO -> "豆包 Seedream"
+            QWEN -> "千问 Qwen-Image"
+            SILICONFLOW -> "硅基流动"
+            GFLOW_MCP -> "Google Flow (GFLOW MCP)"
+        }
 
     companion object {
         fun fromWireValue(value: String?): ImageGenBackend =
@@ -75,15 +87,15 @@ internal enum class ImageGenResolution(
 internal data class ImageGenModelPreset(
     val id: String,
     internal val rawLabel: String,
-    @StringRes val noteRes: Int,
+    @StringRes val noteRes: Int = 0,
     private val fallbackNote: String,
     @StringRes val labelRes: Int? = null,
 ) {
     val label: String
-        get() = labelRes?.let { AppStrings.get(it, rawLabel) } ?: rawLabel
+        get() = labelRes?.takeIf { it != 0 }?.let { AppStrings.get(it, rawLabel) } ?: rawLabel
 
     val note: String
-        get() = AppStrings.get(noteRes, fallbackNote)
+        get() = if (noteRes != 0) AppStrings.get(noteRes, fallbackNote) else fallbackNote
 }
 
 internal object ImageGenModelPresets {
@@ -238,6 +250,27 @@ internal object ImageGenModelPresets {
         ),
     )
 
+    val GFLOW_MCP: List<ImageGenModelPreset> = listOf(
+        ImageGenModelPreset(
+            id = "nano2",
+            rawLabel = "Nano Banana 2",
+            noteRes = 0,
+            fallbackNote = "Google Flow 主力 · 最多 10 张参考图，选 2K/4K 自动免费超分",
+        ),
+        ImageGenModelPreset(
+            id = "nano-pro",
+            rawLabel = "Nano Banana Pro",
+            noteRes = 0,
+            fallbackNote = "Google Flow 专业排版与复杂推理 · 最多 10 张参考图，选 2K/4K 自动免费超分",
+        ),
+        ImageGenModelPreset(
+            id = "nano2-lite",
+            rawLabel = "Nano Banana 2 Lite",
+            noteRes = 0,
+            fallbackNote = "Google Flow 极速轻量 · 最多 3 张参考图，选 2K/4K 自动免费超分",
+        ),
+    )
+
     fun forBackend(backend: ImageGenBackend): List<ImageGenModelPreset> = when (backend) {
         ImageGenBackend.GEMINI -> GEMINI
         ImageGenBackend.OPENAI_COMPATIBLE -> OPENAI_COMPATIBLE
@@ -245,6 +278,7 @@ internal object ImageGenModelPresets {
         ImageGenBackend.DOUBAO -> DOUBAO
         ImageGenBackend.QWEN -> QWEN
         ImageGenBackend.SILICONFLOW -> SILICONFLOW
+        ImageGenBackend.GFLOW_MCP -> GFLOW_MCP
     }
 }
 
@@ -332,6 +366,24 @@ internal data class SiliconFlowImageConfig(
 }
 
 @Serializable
+internal data class GflowMcpConfig(
+    /** 为空时自动匹配已配置的 GFLOW MCP 服务或使用独立地址；显式设为 [ImageGenSettings.STANDALONE_LINK_ID] 表示强制独立配置。 */
+    val linkedMcpServerId: String = "",
+    val endpointUrl: String = "",
+    val profile: String = "",
+    val maxCredits: Int = DEFAULT_MAX_CREDITS,
+    val imageModel: String = DEFAULT_IMAGE_MODEL,
+    val videoModel: String = DEFAULT_VIDEO_MODEL,
+) {
+    companion object {
+        const val DEFAULT_IMAGE_MODEL = "nano2"
+        const val DEFAULT_VIDEO_MODEL = "omni-1.2"
+        const val DEFAULT_MAX_CREDITS = 1000
+        const val MAX_CREDITS_LIMIT = 100_000
+    }
+}
+
+@Serializable
 internal data class ImageGenSettings(
     val enabled: Boolean = false,
     val backend: ImageGenBackend = ImageGenBackend.GEMINI,
@@ -343,6 +395,7 @@ internal data class ImageGenSettings(
     val doubao: DoubaoImageConfig = DoubaoImageConfig(),
     val qwen: QwenImageConfig = QwenImageConfig(),
     val siliconFlow: SiliconFlowImageConfig = SiliconFlowImageConfig(),
+    val gflowMcp: GflowMcpConfig = GflowMcpConfig(),
 ) {
     companion object {
         const val STANDALONE_LINK_ID = "__standalone__"
@@ -358,6 +411,8 @@ internal data class ImageGenCredentials(
     val doubaoApiKey: String = "",
     val qwenApiKey: String = "",
     val siliconFlowApiKey: String = "",
+    val gflowMcpBearerToken: String = "",
+    val geminiVideoApiKey: String = "",
 ) {
     override fun toString(): String = "ImageGenCredentials(redacted)"
 }

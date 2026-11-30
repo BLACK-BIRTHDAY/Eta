@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
+import io.github.mangi.eta.agent.videogen.GeneratedVideoActivityPayload
+import io.github.mangi.eta.agent.videogen.VideoGenToolCatalog
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.agent.subagent.SubagentProfile
@@ -99,6 +101,7 @@ internal class AgentTraceFormatter {
             "open_system_panel" -> AppStrings.get(R.string.trace_arg_open_system_panel, "打开系统面板")
             "read_image" -> AppStrings.get(R.string.trace_arg_read_image, "查看图片")
             ImageGenToolCatalog.TOOL_NAME -> summarizeImageGenArguments(toolCall.argumentsJson)
+            VideoGenToolCatalog.TOOL_NAME -> summarizeVideoGenArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> summarizeSubagentProfileArguments(toolCall.argumentsJson)
             AgentConversationToolCatalog.READ_HISTORY ->
@@ -151,6 +154,8 @@ internal class AgentTraceFormatter {
             SubagentActivitySnapshot.initialFromArguments(toolCall.argumentsJson)?.encodeForWire()
         } else if (toolCall.name == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageActivityPayload.initialFromArguments(toolCall.argumentsJson)?.encode()
+        } else if (toolCall.name == VideoGenToolCatalog.TOOL_NAME) {
+            GeneratedVideoActivityPayload.initialFromArguments(toolCall.argumentsJson)?.encode()
         } else if (toolCall.name in AgentTerminalToolCatalog.names || toolCall.name == "run_command") {
             runCatching {
                 JSONObject(toolCall.argumentsJson)
@@ -180,6 +185,11 @@ internal class AgentTraceFormatter {
     private fun summarizeImageGenArguments(argumentsJson: String): String =
         runCatching {
             val args = JSONObject(argumentsJson)
+            val rawAction = args.optString("action").trim().lowercase()
+            if (rawAction == "upscale") {
+                val scale = args.optString("scale").trim().uppercase().ifEmpty { "2K" }
+                return@runCatching "超分图片 · $scale"
+            }
             val refs = args.optJSONArray("reference_images")?.length() ?: 0
             val count = args.optInt("count", 1).coerceIn(1, 4)
             val action = if (refs > 0) {
@@ -193,6 +203,31 @@ internal class AgentTraceFormatter {
                 action
             }
         }.getOrDefault(AppStrings.get(R.string.trace_arg_generate_image, "生成图片"))
+
+    private fun summarizeVideoGenArguments(argumentsJson: String): String =
+        runCatching {
+            val args = JSONObject(argumentsJson)
+            when (args.optString("action").trim().lowercase().ifEmpty { "generate" }) {
+                "extend" -> "续写视频"
+                "edit" -> "编辑视频"
+                "upscale" -> {
+                    val scale = args.optString("scale").trim().ifEmpty { "1080p" }
+                    "超分视频 · $scale"
+                }
+                "assemble" -> {
+                    val clips = args.optJSONArray("clips")?.length() ?: 0
+                    if (clips > 0) "拼接视频 · $clips 段" else "拼接视频"
+                }
+                "chain" -> {
+                    val segments = args.optJSONArray("prompts")?.length() ?: 0
+                    if (segments > 0) "串联生成视频 · $segments 段" else "串联生成视频"
+                }
+                else -> {
+                    val duration = args.optInt("duration", 0)
+                    if (duration > 0) "生成视频 · ${duration}秒" else "生成视频"
+                }
+            }
+        }.getOrDefault("生成视频")
 
     fun summarizeOpenUriArguments(argumentsJson: String): String {
         val label = AppStrings.get(R.string.trace_arg_open_uri, "交给外部应用")
@@ -416,17 +451,38 @@ internal class AgentTraceFormatter {
             BROWSER_TOOL_NAME -> json?.let(::summarizeBrowserResult)
                 ?: AppStrings.get(R.string.trace_res_browser_done, "浏览器操作完成")
             ImageGenToolCatalog.TOOL_NAME -> {
-                val count = json?.optInt("count", 0) ?: 0
-                if (count > 0) {
-                    AppStrings.quantity(
-                        R.plurals.trace_res_images_generated,
-                        count,
-                        "已生成 %1\$d 张图片",
-                        "已生成 %1\$d 张图片",
-                        count,
-                    )
+                if (json?.optString("action") == "upscale") {
+                    val scale = json.optString("scale").trim().uppercase().ifEmpty { "2K" }
+                    "图片已超分至 $scale"
                 } else {
-                    AppStrings.get(R.string.trace_res_image_gen_done, "图片生成完成")
+                    val count = json?.optInt("count", 0) ?: 0
+                    if (count > 0) {
+                        AppStrings.quantity(
+                            R.plurals.trace_res_images_generated,
+                            count,
+                            "已生成 %1\$d 张图片",
+                            "已生成 %1\$d 张图片",
+                            count,
+                        )
+                    } else {
+                        AppStrings.get(R.string.trace_res_image_gen_done, "图片生成完成")
+                    }
+                }
+            }
+            VideoGenToolCatalog.TOOL_NAME -> {
+                val count = json?.optInt("count", 0) ?: 0
+                when (json?.optString("action")?.lowercase().orEmpty()) {
+                    "extend" -> "视频续写完成"
+                    "edit" -> "视频编辑完成"
+                    "upscale" -> "视频超分完成"
+                    "assemble" -> "视频拼接完成"
+                    "chain" -> {
+                        val completed = json?.optInt("completed_links", 0) ?: 0
+                        val total = json?.optInt("total_links", 0) ?: 0
+                        if (completed > 0 && total > 0) "串联视频完成（$completed/$total 段）"
+                        else "串联视频生成完成"
+                    }
+                    else -> if (count > 0) "已生成 $count 段视频" else "视频生成完成"
                 }
             }
             AgentSubagentToolCatalog.TOOL_NAME -> json?.let(::summarizeSubagentResult) ?: done

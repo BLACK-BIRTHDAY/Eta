@@ -5,6 +5,7 @@ import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.GeminiEndpointMode
 import io.github.mangi.eta.data.model.GeminiProviderSetting
+import io.github.mangi.eta.data.model.GflowMcpConfig
 import io.github.mangi.eta.data.model.ImageGenAspectRatio
 import io.github.mangi.eta.data.model.ImageGenBackend
 import io.github.mangi.eta.data.model.ImageGenResolution
@@ -146,6 +147,20 @@ internal data class ImageGenModelCapability(
                         supportsEdit = supportsEdit,
                     )
                 }
+
+                ImageGenBackend.GFLOW_MCP -> {
+                    val isLite = lower.contains("lite") || lower.contains("image4")
+                    ImageGenModelCapability(
+                        supportedResolutions = listOf(
+                            ImageGenResolution.R_1K,
+                            ImageGenResolution.R_2K,
+                            ImageGenResolution.R_4K,
+                        ),
+                        sendsResolutionParam = false,
+                        maxReferenceImages = if (isLite) 3 else 10,
+                        supportsEdit = true,
+                    )
+                }
             }
         }
     }
@@ -171,6 +186,10 @@ internal data class ImageGenRuntimeConfig(
     val openAiQuality: String = "auto",
     val watermark: Boolean = false,
     val promptExtend: Boolean = true,
+    val gflowProfile: String = "",
+    val gflowMaxCredits: Int = GflowMcpConfig.DEFAULT_MAX_CREDITS,
+    val gflowLinkedServerId: String? = null,
+    val gflowLinkedServerName: String? = null,
 ) {
     val capability: ImageGenModelCapability
         get() = ImageGenModelCapability.resolve(backend, model, baseUrl)
@@ -179,7 +198,8 @@ internal data class ImageGenRuntimeConfig(
         get() = capability.clampResolution(defaultResolution)
 
     val isReady: Boolean
-        get() = enabled && apiKey.isNotBlank() && model.isNotBlank() && baseUrl.isNotBlank()
+        get() = enabled && model.isNotBlank() && baseUrl.isNotBlank() &&
+            (backend == ImageGenBackend.GFLOW_MCP || apiKey.isNotBlank())
 
     override fun toString(): String =
         "ImageGenRuntimeConfig(enabled=$enabled, backend=${backend.wireValue}, model=$model, ready=$isReady)"
