@@ -1,27 +1,27 @@
-# Graph Report - ETA  (2026-11-26)
+# Graph Report - ETA  (2026-11-30)
 
 ## Corpus Check
-- 1086 files · ~681,696 words
+- 1100 files · ~720,621 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 89 file(s) not represented in the graph (top: .xml 61, (none) 4, .tgz 4)
 
 ## Summary
-- 16330 nodes · 55144 edges · 610 communities (341 shown, 269 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 2547 edges (avg confidence: 0.86)
+- 16755 nodes · 57211 edges · 619 communities (355 shown, 264 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 2627 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7b879f6f`
+- Built from commit: `3895e0e0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- readSpeechSse
-- LocaleResourcesTest.kt
+- Model
+- AgentChatUiState
 - AgentLocalTools.kt
 - ProviderLoginStore
 - GestureIndicator.kt
-- AgentLocalTools
+- AgentLocalTools.kt
 - AgentImageCodec
 - ProviderEntities.kt
 - AgentSkillsStore
@@ -30,90 +30,91 @@
 - EtaAssistantOverlayService.kt
 - ChatMessageItem.kt
 - CharacterLibraryStore
-- FileSpeechRecognition.kt
+- ConversationPanePanel.kt
 - ConversationMessage
 - .userTextMessage
 - SpeechOssUploadTest.kt
 - EtaBackupJsonStreams
-- AgentMemoryScreen.kt
-- AssistantRoleHelperTest.kt
+- SpeechFailure
+- UserMessageUi
 - ScheduledTaskRepositoryTest.kt
 - ModuleLogger
-- EtaDatabase.kt
+- RuntimeConfigRepository
 - .parsePage
 - AgentHomeAction
 - UserTerminalController
-- ChatMessageItem
+- GflowMcpMediaClient.kt
 - MarkdownBlock
 - AgentEvent
 - AccessibilityQueryExecutor
 - DexKitNativeLibraryFileTest
-- Model
-- .export
+- CharacterAvatar.kt
+- .append
 - .buildRequestJson
-- ProviderComponents.kt
-- .boundary
+- AgentAppState.kt
+- TopBarActionButton
 - CharacterRepository
-- .launchApp
-- SkillPackageInstaller
+- MarkdownMathContent.kt
+- SkillResourceReader
+- AgentRuntimeClient
 - MAP.md
 - SkillParser
-- AgentAppState.kt
+- timeunit
 - EtaLiveUpdateManager
 - NodeSnapshotStatus
 - r
 - DetachedTaskSupervisor
-- .execute
-- ChatToolCallHistoryTest
-- ConsoleInputConnection
+- .generateVideo
+- GeneratedVideoStore
+- AgentRuntimeRunExecutor.kt
 - PhoneProviderAccess.kt
 - AccessibilityServiceEnforcer.kt
-- LocalNetworkPermissionTest.kt
-- .ensureAvailable
-- ProviderCredential
+- readSpeechSse
+- AgentNotificationHistoryService
+- VerifiedArtifact
 - DmpQuery
-- ConversationTitleGenerator
-- AgentContextCompactor.kt
+- OpenAiChatCompletionsProvider
+- ProviderComponentsTest
 - AppRoute
-- AgentRunController
+- CharacterCard
 - McpHttpClient
 - RuntimeRunDao
 - HookInstallation
 - AccessibilityServiceEnforcer
-- .mergeInto
+- Model
 - OidcTokenVerifierTest.kt
 - PersonalContextSource
-- SubagentActivitySnapshot
+- LinuxPackageProfiles.kt
 - MainThreadCallGate
 - .parse
-- file
+- AndroidAgentLogger
 - SmoothTextRevealPolicyTest
-- AgentEvent
-- AppInspectionTool.kt
+- MimoSpeechSynthesis.kt
+- AgentMemoryScreen.kt
 - AgentModelClientLoopTest
 - BrowserSessionRegistryTest
-- .assistantHistoryMessage
-- Model
-- RuntimeRunRegistryTest
+- ConsoleStore
+- GeminiRuntimeIntegrationTest.kt
+- SpeechPlaybackController.kt
 - AgentImageCodecTest.kt
-- ProviderCredentialSessions
+- SubagentProfile
 - env
-- RuntimeRunEntities.kt
+- AppearanceSettings
 - ConsoleSessionController
-- ScreenObservationMetadataTest
+- AgentSkillsAction
 - SettingsScreen.kt
-- AccessibilityPlatformCompatibilityTest
+- ScheduledTaskDetailScreen
 - AgentAccessibilityService
 - AgentRuntimeWire
 - GuiControlCoordinator
-- AgentTokenUsage
-- CharacterAvatar.kt
+- AgentExecutionService
+- AgentLocalTools
 - AgentMemorySnapshot
 - SkillIndexService
-- .decode
-- TtsProvider
+- LocaleResourcesTest.kt
+- SearchSuggestionsView.kt
 - HookRegistrar
-- RoleplayRunContext
+- VideoGenToolExecutorTest
 - .extract
 - steps
 - ProviderAuthException
@@ -122,15 +123,16 @@
 - StreamingGfmParserSession
 - AgentOverlayVisibilityPolicy
 - RootShellDeviceController
-- AgentAccessibilityHealthProvider
-- VirtualDisplaySystemHooks.kt
+- ContentProvider
+- AgentSensitiveTranscriptTest.kt
 - .millis
-- .remember
-- AgentFileReference
+- ExecutionLeaseRegistry
+- AgentFileReferenceGateway
 - ConsoleTextInput.kt
-- PressIndicatorView
-- ProviderOAuthClientTest
+- .initialize
+- .message
 - OAuthHttpClient
+- ColorDirectHooks.kt
 - UserTerminalStore
 - MarkdownMathParser.kt
 - LinuxDistribution
@@ -140,45 +142,46 @@
 - McpStdioClient
 - .migrate
 - .decodeJson
-- PrefsDefaultsTest.kt
+- AgentRuntimeImageTransfer
 - .remember
-- .exposesOnlyOppositeAxis
+- providerMessageText
 - ProviderResponse
-- .releaseLegacySession
-- BroadcastReceiver
+- .modelsForProvider
+- FeatureCard.kt
 - Run
-- .warn
-- AssistantSpeechForeground.kt
+- TerminalRuntime
+- VideoGenToolExecutor
 - AgentChatHomeUiState
 - McpServerRepository
 - CharacterDao
 - McpServerSetting
-- TerminalKey
-- WebToolsSettings
-- BackgroundCommandNotificationTest.kt
+- GuiControlStatus
+- WebToolsSettingsRepository.kt
+- PackageManager
 - PersonalContextQueryServiceTest
-- CalendarOperations
+- .error
 - LogThrottle
-- ProviderLoginPhase
-- ansiToAnnotatedString
-- AgentWorkProcess.kt
-- ToolCatalogUiTest.kt
+- GflowMcpMediaClientTest
+- PermissionHealthCard.kt
+- .mergeInto
+- .primaryAndSecondaryScreensComposeAndInteract
+- RuntimeRunRegistryTest.kt
 - AccessibilityWindowObservationTest.kt
-- ByteArrayOutputCollector
-- AppStrings
-- AgentLoop
+- GeminiInteractionsProvider.kt
+- AgentDeviceResultFormatter
+- AgentModelClient
 - .toolResult
-- State
-- State
-- ToolChip.kt
+- RootShellTerminalControllerCancellationTest
+- toolCardRequirement
+- ShellFileToolBackend
 - AgentRuntimeService
 - SkillPackageInstallerTest
 - Prefs
-- NoOpLogger
+- AgentFileReferenceGatewayTest
 - AgentModelImageEncoder
 - Eta
 - BrowserDomScripts
-- FlashlightController.kt
+- .observed
 - .userTextMessage
 - StreamingGfmProjection
 - .get
@@ -196,24 +199,24 @@
 - ConfigurableWebBackends
 - .resolve
 - ConsoleGridLine.kt
-- McpSecretStore
+- ExtensionBackupData.kt
 - AgentAppState
 - DetachedTaskSupervisorTest
-- .decide
-- InputPopupPositionProviderTest.kt
+- AgentOverlayStatus
+- .apply
 - AccessibilityProtectionClient.kt
 - TerminalScreenBuffer
 - SpeechFailure
 - AgentLocalSkillInstallAuthorizationTest
 - .insertAtSelection
 - BrowserScreenshotTest.kt
-- AgentDeviceResultFormatter
-- DeviceContextTool.kt
+- FileToolTextReader.kt
+- DeviceLocationProvider
 - .isNewer
-- StreamingMarkdownState
+- StreamingMarkdownStateCache
 - SpeechSettingsStore
 - .normalize
-- GlassComponentsTest.kt
+- ConversationPanePanelTest.kt
 - VirtualDisplayCommandMain
 - AgentRuntimeSession
 - WindowContentGenerations
@@ -228,7 +231,7 @@
 - PersonalContextRequest
 - Self Improving Agent
 - MarkdownInline.kt
-- DebianEnvironmentInstaller
+- ImageGenVideoSettingsUiTest.kt
 - AgentSkillsStore
 - WebHttpTransport
 - EtaWaveShaderTest.kt
@@ -240,16 +243,16 @@
 - ColorOsMemoryHooks.kt
 - ProviderBranding.kt
 - 第三方声明
-- MarkdownMathEngine.kt
+- MarkdownMathTest.kt
 - Line
 - ProviderAuthException
 - ConversationDao
-- ExecutionLeaseRegistry
+- AgentRuntimeAttachDelivery
 - Agent Runtime
 - AnsiText.kt
 - .decode
 - NotificationHistoryRepositoryTest.kt
-- 验证
+- .contextFor
 - AgentBrowserSession
 - .parse
 - .parse
@@ -258,13 +261,13 @@
 - McpServerEntity
 - ColorOsMemoryBridgeProtocol
 - ConsoleKeyBar.kt
-- SubagentProfile
+- .execute
 - .applyRuntimeConfig
 - FakeOAuthClient
 - ScheduledTaskRepository.kt
 - .backendOf
 - GuiInteractionTools
-- Handler
+- AgentHistoryRetentionTest.kt
 - .function
 - RootCommandEnvelope
 - .attach
@@ -281,289 +284,302 @@
 - with
 - EtaAssistantScreenContext
 - AGENTS.md
-- TerminalScreenBuffer
+- AgentHapticFeedback.kt
 - GeminiInteractionsStream
 - AgentModelPickerUiState
 - OpenAiResponsesProvider
-- .restoreText
+- SkillDao
 - .get
 - MarkdownInlineTest
 - .aggregate
 - ScrollEventObservationGate
 - AgentRuntimeSafetyTest
-- RoleplayRunContext
-- SpeechSettings
+- PersonalSearchTools
+- FileSpeechLifecycleTest.kt
 - AccessibilityRestoreBackoff
 - 技术实现
 - BrowserActionArgumentsTest.kt
-- TerminalModifiers
+- FlashlightController.kt
 - ScrollDirection
-- .remember
+- WebToolsSettingsScreen.kt
 - .decideLaunchTarget
-- AgentOverlayClearance
+- ProviderOAuthClientTest
 - HyperOsScreenSearchRequestTest.kt
-- Overview & Decisions (ADR 0002 & Glossary)
+- AgentOverlayState
 - .install
 - eta_pty.c
-- HyperOsLongPressGestureTest
-- ChatImageViewer.kt
+- HyperOsLongPressGestureTest.kt
+- .remember
 - build-terminal-native.sh
-- AgentModelClient
+- .persistentEmptyResponseStopsAfterTwoRetriesWhileOutputLimitAndContentFilterNeverRetry
 - .resolve
 - EtaAssistantScreenContext
-- AgentNavigationRestorationTest.kt
-- ConversationPanePanel.kt
-- McpToolHeaders.kt
-- LinuxEnvironmentScreen
+- runblocking
+- AgentModelPicker.kt
+- 验证
+- Global Constraints
 - ContentObserver
-- .ensureInitialized
+- SettingsDataStore
 - VirtualDisplaySessionState
+- .read
 - sync-upstream-release.sh
 - StaticMarkdownDocumentCacheTest.kt
+- CommunityCatalogStore.kt
 - BrowserAddressTargetTest.kt
 - Domain Glossary (Eta)
 - StreamingMarkdownRestoreState
 - env
 - 可选角色
 - AgentRuntimeOverlayHost
+- .boundary
 - native/README.md
 - 普通设备与 Root 设备
 - AgentContextPersistenceTest.kt
 - SharedFolderMount
+- MainActivity.kt
 - .build
 - update-models-dev-catalog.py
-- ActionDispatch
+- EtaVoiceInteractionService.kt
 - RootAccess
-- AgentRunStore
-- WebRequestException
+- PersonalContextQueryService
+- VertexGenerateContentStream
+- .execute
 - AccessibilityProtectionProtocol
-- AgentChatUiState
+- TerminalModifiers
+- StartupSplash
 - GestureFallbackPolicyTest.kt
 - Eta 发布流程
-- .complete
+- ScheduledTaskToolCatalog
+- .analyze
 - SpeechPlaybackTest
 - McpConfigJsonParser
+- AgentScreenObservationContract
 - .appUserId
+- ConversationTimeLabels.kt
 - .inferScrollDelta
 - HyperOsPowerDispatchGate
-- AgentToolRequirementsTest
+- .stdioClientHandshakesDiscoversAndCallsToolsOverStreams
 - ModuleMain.kt
-- .data
+- PrefsDefaultsTest.kt
 - EncryptedProviderCredentialStorage
 - MainActivityLaunchRequestsTest.kt
 - ShellProcessSupervisor
-- ImageGenAspectRatio
+- Requirements
+- .releaseLegacySession
 - CharacterMemoryRepositoryTest.kt
 - RemoteModelFetcher
 - ScheduledTaskSchedule
 - sync-upstream-release.yml
-- SkillRegistryEntity
-- IndexedNode
+- .encodeTranscriptForStorage
+- AccessibilityNodeIdentityTest
+- GeneratedVideoStoreTest.kt
 - AgentSkillsUpdateTest
 - Language
-- AgentBrowserActivityTest.kt
+- .storeText
 - SpeechPcmDecoder
-- .printCodePoint
-- AgentHapticFeedback.kt
+- McpDiscoveryTruncation
+- .appendTo
 - AgentPersonalContextTools
-- .project
+- ProviderComponents.kt
 - AgentAppStateConversationLoadingTest
-- GestureResultCallback
-- ImageGenSettings
+- .function
+- ImageGenSettingsRepository.kt
+- EtaWaveEffect
+- AgentLocalSkillInstallIntegrationTest.kt
+- EtaApp
+- AgentNavigator
 - FloatingBottomBarWindowInsets
 - StartupSplashTest.kt
-- InstallTarget
-- GestureDispatch
+- AgentToolRequirementsTest
+- AgentTerminalToolCatalog
+- McpToolHeaders.kt
+- RootVirtualDisplayBridgeDiagnosticTest.kt
+- NewProviderType
+- BroadcastReceiver
 - AgentFileToolCatalog
-- SystemStateControls
+- .acquire
+- .error
 - ChatHistoryPaging.kt
 - AgentRuntimeRunExecutorCompactionTest.kt
+- AgentRunCheckpointRecorder
 - Harness
 - UserTerminalStore
-- .execute
+- TerminalPrivateStorage
+- .install
 - AgentRuntimeServiceRetentionTest.kt
 - .build
 - ProviderCredentialRepository
+- CharacterRepositoryTest.kt
+- GalleryFilter
 - ProviderUrls
+- WebResourceRequest
+- AgentEventJsonCodec
 - AlpineEnvironmentInstaller
 - TERMINAL_NATIVE.md
 - ScheduledTask
-- .observed
+- TypedImageProvider
 - check-and-sync
+- AgentFileVisionToolCatalogTest.kt
+- AgentToolsScreen.kt
+- ScreenshotCaptureResult
 - SpeechLifecycleTest.kt
-- ConsoleStore
+- EtaDatabase
+- TerminalKey
 - AnthropicMessagesProvider
-- providerMessageText
+- .queryServiceConnection
 - build-release-apk
 - steps
 - Skill Installer
+- AgentDeviceToolCatalogTest.kt
+- ResponseBody
+- GeneratedVideoActivityPayload
+- WebResponseDecoder.kt
 - .applyOpenAiCompatibleRequest
 - ImageGenClients.kt
-- SpeechInputController
-- RootVirtualDisplayBridgeDiagnosticTest.kt
+- .failure
+- SpeechInputController.kt
+- AlpineEnvironmentState
+- EtaBackupStreamingTest.kt
+- ForegroundExecution.kt
+- VirtualDisplaySessionResources.kt
 - AgentRunCheckpointStore
-- OpenAiResponsesProviderTest
+- DeviceContextToolTest.kt
+- 语音识别与播报
+- ScheduledTaskReceiver.kt
+- GestureResultCallback
 - .http
 - ConversationSearchRepository
+- .appendTo
+- State
+- NoopLogger
+- DisplaySoundControls.kt
+- State
+- McpEntitiesTest.kt
 - ScheduledTaskRunner
-- RoleplayConversationReducerTest
+- InstallTarget
 - AgentTraceFormatterTest
-- .complete
+- AgentRunController
 - GeneratedImageStore
-- ReasoningEffort
+- GestureDispatch
+- ProviderSetting
 - AgentPrivateDatabaseTools
-- .stdioClientHandshakesDiscoversAndCallsToolsOverStreams
-- AgentStructuredDeviceTools
-- synthesizeSpeech
-- ScheduledTaskDeliveryMode
 - SkillDeletionPolicyTest.kt
+- AgentStructuredDeviceTools
+- SpeechSocket
+- ScheduledTask
 - AddMcpMode
-- ViewGroup
+- BrowserWebViewHost.kt
 - .build
 - LinuxFileExplorer
 - ShellFileToolBackendTest
-- .prootEnvironment
-- WebResourceRequest
-- WorkspaceFileStore.kt
+- shadowof
 - ColorOsMemoryDatabaseQueryTest
-- DeviceControlUnavailableException
-- LinuxPackageProfiles.kt
-- .fadeIn
-- FileSpeechLifecycleTest
+- AssistantPanelSurface.kt
 - AgentPhoneToolCatalog
-- AgentRuntimeAttachDelivery
 - SettingsTest.kt
 - .readable
-- CommunityCatalogRepositoryTest
 - .project
-- FileToolStat
+- LocalFileToolBackend
 - FileToolSearch
-- CharacterBackupData
 - AgentChatScrollPolicyTest
 - ChooseMultipleImagesContract
-- ByteArrayInputStream
 - FixtureCredentials
 - ScrollEvidence
-- GeneratedImageActivityPayload
-- AgentRuntimeImageTransfer
 - .handleCreate
 - FileToolSearchTest
 - AgentDeviceToolCatalog
 - .streamedReasoningAndToolCallsReplayThroughRuntimeHistoryWithoutEnteringStorage
-- SpeechCredentials
-- ConfigurableWebBackends.kt
-- ImageGenBackend
 - AgentFileOperationsTest
 - AgentAppStateConversationTitleTest
-- PersonalContextQueryService
-- .parseToolCalls
-- .closeForTests
+- ProviderEvent
+- EtaDatabaseMigrationTest
 - AgentFileOperations
 - .extract
-- ScheduledTaskDetailScreen
 - PowerAssistantTarget
 - FileToolDispatcherTest.kt
-- CommunityCatalogStore.kt
-- RootUiAutomatorFallbackTest.kt
+- AccessibilityPlatformCompatibilityTest.kt
 - DebianAptRecoveryTest
 - RootlessDeviceToolsTest
 - .captureScreenshotExcludingOverlays
 - AgentImageTools
-- ShellFileToolBackend
 - DexKitTargetCache
 - .plan
 - detectSlashCommandTrigger
-- LocalFileToolBackend
-- ConversationEntity
 - AgentWorkSteps.kt
-- .refiner
 - ScheduledTaskHealthChecker.kt
 - LogcatQuery
-- AccessibilityNodeTreeCollector.kt
-- AgentNotificationHistoryService
-- .install
-- TypedImageProvider
 - .tool
 - Why I Built Eta
-- Error
 - BoundedFileCopy
-- .getClient
-- ScheduledTaskNotificationManager
-- ChatMathSequentialParser
-- consumeStreamingMarkdownTargets
+- AgentExecutionService.kt
 - .summarize
-- BoundedRootCommandExecutor
+- ChatImageSearchTools
 - conversationPaneMotion
 - .summarize
 - SpeechSegmentFadeTest
-- AgentRunStoreTest
 - .project
-- AgentPersonalResultFormatterTest
-- .resolve
-- ChunkedTextInputStream
-- ConversationMetadata
-- LinuxEnvironmentSettingsRepositoryTest.kt
-- chatConversationCompositionKey
 - .summarize
-- .appendTo
-- McpDiscoveryTruncation
-- ScreenshotCaptureResult
+- .resolve
+- .summarize
 - MicGlyphState
 - characterCardImportMessage
 - FileToolGlob
-- ConsoleScreen
 
 ## God Nodes (most connected - your core abstractions)
-1. `AgentModelClient` - 353 edges
-2. `AgentRunController` - 333 edges
+1. `AgentRunController` - 383 edges
+2. `AgentModelClient` - 369 edges
 3. `AgentRuntimeWire` - 154 edges
-4. `Model` - 152 edges
+4. `Model` - 154 edges
 5. `AgentAppState` - 129 edges
 6. `AgentEvent` - 124 edges
 7. `AppStrings` - 121 edges
 8. `ReasoningEffort` - 121 edges
-9. `ProviderRequest` - 110 edges
+9. `ProviderRequest` - 111 edges
 10. `UserMessageUi` - 108 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Loop 语义` --references--> `AgentRuntimeSession`  [INFERRED]
   docs/AGENT_RUNTIME.md → app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeSession.kt
+- `Considered Options` --references--> `EtaDatabase`  [INFERRED]
+  docs/adr/0004-v341-coui-dual-theme-and-db-v26-convergence.md → app/src/main/kotlin/io/github/mangi/eta/data/db/EtaDatabase.kt
 - `会话级 Thinking Effort` --references--> `ReasoningEffort`  [INFERRED]
   docs/TECHNICAL.md → app/src/main/kotlin/io/github/mangi/eta/data/model/Reasoning.kt
 - `Goal` --references--> `EtaBackupDocument`  [INFERRED]
   docs/v343-integration-plan.md → app/src/main/kotlin/io/github/mangi/eta/data/repository/backup/EtaBackupRepository.kt
 - `Considered Options` --references--> `SkillBackupTransfer`  [INFERRED]
   docs/adr/0001-github-skill-subtree-and-origin.md → app/src/main/kotlin/io/github/mangi/eta/data/repository/backup/ExtensionBackupData.kt
-- `HyperOS 4 导航识屏服务入口` --references--> `HyperOsScreenSearchHooks`  [INFERRED]
-  docs/HYPEROS_SYSTEM_ENTRY.md → app/src/main/kotlin/io/github/mangi/eta/hook/hyperos/HyperOsScreenSearchHooks.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (610 total, 269 thin omitted)
+## Communities (619 total, 264 thin omitted)
 
-### Community 0 - "readSpeechSse"
-Cohesion: 0.07
-Nodes (20): readSpeechEvents(), readSpeechSse(), SpeechSseDecoder, GeminiSpeechDecoder, synthesizeGemini(), MimoTtsDecoder, mimoTtsRequest(), optionalField() (+12 more)
+### Community 0 - "Model"
+Cohesion: 0.06
+Nodes (16): Model, RemoteModelCatalog, ModelRepository, RemoteModelSyncResult, capabilityTags(), contextWindowInputError(), ModelDeleteBar(), ModelEditDialog() (+8 more)
+
+### Community 1 - "AgentChatUiState"
+Cohesion: 0.09
+Nodes (9): AgentChatUiState, AgentPendingResultRecovery, Outcome, AgentRuntimeHistoryReducer, Outcome, RoleplayConversationReducer, AgentPendingResultRecoveryTest, AgentRuntimeHistoryReducerTest (+1 more)
 
 ### Community 2 - "AgentLocalTools.kt"
-Cohesion: 0.10
-Nodes (10): CommitPointer, DownloadedGitHubArchive, GitHubSkillCandidate, GitHubSkillInspection, GitHubSkillRepository, GitHubSkillSourceException, PublicGitHubSkillSource, PublicGitHubSkillSourceTest (+2 more)
+Cohesion: 0.12
+Nodes (9): CommitPointer, DownloadedGitHubArchive, GitHubSkillCandidate, GitHubSkillInspection, GitHubSkillRepository, GitHubSkillSourceException, PublicGitHubSkillSource, PublicGitHubSkillSourceTest (+1 more)
 
 ### Community 3 - "ProviderLoginStore"
-Cohesion: 0.19
-Nodes (3): ProviderLoginStore, FakeOperations, ProviderLoginStoreTest
+Cohesion: 0.09
+Nodes (14): ProviderAccountSummary, ProviderLoginOperations, ProviderLoginPhase, Authorizing, Disconnecting, Idle, Loading, Saving (+6 more)
 
 ### Community 4 - "GestureIndicator.kt"
-Cohesion: 0.13
-Nodes (5): ActiveIndicator, AnimatedIndicatorView, GestureIndicator, SwipeIndicatorView, AnimatorListenerAdapter
+Cohesion: 0.10
+Nodes (9): ActiveIndicator, AnimatedIndicatorView, GestureIndicator, PressIndicatorView, PressKind, LONG_PRESS, TAP, SwipeIndicatorView (+1 more)
 
-### Community 5 - "AgentLocalTools"
-Cohesion: 0.08
-Nodes (10): SkillLoader, AgentLocalTools, close(), inspectGitHub(), list(), listCurated(), read(), readResource() (+2 more)
+### Community 5 - "AgentLocalTools.kt"
+Cohesion: 0.10
+Nodes (6): DeviceControlUnavailableException, AgentAppContext, AppInfo, AppLaunchTools, ActiveDisplayUnavailableException, InvalidToolArgumentException
 
 ### Community 6 - "AgentImageCodec"
-Cohesion: 0.18
+Cohesion: 0.16
 Nodes (5): AgentImageCodec, InsufficientStorage, InvalidImage, StageResult, Success
 
 ### Community 7 - "ProviderEntities.kt"
@@ -571,148 +587,160 @@ Cohesion: 0.13
 Nodes (5): ProviderDao, ProviderWithModelsSeed, ProviderEntity, ProviderModelEntity, ProviderWithModels
 
 ### Community 8 - "AgentSkillsStore"
-Cohesion: 0.09
-Nodes (18): SkillNoticeUi, SkillReplacementUi, AgentSkillsAction, CancelSkillUpdates, CancelZipReplacement, CheckSkillUpdates, ConfirmSkillUpdates, ConfirmZipReplacement (+10 more)
+Cohesion: 0.10
+Nodes (11): AgentAppViewModel, filterCandidateSkills(), AgentSkillsUiState, SkillItemUi, SkillNoticeUi, SkillReplacementUi, CancelSkillUpdates, ConfirmSkillUpdates (+3 more)
+
+### Community 9 - "BoundedRootCommandExecutor"
+Cohesion: 0.07
+Nodes (6): BoundedOutput, BoundedRootCommandExecutor, Result, PhoneAppTools, VirtualDisplayController, DisplayListener
 
 ### Community 10 - "RootShellTerminalController"
 Cohesion: 0.05
-Nodes (17): RootShellTerminalController, SessionCommandResult, ShellTextResult, TerminalSession, TerminalEnvironment, ALPINE, ANDROID, DEBIAN (+9 more)
+Nodes (16): RootShellTerminalController, SessionCommandResult, ShellTextResult, TerminalSession, TerminalEnvironment, ALPINE, ANDROID, DEBIAN (+8 more)
 
 ### Community 11 - "EtaAssistantOverlayService.kt"
 Cohesion: 0.06
-Nodes (9): EtaAssistantOverlayService, OnAttachStateChangeListener, EtaSpeechState, EtaVoicePhase, ERROR, PROCESSING, READY, conversationHandoffStartMode() (+1 more)
+Nodes (11): EtaAssistantOverlayService, OnAttachStateChangeListener, EtaSpeechState, EtaVoicePhase, ERROR, PROCESSING, READY, EtaVoiceUiState (+3 more)
 
 ### Community 12 - "ChatMessageItem.kt"
-Cohesion: 0.02
-Nodes (25): appendTopSheetRim(), AssistantSheetShape, buildAssistantRimPath(), buildAssistantSheetPath(), sampleQuarterLpCorner(), SheetCornerKey, EtaAssistantWave(), handleRootVerticalDrag() (+17 more)
+Cohesion: 0.03
+Nodes (18): text(), appendTopSheetRim(), AssistantSheetShape, buildAssistantRimPath(), buildAssistantSheetPath(), sampleQuarterLpCorner(), SheetCornerKey, EtaAssistantWave() (+10 more)
 
 ### Community 13 - "CharacterLibraryStore"
-Cohesion: 0.11
-Nodes (6): CharacterCardFormat, JSON, PNG, CharacterCardCompatibility, CharacterLibraryStore, CharacterLibraryViewModel
+Cohesion: 0.13
+Nodes (5): CharacterCardFormat, JSON, PNG, CharacterLibraryStore, CharacterLibraryViewModel
 
-### Community 14 - "FileSpeechRecognition.kt"
-Cohesion: 0.12
-Nodes (9): awaitQwenFileTranscript(), fileTranscript(), recognizeQwenFile(), recognizeQwenShortAudio(), recognizeSpeechFile(), doubaoHeaders(), SpeechHttp, Callback (+1 more)
+### Community 14 - "ConversationPanePanel.kt"
+Cohesion: 0.03
+Nodes (32): attachmentItemEntrance(), calculateInputBarPopupLayout(), InputBarPopupLayout, InputPopupPositionProvider, PendingFileReferenceStrip(), rememberInputBarPopupLayout(), SentFileReferenceFlow(), AgentContextUsageButton() (+24 more)
 
 ### Community 15 - "ConversationMessage"
-Cohesion: 0.10
-Nodes (8): ConversationMessage, RoleplayHistoryProjection, ConversationBranchMessage, ConversationBranchBoundary, ConversationBranchUnavailable, branchMessageOutline(), ConversationBranchBoundaryTest, AgentConversationBranchPersistenceTest
+Cohesion: 0.09
+Nodes (9): ConversationMessage, RoleplayHistoryProjection, ConversationBranchMessage, ConversationBranchBoundary, ConversationBranchUnavailable, ConversationBranchRepository, branchMessageOutline(), ConversationBranchBoundaryTest (+1 more)
 
 ### Community 17 - "SpeechOssUploadTest.kt"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (6): OssSpeechSigner, Pending, SpeechOssUpload, SpeechOssConfig, OssSpeechSignerTest, SpeechOssUploadTest
 
 ### Community 18 - "EtaBackupJsonStreams"
-Cohesion: 0.12
+Cohesion: 0.09
 Nodes (5): DocumentWriter, EtaBackupJsonStreams, LimitedInput, LimitedOutput, StagedDocument
 
-### Community 19 - "AgentMemoryScreen.kt"
-Cohesion: 0.13
-Nodes (15): rememberDraftTextFieldState(), AgentMemoryUiState, AgentMemoryScreen(), formatBytes(), formatNumber(), MemoryDocumentCard(), MemoryEditor(), MemoryModeSwitch() (+7 more)
+### Community 19 - "SpeechFailure"
+Cohesion: 0.08
+Nodes (16): recognizeDoubao(), recognizeQwen(), recognizeSpeechStream(), SpeechFailure, speechFailure(), validateSpeechSettings(), SpeechSocket, SpeechSocketFrame (+8 more)
 
-### Community 20 - "AssistantRoleHelperTest.kt"
-Cohesion: 0.13
-Nodes (3): AssistantRoleHelper, AssistantRoleHelperTest, MainActivityTaskPolicyTest
+### Community 20 - "UserMessageUi"
+Cohesion: 0.05
+Nodes (38): AgentFileReferencePromptCodec, resolveFinalResultMessageIds(), AgentMessageUi, SystemNoticeCode, ContextCompaction, EmptyResult, Interrupted, ModelRetry (+30 more)
 
 ### Community 22 - "ModuleLogger"
 Cohesion: 0.08
 Nodes (5): LaunchResult, ACTIVITY_FALLBACK_REQUIRED, LAUNCHED, NOT_HANDLED, PowerHooks
 
-### Community 23 - "EtaDatabase.kt"
-Cohesion: 0.11
-Nodes (5): Callback, Files Owned, Goal, Requirements, Task 2: In-Place Room Database `version = 26` Pre-Open Healing & Idempotent Migration
-
 ### Community 24 - ".parsePage"
-Cohesion: 0.20
+Cohesion: 0.21
 Nodes (4): GeminiModelCatalog, Page, GeminiModelCatalogHttpTest, SeenRequest
 
 ### Community 25 - "AgentHomeAction"
-Cohesion: 0.05
-Nodes (48): AgentHomeAction, AgentMemoryAction, AgentSystemEnhanceAction, AgentToolsAction, BranchConversation, CancelMessageEdit, Clear, CompactContext (+40 more)
+Cohesion: 0.07
+Nodes (30): AgentHomeAction, BranchConversation, CancelMessageEdit, CompactContext, DeleteMessage, EditMessage, ExpandRunTrace, FilePathAttached (+22 more)
 
 ### Community 26 - "UserTerminalController"
 Cohesion: 0.07
 Nodes (12): SessionStatusProtocol, Status, ExecResult, Failed, InternalResult, OpenResult, Ready, Session (+4 more)
 
-### Community 27 - "ChatMessageItem"
-Cohesion: 0.23
-Nodes (16): AgentMessageBlock(), AITypingIndicator(), AnswerActionButton(), CandidateSwitcher(), ChatMessageItem(), ContextCompactionMarker(), MessageTooltipAction(), rememberActivePulse() (+8 more)
+### Community 27 - "GflowMcpMediaClient.kt"
+Cohesion: 0.14
+Nodes (11): GflowDownloadedVideo, GflowGeneratedImage, GflowMcpConnection, GflowMcpException, GflowMcpMediaClient, GflowUploadedMedia, GflowVideoChainParams, GflowVideoEditParams (+3 more)
 
 ### Community 28 - "MarkdownBlock"
-Cohesion: 0.11
-Nodes (26): BlockConverter, ExtractedMath, parseAlignments(), InlineMathSpec, MarkdownAlert, MarkdownAlertKind, Caution, Important (+18 more)
+Cohesion: 0.09
+Nodes (33): BlockConverter, CachedBlock, ExtractedMath, firstRevealKey(), MarkdownDocumentBuilder, parseAlignments(), removeIndent(), revealKeys() (+25 more)
 
 ### Community 29 - "AgentEvent"
-Cohesion: 0.05
-Nodes (32): resolveFinalResultMessageIds(), AgentChatMessageUi, AgentMessageUi, CapabilityUi, RunTraceMessageUi, SuggestionChipsMessageUi, SystemNoticeCode, ContextCompaction (+24 more)
+Cohesion: 0.04
+Nodes (32): AgentRunTiming, recoveryProjection(), replayProjection(), AgentEvent, AssistantBlockDelta, AssistantBlockEnd, AssistantBlockKind, TEXT (+24 more)
 
 ### Community 30 - "AccessibilityQueryExecutor"
-Cohesion: 0.18
-Nodes (9): AccessibilityQueryExecutor, Busy, Closed, Completed, Failed, QueryContext, Result, TimedOut (+1 more)
+Cohesion: 0.10
+Nodes (14): AccessibilityNodeTreeCollector, boundsInScreenRect(), incrementalTextValidationError(), NodeTraversalState, realText(), AccessibilityQueryExecutor, Busy, Closed (+6 more)
 
 ### Community 31 - "DexKitNativeLibraryFileTest"
 Cohesion: 0.23
 Nodes (4): DexKitNativeLibrary, nativeLoadFailureReason(), DexKitNativeLibraryFile, DexKitNativeLibraryFileTest
 
-### Community 32 - "Model"
-Cohesion: 0.03
-Nodes (54): ProviderCredentialBinding, CustomHeaderFilter, ProviderClientFactory, ProviderJson, toDomain(), toEntity(), toModelEntities(), CustomBody (+46 more)
+### Community 32 - "CharacterAvatar.kt"
+Cohesion: 0.08
+Nodes (28): CharacterAvatar(), CharacterImageCache, CharacterMonogram(), monogramGradient(), rememberCharacterImage(), CharacterDetailScreen(), characterExportName(), CharacterPreviewTitle (+20 more)
 
-### Community 33 - ".export"
-Cohesion: 0.23
-Nodes (3): ConversationMarkdownExporter, Labels, ConversationMarkdownExporterTest
+### Community 33 - ".append"
+Cohesion: 0.27
+Nodes (3): AgentRunEventCoalescer, PendingDelta, AgentRunEventCoalescerTest
 
 ### Community 34 - ".buildRequestJson"
-Cohesion: 0.08
-Nodes (9): ProviderRequest, GeminiGenerateContentProvider, GeminiGenerateContentProviderTest, Gemini 3.8 Flash `thinkingLevel` & Preset Migration Spec, Ticket Graph, Files Owned, Goal, Requirements (+1 more)
+Cohesion: 0.07
+Nodes (6): ProviderRequest, GeminiGenerateContentProvider, GeminiGenerateContentProviderTest, ProviderConnectionProfileTest, Gemini 3.8 Flash `thinkingLevel` & Preset Migration Spec, Ticket Graph
 
-### Community 35 - "ProviderComponents.kt"
-Cohesion: 0.11
-Nodes (12): SecureTextField(), ProviderBrandIcon(), ProviderBrandImage(), providerBrandLogoRes(), ProviderIcon(), ProviderSection(), TagChip(), TagChipTone (+4 more)
+### Community 35 - "AgentAppState.kt"
+Cohesion: 0.07
+Nodes (23): AgentChatBody(), AgentChatBottomBar(), AgentChatScaffold(), AgentConversationMessages(), BottomFollowLayout, contentType(), EmptyChatState(), isWorkProcessMessage() (+15 more)
 
-### Community 36 - ".boundary"
-Cohesion: 0.28
-Nodes (4): AgentConversationRevisionReducer, Boundary, PrefixSlice, AgentConversationRevisionReducerTest
+### Community 36 - "TopBarActionButton"
+Cohesion: 0.10
+Nodes (11): ChoiceChip(), SecureTextField(), TopBarActionButton(), TopBarBackButton(), McpServerDetailScreen(), McpServersScreen(), McpToolSwitchRow(), StdioEnvironmentSelector() (+3 more)
 
 ### Community 38 - "CharacterRepository"
-Cohesion: 0.12
-Nodes (5): CharacterProfile, UserPersona, CharacterRepository, readRoleplayBytes(), CharacterRepositoryTest
+Cohesion: 0.14
+Nodes (3): CharacterProfile, CharacterRepository, readRoleplayBytes()
 
-### Community 40 - "SkillPackageInstaller"
-Cohesion: 0.04
-Nodes (52): Conflict, Failure, InstalledSkill, SkillArchiveCandidate, SkillArchiveInspectionResult, SkillInstallConflict, SkillInstallError, SkillInstallErrorCode (+44 more)
+### Community 39 - "MarkdownMathContent.kt"
+Cohesion: 0.13
+Nodes (6): computeInlineMathBoxMetrics(), exactPlaceholderSp(), InlineMathBoxMetrics, mathHorizontalOverflowFade(), rememberInlineMathContentMap(), resolveSpanColor()
+
+### Community 40 - "SkillResourceReader"
+Cohesion: 0.06
+Nodes (40): Conflict, Failure, InstalledSkill, SkillArchiveCandidate, SkillArchiveInspectionResult, SkillInstallConflict, SkillInstallError, SkillInstallErrorCode (+32 more)
+
+### Community 41 - "AgentRuntimeClient"
+Cohesion: 0.07
+Nodes (21): AgentResultMailbox, Accepted, ActiveRunHandler, ActiveRunQuery, ActiveRunsQuery, AgentRuntimeClient, Handler, AttachHandler (+13 more)
 
 ### Community 42 - "MAP.md"
 Cohesion: 0.11
 Nodes (11): Decisions so far, Destination, Not yet specified, Notes, Out of scope, Question, Question, Question (+3 more)
 
-### Community 44 - "AgentAppState.kt"
-Cohesion: 0.03
-Nodes (16): RoleplayBinding, CharacterCardCodec, Allow, Reject, ToolExecutionDecision, RootVirtualDisplayBridge, VirtualDisplaySessionResources, AppContainer (+8 more)
+### Community 44 - "timeunit"
+Cohesion: 0.04
+Nodes (9): AgentRunCancelledException, ExecutionStopQueue, McpProtocolMode, AppLatestRelease, AppUpdateChecker, ExecutionStopQueueTest, CookieJar, OutputStream (+1 more)
 
 ### Community 45 - "EtaLiveUpdateManager"
-Cohesion: 0.09
-Nodes (9): EtaLiveUpdateManager, 0002. Unified v3.3.5 Subagent Architecture with Step Guardrail and Single-Capsule Live Updates, Considered Options, 0003. Upstream v3.4.0 Virtual Display Canvas Integration and Legacy ASR Backup Coercion, Considered Options, Goal, Spec & Global Constraints, Task 1: Merge Upstream `v3.4.3`, Retire `maxOutputTokens` Across Core/UI, and Preserve Fork Hooks (+1 more)
+Cohesion: 0.12
+Nodes (3): EtaLiveUpdateManager, 0003. Upstream v3.4.0 Virtual Display Canvas Integration and Legacy ASR Backup Coercion, Considered Options
 
 ### Community 46 - "NodeSnapshotStatus"
-Cohesion: 0.15
-Nodes (14): NodeSnapshotObservation, NodeSnapshotStatus, AVAILABLE, BUSY, EMPTY, NO_WINDOW, QUERY_FAILED, ROOT_UNAVAILABLE (+6 more)
+Cohesion: 0.07
+Nodes (22): NodeSnapshotObservation, NodeSnapshotStatus, AVAILABLE, BUSY, EMPTY, NO_WINDOW, QUERY_FAILED, ROOT_UNAVAILABLE (+14 more)
 
 ### Community 47 - "r"
-Cohesion: 0.07
-Nodes (9): text(), enabledModel(), FeatureCard(), ScaffoldPage(), AgentModelPickerProjector, displayName(), shortName(), openProviderAccountLink() (+1 more)
+Cohesion: 0.04
+Nodes (55): skills, ParsedSkillFile, enabledModel(), AgentAppRoot(), MessageMutationTarget, rememberExecutionNotificationRequest(), openLocalNetworkPermissionSettings(), rememberLocalNetworkPermissionRequest() (+47 more)
 
 ### Community 48 - "DetachedTaskSupervisor"
-Cohesion: 0.09
-Nodes (15): DaemonLogsResult, DaemonStartResult, DetachedTask, DetachedTaskStatus, Failed, Started, toDetachedTask(), toRecordJson() (+7 more)
+Cohesion: 0.11
+Nodes (14): DaemonLogsResult, DaemonStartResult, DetachedTask, DetachedTaskStatus, Failed, Started, toDetachedTask(), toRecordJson() (+6 more)
 
-### Community 50 - "ChatToolCallHistoryTest"
-Cohesion: 0.19
-Nodes (4): CallResultPair, ChatToolCallHistory, OpenAiRequestMessages, ChatToolCallHistoryTest
+### Community 49 - ".generateVideo"
+Cohesion: 0.12
+Nodes (7): GeminiDownloadedVideo, GeminiVideoClient, GeminiVideoConnection, GeminiVideoEditOrExtendParams, GeminiVideoException, GeminiVideoGenerateParams, GeminiVideoClientTest
 
-### Community 51 - "ConsoleInputConnection"
-Cohesion: 0.23
-Nodes (3): ConsoleInputConnection, ConsoleInputSink, dispatchKeyEvent()
+### Community 50 - "GeneratedVideoStore"
+Cohesion: 0.16
+Nodes (3): GeneratedVideoRecord, GeneratedVideoStore, VideoMetadata
+
+### Community 51 - "AgentRuntimeRunExecutor.kt"
+Cohesion: 0.05
+Nodes (20): AgentMemoryContext, AgentPromptBuilder, AgentConversationToolCatalog, AgentModelExecutionException, ModelResponse, Text, RoleplayRunContext, SkillContext (+12 more)
 
 ### Community 52 - "PhoneProviderAccess.kt"
 Cohesion: 0.13
@@ -720,39 +748,51 @@ Nodes (5): AppPhoneProviderAccess, Lease, PhoneProviderAccess, RootPhoneProvider
 
 ### Community 53 - "AccessibilityServiceEnforcer.kt"
 Cohesion: 0.16
-Nodes (7): accessibilityServiceEntries(), appendAccessibilityServiceIfMissing(), containsAccessibilityService(), flattenedComponentIdentity(), removeAccessibilityServiceIfPresent(), shouldScheduleAccessibilityHealthCheck(), AccessibilityServiceEnforcerTest
+Nodes (8): accessibilityServiceEntries(), appendAccessibilityServiceIfMissing(), containsAccessibilityService(), flattenedComponentIdentity(), isAccessibilityControlRequestValid(), removeAccessibilityServiceIfPresent(), shouldScheduleAccessibilityHealthCheck(), AccessibilityServiceEnforcerTest
 
-### Community 54 - "LocalNetworkPermissionTest.kt"
-Cohesion: 0.20
-Nodes (8): AccessState, DENIED, GRANTED, NOT_REQUIRED, LocalNetworkPermission, localNetworkPermissionHealthItem(), LocalNetworkPermissionTest, PermissionContext
+### Community 54 - "readSpeechSse"
+Cohesion: 0.11
+Nodes (13): readSpeechEvents(), readSpeechSse(), SpeechSegmentAudio, SpeechSseDecoder, GeminiSpeechDecoder, decodeHexAudio(), minimaxFailure(), MiniMaxSpeechDecoder (+5 more)
 
-### Community 55 - ".ensureAvailable"
-Cohesion: 0.26
-Nodes (3): AccessibilityEnableResult, AgentAccessibilityKeeper, AgentAccessibilityKeeperTest
+### Community 55 - "AgentNotificationHistoryService"
+Cohesion: 0.10
+Nodes (6): AgentNotificationHistoryService, CalendarPermissions, buildPermissionHealthState(), hasAppListAccess(), isAgentAccessibilityEnabled(), isIgnoringBatteryOptimizations()
 
-### Community 56 - "ProviderCredential"
-Cohesion: 0.16
-Nodes (3): ProviderCredential, ProviderCredentialStorage, ProviderOAuthClient
+### Community 56 - "VerifiedArtifact"
+Cohesion: 0.09
+Nodes (10): ManagedLinuxTool, NODE, UV, PinnedLinuxToolArtifacts, PinnedLinuxToolInstaller, toHexString(), VerifiedArtifact, VerifiedArtifactDownloader (+2 more)
 
 ### Community 57 - "DmpQuery"
 Cohesion: 0.26
 Nodes (5): DmpProjection, DmpQuery, RootDmpQueryTransport, SortColumn, DmpQueryTransportTest
 
-### Community 60 - "AppRoute"
-Cohesion: 0.06
-Nodes (47): AgentNavigator, AppearanceSettings, AppRoute, AssistantOverlaySettings, Browser, CharacterDetail, CharacterEditor, CharacterMemory (+39 more)
+### Community 58 - "OpenAiChatCompletionsProvider"
+Cohesion: 0.07
+Nodes (9): ConversationTitleGenerator, OpenAiChatCompletionsProvider, StreamingToolCall, StreamingVisibleBlock, SpeechTranscriptRefiner, ConversationTitleGeneratorTest, AgentProviderClient, SpeechTranscriptRefinerTest (+1 more)
 
-### Community 61 - "AgentRunController"
+### Community 59 - "ProviderComponentsTest"
+Cohesion: 0.12
+Nodes (3): filterProviderModels(), GeminiModelCapabilitiesTest, ProviderComponentsTest
+
+### Community 60 - "AppRoute"
 Cohesion: 0.09
-Nodes (9): readProviderSse(), AgentRunController, CancellableResource, ResourceBinding, AuthorizedProviderHttpTest, OpenAiChatCompletionsProviderTest, ProviderSseReaderTest, TrackedStream (+1 more)
+Nodes (41): AppearanceSettings, AppRoute, AssistantOverlaySettings, Browser, CharacterDetail, CharacterEditor, CharacterMemory, CharacterPersona (+33 more)
+
+### Community 61 - "CharacterCard"
+Cohesion: 0.12
+Nodes (8): CharacterCard, CharacterDepthPrompt, UserPersona, CharacterCardCompatibility, CharacterMacros, CharacterBookDraft, CharacterBookEntryDraft, CharacterWorldbookDraftCodec
 
 ### Community 62 - "McpHttpClient"
-Cohesion: 0.13
+Cohesion: 0.10
 Nodes (5): Discovery, McpHttpStatusException, McpJsonRpcException, McpProtocolCompatibilityException, WireResponse
 
 ### Community 64 - "HookInstallation"
 Cohesion: 0.10
 Nodes (12): HookInstallEntry, HookInstallJournal, HookInstallReport, HookInstallStatus, FAILED, INSTALLED, MISSING, SKIPPED (+4 more)
+
+### Community 66 - "Model"
+Cohesion: 0.02
+Nodes (71): CodexOAuth, AgentToolBatchRecovery, ModelConfig, AuthorizedProviderHttp, ProviderClientFactory, ProviderRequestHeaders, AgentLegacyConversationProjection, SearchSuggestionsPayload (+63 more)
 
 ### Community 67 - "OidcTokenVerifierTest.kt"
 Cohesion: 0.10
@@ -762,97 +802,109 @@ Nodes (8): CachedKeys, OidcTokenVerifier, VerifiedProviderIdentity, OAuthProvide
 Cohesion: 0.11
 Nodes (17): PersonalContextField, PersonalContextFieldKind, DECIMAL, INTEGER, TEXT, PersonalContextFilterOperator, EQUALS, NULL_OR_EQUALS (+9 more)
 
-### Community 69 - "SubagentActivitySnapshot"
-Cohesion: 0.12
-Nodes (7): AgentSubagentToolCatalog, SubagentActivitySnapshot, SubagentStepSnapshot, SubagentUsageSnapshot, takeUtf16Safe(), truncateWithEllipsis(), SubagentTest
+### Community 69 - "LinuxPackageProfiles.kt"
+Cohesion: 0.15
+Nodes (17): AlreadyReady, DependencyMissing, EnvironmentNotReady, Failed, Installed, LinuxPackageProfile, LinuxPackageProfileInstaller, linuxPackageProfileReady() (+9 more)
 
 ### Community 70 - "MainThreadCallGate"
 Cohesion: 0.16
 Nodes (7): MainThreadCallGate, State, CANCELLED, FINISHED, PENDING, RUNNING, MainThreadCallGateTest
 
-### Community 72 - "file"
-Cohesion: 0.02
-Nodes (17): EtaFileProvider, AgentAppContext, SkillCompatibilityChecker, LinuxEnvironmentPaths, ProotCommandBuilder, ptySupported(), TerminalRuntime, ActiveDisplayUnavailableException (+9 more)
+### Community 71 - ".parse"
+Cohesion: 0.21
+Nodes (3): PublicWebSearch, PublicWebSearchTest, 网页搜索与正文读取
+
+### Community 72 - "AndroidAgentLogger"
+Cohesion: 0.07
+Nodes (6): EtaFileProvider, AndroidAgentLogger, safeLogType(), safeStackTrace(), ChunkedTextInputStream, openTextStream()
 
 ### Community 73 - "SmoothTextRevealPolicyTest"
-Cohesion: 0.19
-Nodes (6): listMarkerVisible(), advanceSmoothReveal(), graphemeBoundaries(), smoothRevealSpeed(), updateGraphemeBoundaries(), SmoothTextRevealPolicyTest
+Cohesion: 0.18
+Nodes (7): advanceSmoothReveal(), graphemeBoundaries(), graphemeBoundariesWithAtomicSpans(), mapProgressAcrossAtomicChange(), smoothRevealSpeed(), updateGraphemeBoundaries(), SmoothTextRevealPolicyTest
 
-### Community 74 - "AgentEvent"
-Cohesion: 0.03
-Nodes (45): ActiveTool, AgentOverlayState, appendStreamingText(), appendThought(), applyEvent(), projectEvent(), running(), thinkingUnlessWorking() (+37 more)
+### Community 74 - "MimoSpeechSynthesis.kt"
+Cohesion: 0.20
+Nodes (7): MimoTtsDecoder, mimoTtsRequest(), optionalField(), synthesizeMimo(), MimoTtsConfig, MimoSpeechSynthesisTest, ForwardingSource
 
-### Community 76 - "AgentModelClientLoopTest"
-Cohesion: 0.23
-Nodes (7): AgentModelClientLoopTest, AgentProviderClient, AgentProviderClient, AgentProviderClient, AgentProviderClient, AgentProviderClient, ScriptedProvider
+### Community 75 - "AgentMemoryScreen.kt"
+Cohesion: 0.11
+Nodes (22): boundedMarkdownPlaceholderText(), LazyStaticMarkdown(), StaticMarkdown(), StreamingMarkdown(), MarkdownTone, Answer, Thinking, rememberMarkdownStyle() (+14 more)
 
 ### Community 77 - "BrowserSessionRegistryTest"
 Cohesion: 0.13
 Nodes (4): BrowserSessionRegistry, Entry, BrowserSessionRegistryTest, RecordingWebView
 
-### Community 79 - "Model"
-Cohesion: 0.03
-Nodes (53): GeminiInteractionsRequest, SettingsDataStore, Model, Settings, OfficialModelCatalog, RemoteModelCatalog, normalizedModelId(), reconcileRemoteModels() (+45 more)
+### Community 78 - "ConsoleStore"
+Cohesion: 0.10
+Nodes (5): ptySupported(), ConsoleFrame, ConsoleSessionUi, ConsoleStore, ConsoleUiState
+
+### Community 79 - "GeminiRuntimeIntegrationTest.kt"
+Cohesion: 0.12
+Nodes (8): canSplit(), compact(), CompactionOutcome, compactWithOutcome(), GeminiEphemeralState, SignedToolContext, GeminiRuntimeIntegrationTest, AgentProviderClient
+
+### Community 80 - "SpeechPlaybackController.kt"
+Cohesion: 0.08
+Nodes (8): Audio, ChunkEnd, SpeechAudioOutput, SpeechPlaybackController, SpeechPlaybackState, SpeechQueueItem, SpeechSettingsRepository, SpeechSettingsRepositoryTest
+
+### Community 82 - "SubagentProfile"
+Cohesion: 0.13
+Nodes (4): SubagentProfile, SubagentProfileCatalog, Overview & Decisions (ADR 0002 & Glossary), Upstream v3.3.5 Integration & Subagent Unification Spec
 
 ### Community 83 - "env"
 Cohesion: 0.05
 Nodes (44): name, outputs, runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group (+36 more)
 
-### Community 84 - "RuntimeRunEntities.kt"
-Cohesion: 0.41
-Nodes (8): RuntimeArchiveRunWithEventsSeed, RuntimeArchiveEventEntity, RuntimeArchiveRunEntity, RuntimeArchiveRunWithEvents, RuntimeInFlightEventEntity, RuntimeInFlightRunEntity, RuntimeInFlightRunWithEvents, RuntimeResultHeader
+### Community 84 - "AppearanceSettings"
+Cohesion: 0.18
+Nodes (3): AppearanceSettings, AgentAppTheme(), GlassComponentsTest
 
 ### Community 85 - "ConsoleSessionController"
-Cohesion: 0.11
-Nodes (8): ConsoleSessionController, Failed, OpenResult, PtySession, Ready, SessionInfo, ConsoleSessionControllerTest, NoopLogger
+Cohesion: 0.08
+Nodes (10): ConsoleSessionController, Failed, OpenResult, PtySession, Ready, SessionInfo, PtyInputFrames, ConsoleSessionControllerTest (+2 more)
 
-### Community 86 - "ScreenObservationMetadataTest"
-Cohesion: 0.14
-Nodes (7): Outcome, FAILED, SUCCEEDED, TIMED_OUT, ShellActionOutcomePolicy, ScreenObservationMetadataTest, ShellActionOutcomePolicyTest
+### Community 86 - "AgentSkillsAction"
+Cohesion: 0.08
+Nodes (28): AgentMemoryAction, AgentSkillsAction, AgentSystemEnhanceAction, AgentToolsAction, CancelZipReplacement, CheckSkillUpdates, Clear, ConfirmZipReplacement (+20 more)
 
 ### Community 87 - "SettingsScreen.kt"
 Cohesion: 0.03
-Nodes (20): LanguageSettingsRepository, AppLatestRelease, AppUpdateChecker, EtaApp, ServiceStateListener, LanguagePreference(), displayName(), isAgentAccessibilityEnabled() (+12 more)
+Nodes (11): LanguagePreference(), displayName(), isAgentAccessibilityEnabled(), putBooleanSync(), putStringSync(), SettingsGroupCard(), SettingsIcon(), SettingsPageContent() (+3 more)
+
+### Community 88 - "ScheduledTaskDetailScreen"
+Cohesion: 0.11
+Nodes (16): ScheduledTaskRunStatus, CANCELLED, DELIVERED, FAILED, NO_CHANGE, RUNNING, SKIPPED, TIMEOUT (+8 more)
 
 ### Community 89 - "AgentAccessibilityService"
-Cohesion: 0.08
-Nodes (15): AgentAccessibilityService, ClipboardReadResult, Completed, Invalid, MainThreadCallResult, NodeActionResult, NodeSnapshot, NodeValidation (+7 more)
+Cohesion: 0.05
+Nodes (32): AccessibilityNodeIdentity, ActionDispatch, ACCEPTED, NOT_DISPATCHED, OUTCOME_UNKNOWN, REJECTED, AgentAccessibilityService, ClipboardReadResult (+24 more)
 
 ### Community 90 - "AgentRuntimeWire"
-Cohesion: 0.05
-Nodes (30): AgentEventJsonCodec, ClientHandler, ActiveRunSnapshot, AgentRuntimeWire, CompletedRun, EntryHandoff, IncomingRunRequest, PayloadTooLargeException (+22 more)
+Cohesion: 0.06
+Nodes (27): ActiveRunSnapshot, AgentRuntimeWire, CompletedRun, EntryHandoff, IncomingRunRequest, PayloadTooLargeException, PreparedHistory, RunPhase (+19 more)
 
 ### Community 91 - "GuiControlCoordinator"
 Cohesion: 0.08
 Nodes (6): GuiControlCoordinator, RunControl, State, GuiControlCoordinatorTest, AgentLocalToolsPermissionTest, NoOpLogger
 
-### Community 92 - "AgentTokenUsage"
+### Community 92 - "AgentExecutionService"
 Cohesion: 0.19
-Nodes (3): AgentContextSession, AgentContextRecoveryTest, AgentProviderClient
-
-### Community 93 - "CharacterAvatar.kt"
-Cohesion: 0.09
-Nodes (20): CharacterAvatar(), CharacterImageCache, CharacterMonogram(), monogramGradient(), rememberCharacterImage(), ItemDescriptionDialog(), CharacterDetailScreen(), characterExportName() (+12 more)
+Nodes (3): AgentExecutionService, 0002. Unified v3.3.5 Subagent Architecture with Step Guardrail and Single-Capsule Live Updates, Considered Options
 
 ### Community 94 - "AgentMemorySnapshot"
-Cohesion: 0.15
+Cohesion: 0.19
 Nodes (11): AgentMemoryException, AgentMemoryMutation, AgentMemoryReadResult, AgentMemorySnapshot, AgentMemoryStore, AgentMemoryWriteResult, Append, Clear (+3 more)
 
 ### Community 95 - "SkillIndexService"
-Cohesion: 0.08
-Nodes (10): ResolvedSkillContext, SkillCompatibilityResult, SkillIndexEntry, BuiltinSkillAsset, BuiltinSkillAssetStore, isSafeBuiltinSkillInstallation(), SkillIndexService, SkillRegistryEntry (+2 more)
+Cohesion: 0.09
+Nodes (8): SkillIndexEntry, BuiltinSkillAsset, BuiltinSkillAssetStore, isSafeBuiltinSkillInstallation(), SkillIndexService, SkillRegistryEntry, SkillRegistryStore, SkillRuntimeTest
 
-### Community 96 - ".decode"
-Cohesion: 0.29
-Nodes (3): DoubaoTtsCodec, Frame, DoubaoTtsCodecTest
-
-### Community 97 - "TtsProvider"
+### Community 97 - "SearchSuggestionsView.kt"
 Cohesion: 0.21
-Nodes (10): TtsProvider, DEEPSEEK, DOUBAO, GEMINI, MIMO, MINIMAX, NONE, QWEN (+2 more)
+Nodes (6): isSearchSuggestionLink(), searchSuggestionsDocument(), SearchSuggestionsView(), SearchSuggestionsWebView, shouldInterceptRequest(), shouldOverrideUrlLoading()
 
 ### Community 98 - "HookRegistrar"
-Cohesion: 0.06
-Nodes (8): ColorDirectHooks, GoogleEligibilityHooks, HyperOsLauncherHooks, HyperOsScreenSearchHooks, HookInstallation, HookRegistrar, HookSupport, ContextualSearchHooks
+Cohesion: 0.07
+Nodes (9): GoogleEligibilityHooks, HyperOsLauncherHooks, HyperOsLegacyGesture, HyperOsScreenSearchHooks, HookRegistrar, HookSupport, ContextualSearchHooks, VirtualDisplaySystemHooks (+1 more)
 
 ### Community 100 - ".extract"
 Cohesion: 0.14
@@ -863,195 +915,195 @@ Cohesion: 0.07
 Nodes (28): name, runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, HEAD_SHA (+20 more)
 
 ### Community 102 - "ProviderAuthException"
-Cohesion: 0.17
-Nodes (3): ProviderAuthException, ProviderLoginPrompt, LiveProviderOAuthClient
+Cohesion: 0.14
+Nodes (5): ProviderAuthException, ProviderCredential, ProviderLoginPrompt, LiveProviderOAuthClient, ProviderOAuthClient
 
 ### Community 103 - "SpeechPcmOutput"
 Cohesion: 0.10
 Nodes (3): SpeechPcmOutput, BufferedAudioTrack, SpeechPcmOutputTest
 
 ### Community 105 - "StreamingGfmParserSession"
-Cohesion: 0.13
-Nodes (3): StreamingGfmParserSession, MarkdownMathTest, StreamingGfmParserTest
+Cohesion: 0.12
+Nodes (6): StreamingGfmParserSession, consumeStreamingMarkdownTargets(), StreamingMarkdownTarget, MarkdownMathTest, StreamingGfmParserTest, StreamingMarkdownParsingTest
 
 ### Community 107 - "RootShellDeviceController"
-Cohesion: 0.08
-Nodes (12): CoordinateSpace, ElementObservation, Observation, ProcessBytesResult, ResolvedUiAutomatorNode, RootShellDeviceController, ScreenCapture, ScreenPoint (+4 more)
+Cohesion: 0.07
+Nodes (13): ByteArrayOutputCollector, CoordinateSpace, ElementObservation, Observation, ProcessBytesResult, ResolvedUiAutomatorNode, RootShellDeviceController, ScreenCapture (+5 more)
 
-### Community 111 - ".remember"
-Cohesion: 0.03
-Nodes (75): AgentOverlayPhase, FAILED, FINISHED, PAUSED, RUNNING, AgentOverlayCapsule(), CapsuleAction(), PhaseIndicator() (+67 more)
+### Community 111 - "ExecutionLeaseRegistry"
+Cohesion: 0.22
+Nodes (3): ExecutionLeaseRegistry, Lease, ExecutionLeaseRegistryTest
 
-### Community 112 - "AgentFileReference"
+### Community 112 - "AgentFileReferenceGateway"
 Cohesion: 0.05
-Nodes (20): AgentFileReferenceGateway, DocumentMetadata, Failure, Resolution, Success, AgentFileReference, AgentFileReferenceKind, Directory (+12 more)
+Nodes (27): AgentFileReferenceGateway, DocumentMetadata, Error, AccessDenied, ImportFailed, InsufficientStorage, InvalidPath, PathNotFound (+19 more)
 
 ### Community 113 - "ConsoleTextInput.kt"
-Cohesion: 0.09
-Nodes (5): configureEditorInfo(), ConsoleKeyboardController, consoleTextInput(), ConsoleTextInputElement, ConsoleTextInputNode
+Cohesion: 0.07
+Nodes (8): configureEditorInfo(), ConsoleInputConnection, ConsoleInputSink, ConsoleKeyboardController, consoleTextInput(), ConsoleTextInputElement, ConsoleTextInputNode, dispatchKeyEvent()
 
-### Community 114 - "PressIndicatorView"
-Cohesion: 0.24
-Nodes (4): PressIndicatorView, PressKind, LONG_PRESS, TAP
+### Community 114 - ".initialize"
+Cohesion: 0.17
+Nodes (5): CharacterBackupAsset, CharacterBackupData, CharacterBackupTransfer, EtaBackupException, EtaBackupValidation
+
+### Community 115 - ".message"
+Cohesion: 0.19
+Nodes (4): CallResultPair, ChatToolCallHistory, OpenAiRequestMessages, ChatToolCallHistoryTest
 
 ### Community 118 - "UserTerminalStore"
-Cohesion: 0.07
-Nodes (25): SessionDialogRow, SessionListDialog(), SessionRow(), sessionStateLabel(), EnvironmentSegments(), RowIconAction(), StatusDot(), TerminalModeTarget (+17 more)
+Cohesion: 0.06
+Nodes (25): TerminalEntryScreen(), SessionDialogRow, SessionListDialog(), SessionRow(), sessionStateLabel(), EnvironmentSegments(), RowIconAction(), StatusDot() (+17 more)
 
 ### Community 119 - "MarkdownMathParser.kt"
-Cohesion: 0.06
-Nodes (13): ChatGfmFlavourDescriptor, ChatGfmMarkerProcessor, containsUnescapedDoubleDollar(), DisplayMathBlockProvider, findTrailingDoubleDollar(), isCodeFenceLine(), isEscapedAt(), MultiLine (+5 more)
+Cohesion: 0.05
+Nodes (15): ChatGfmFlavourDescriptor, ChatGfmMarkerProcessor, ChatMathSequentialParser, containsUnescapedDoubleDollar(), DisplayMathBlockProvider, findTrailingDoubleDollar(), isAsciiWordOrDollar(), isCodeFenceLine() (+7 more)
 
 ### Community 120 - "LinuxDistribution"
-Cohesion: 0.11
-Nodes (8): LinuxDistribution, ALPINE, DEBIAN, LinuxExecutionBackend, CHROOT, PROOT, LinuxEnvironmentSettingsRepository, LinuxBackendSelectionTest
+Cohesion: 0.08
+Nodes (18): LinuxDistribution, ALPINE, DEBIAN, LinuxExecutionBackend, CHROOT, PROOT, AppContainer, LinuxEnvironmentSettingsRepository (+10 more)
 
 ### Community 121 - "Handler"
 Cohesion: 0.09
-Nodes (6): ModuleLogger, AssistantBinding, assistantBindingFor(), AssistantManager, ConfigurationKey, UserHandleHidden
+Nodes (5): ModuleLogger, AssistantBinding, AssistantManager, ConfigurationKey, UserHandleHidden
 
 ### Community 123 - "ContentProvider"
-Cohesion: 0.12
-Nodes (4): PhoneOperations, FakeProvider, ContentProvider, NativeAppOperationsTest
+Cohesion: 0.17
+Nodes (3): PhoneOperations, FakeProvider, NativeAppOperationsTest
 
 ### Community 124 - "McpStdioClient"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (9): Discovery, McpClient, McpStdioClient, StdioProcessHandle, optNullableBoolean(), parseMcpToolDefinition(), PendingRequest, readBoundedUtf8Line() (+1 more)
 
 ### Community 126 - ".decodeJson"
-Cohesion: 0.09
-Nodes (10): CharacterCard, CharacterDepthPrompt, CharacterCardException, CharacterCardPng, Chunk, CharacterMacros, CharacterBookDraft, CharacterBookEntryDraft (+2 more)
+Cohesion: 0.13
+Nodes (5): CharacterCardCodec, CharacterCardException, CharacterCardPng, Chunk, CharacterCardCodecTest
+
+### Community 127 - "AgentRuntimeImageTransfer"
+Cohesion: 0.22
+Nodes (3): AgentRuntimeImageTransfer, ImageTransferException, PreparedImages
 
 ### Community 128 - ".remember"
-Cohesion: 0.08
-Nodes (33): boundedMarkdownPlaceholderText(), LazyStaticMarkdown(), StaticMarkdown(), StreamingMarkdown(), accentColor(), CopyButton(), hasStructuredContent(), LazyMarkdownContent() (+25 more)
+Cohesion: 0.11
+Nodes (23): accentColor(), CopyButton(), hasStructuredContent(), LazyMarkdownContent(), listItemGap(), ListMarker(), listMarkerWidth(), MarkdownAlertBlock() (+15 more)
+
+### Community 129 - "providerMessageText"
+Cohesion: 0.07
+Nodes (18): AgentHttpClient, ProviderRequestPurpose, CHAT, COMPACTION, REPLY_REWRITE, TITLE_GENERATION, TRANSCRIPT_REFINE, GeminiInteractionHistory (+10 more)
 
 ### Community 130 - "ProviderResponse"
 Cohesion: 0.04
-Nodes (26): Result, AgentProviderClient, EndpointKind, ANTHROPIC_MESSAGES, CHAT_COMPLETIONS, GEMINI_GENERATE_CONTENT, GEMINI_INTERACTIONS, RESPONSES (+18 more)
+Nodes (30): AgentToolCatalog, AgentProviderClient, EndpointKind, ANTHROPIC_MESSAGES, CHAT_COMPLETIONS, GEMINI_GENERATE_CONTENT, GEMINI_INTERACTIONS, RESPONSES (+22 more)
 
-### Community 132 - "BroadcastReceiver"
-Cohesion: 0.32
-Nodes (3): BroadcastReceiver, BroadcastReceiver, BroadcastReceiver
+### Community 132 - "FeatureCard.kt"
+Cohesion: 0.19
+Nodes (3): ChatActionIcons, FeatureCard(), ConversationPaneIcons
 
 ### Community 133 - "Run"
 Cohesion: 0.07
-Nodes (12): AgentConversationIdentity, AgentRuntimeRunExecutor, Outcome, Supplement, Accepted, Admission, CompletedContext, Duplicate (+4 more)
+Nodes (13): AgentConversationIdentity, AgentExternalArchivePayload, AgentUiHandoffPayload, Supplement, Accepted, Admission, CompletedContext, Duplicate (+5 more)
 
-### Community 134 - ".warn"
-Cohesion: 0.04
-Nodes (22): AgentOverlayStatus, ContinuationUnavailable, Continuing, Finishing, GeneratingAnswer, HostedToolRunning, Paused, Reasoning (+14 more)
+### Community 135 - "VideoGenToolExecutor"
+Cohesion: 0.11
+Nodes (17): GeneratedVideoStagedInput, ResolvedVideoSource, VideoGenToolExecutor, VideoGenAspectRatio, LANDSCAPE_16_9, PORTRAIT_9_16, VideoGenBackend, GEMINI (+9 more)
 
 ### Community 136 - "AgentChatHomeUiState"
-Cohesion: 0.06
-Nodes (13): RoleplayMessageLink, RoleplayMessageState, RoleplayReplyRevision, AgentChatHomeUiState, canReplaceMessageWindowOf(), AgentConversationPersistence, Content, AgentConversationStore (+5 more)
-
-### Community 137 - "McpServerRepository"
-Cohesion: 0.15
-Nodes (6): McpServerManager, McpServerRepository, McpServerDetailScreen(), McpToolSwitchRow(), stdioEnvironmentSummary(), summaryRes()
+Cohesion: 0.07
+Nodes (13): RoleplayBinding, RoleplayMessageLink, RoleplayMessageState, RoleplayReplyRevision, AgentChatHomeUiState, AgentConversationPersistence, Content, AgentConversationStore (+5 more)
 
 ### Community 138 - "CharacterDao"
 Cohesion: 0.18
 Nodes (3): CharacterDao, CharacterEntity, UserPersonaEntity
 
 ### Community 139 - "McpServerSetting"
-Cohesion: 0.28
+Cohesion: 0.23
 Nodes (3): McpHttpClient, McpServerSetting, McpProtocolValidationTest
 
-### Community 140 - "TerminalKey"
-Cohesion: 0.07
-Nodes (27): TerminalKey, BACKSPACE, DELETE, DOWN, END, ENTER, ESCAPE, F1 (+19 more)
+### Community 140 - "GuiControlStatus"
+Cohesion: 0.08
+Nodes (9): GuiControlStatus, Acquired, Released, UserPaused, Waiting, GuiControlChanged, AgentRunStore, Entry (+1 more)
 
-### Community 141 - "WebToolsSettings"
-Cohesion: 0.17
-Nodes (4): WebToolsCredentials, WebToolsSettings, WebToolsCredentialsUnavailable, WebToolsSettingsRepository
+### Community 141 - "WebToolsSettingsRepository.kt"
+Cohesion: 0.10
+Nodes (16): CustomWebFetchConfig, CustomWebSearchConfig, DeepSeekWebConfig, WebHttpMethod, GET, POST, WebToolBackend, BUILTIN (+8 more)
+
+### Community 142 - "PackageManager"
+Cohesion: 0.19
+Nodes (8): AccessState, DENIED, GRANTED, NOT_REQUIRED, LocalNetworkPermission, localNetworkPermissionHealthItem(), LocalNetworkPermissionTest, PermissionContext
 
 ### Community 143 - "PersonalContextQueryServiceTest"
 Cohesion: 0.27
 Nodes (3): FakeTransport, PersonalContextQueryServiceTest, SqlStrings
 
-### Community 144 - "CalendarOperations"
-Cohesion: 0.11
-Nodes (6): CalendarOperations, ClockOperations, NoteOperations, PhoneCommandMain, PhoneOperation, PhoneOperationFailure
+### Community 147 - "PermissionHealthCard.kt"
+Cohesion: 0.25
+Nodes (10): PermissionHealthCard(), PermissionStatusIcon(), statusLabel(), PermissionHealthItemUi, PermissionHealthUiState, PermissionStatusUi, Available, Disabled (+2 more)
 
-### Community 146 - "ProviderLoginPhase"
-Cohesion: 0.29
-Nodes (7): ProviderLoginPhase, Authorizing, Disconnecting, Idle, Loading, Saving, SyncingModels
+### Community 148 - ".mergeInto"
+Cohesion: 0.13
+Nodes (3): CustomHeaderFilter, CustomHeaderAndBodyTest, ProviderRequestHeadersTest
 
-### Community 147 - "ansiToAnnotatedString"
-Cohesion: 0.28
-Nodes (3): ansiPlainText(), ansiToAnnotatedString(), AnsiTextTest
-
-### Community 149 - "AgentWorkProcess.kt"
-Cohesion: 0.06
-Nodes (35): BrowserSessionSnapshot, BrowserPagePreview(), dotColor(), isTerminalTool(), rememberRunningSeconds(), ToolActivityDetail(), ToolActivityInline(), ToolActivityRow() (+27 more)
-
-### Community 150 - "ToolCatalogUiTest.kt"
-Cohesion: 0.09
-Nodes (17): localizedText(), toolDisplayName(), toolDisplayNameResource(), AgentToolsUiState, ToolGroupUi, ToolItemUi, actualToolName(), projectToolGroups() (+9 more)
+### Community 149 - ".primaryAndSecondaryScreensComposeAndInteract"
+Cohesion: 0.04
+Nodes (42): localizedText(), toolDisplayName(), toolDisplayNameResource(), BrowserPagePreview(), dotColor(), isTerminalTool(), rememberRunningSeconds(), ToolActivityDetail() (+34 more)
 
 ### Community 151 - "AccessibilityWindowObservationTest.kt"
-Cohesion: 0.13
+Cohesion: 0.20
 Nodes (10): inaccessibleTopWindowDoesNotFallBackToWindowBehindIt(), mainDisplayQueryIgnoresActiveRootFromSecondaryDisplay(), missingTargetDisplayNeverUsesGlobalActiveRoot(), pasteTimeoutDoesNotRestoreClipboardBeforeStartedActionReturns(), query(), rebindingSameServiceInvalidatesPreviousConnectionToken(), window(), windowEventsNeverEnumerateWindows() (+2 more)
 
-### Community 153 - "AppStrings"
-Cohesion: 0.03
-Nodes (50): CodexOAuth, summarize(), summarizeWithUsage(), SummaryResult, AgentHttpClient, AgentModelExecutionException, AgentModelFailure, AgentModelRetry (+42 more)
-
-### Community 154 - "AgentLoop"
-Cohesion: 0.12
-Nodes (5): AgentLoop, Result, ToolOutcome, TurnMetricsAccumulator, AgentSensitiveTranscriptTest
+### Community 154 - "AgentModelClient"
+Cohesion: 0.04
+Nodes (19): AgentContextSession, AgentContextSnapshot, AgentConversationCodec, AgentLoop, Result, ToolOutcome, TurnMetricsAccumulator, AgentModelClient (+11 more)
 
 ### Community 155 - ".toolResult"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (4): AgentBrowserSession, BrowserFailure, BrowserTarget, BrowserToolResult
 
-### Community 156 - "State"
-Cohesion: 0.50
-Nodes (4): State, COMMITTING, RUNNING, TERMINAL
+### Community 157 - "toolCardRequirement"
+Cohesion: 0.31
+Nodes (6): actualToolName(), projectToolGroups(), toolCardAction(), toolCardRequirement(), visibleOnCurrentDevice(), ToolCapabilityProjectionTest
 
-### Community 157 - "State"
-Cohesion: 0.50
-Nodes (4): State, CLOSED, LIVE, REPLAYING
+### Community 158 - "ShellFileToolBackend"
+Cohesion: 0.13
+Nodes (10): FileToolBackend, FileToolDirectoryPage, FileToolKind, DIRECTORY, FILE, OTHER, SYMLINK, FileToolStat (+2 more)
 
 ### Community 159 - "AgentRuntimeService"
 Cohesion: 0.06
-Nodes (6): AgentRuntimeService, IncomingHandler, RuntimeConfigUnavailableException, RuntimeRunRegistry, 代码边界, 后台执行生命周期
+Nodes (4): AgentRuntimeService, IncomingHandler, AgentExternalArchivePayloadTest, 后台执行生命周期
 
 ### Community 161 - "Prefs"
-Cohesion: 0.14
-Nodes (4): Keys, Prefs, ServiceStateListener, DeviceContextToolTest
+Cohesion: 0.17
+Nodes (3): Keys, Prefs, ServiceStateListener
 
 ### Community 163 - "AgentModelImageEncoder"
-Cohesion: 0.13
+Cohesion: 0.16
 Nodes (7): AgentModelImageEncoder, hasSupportedImageMagic(), ImageBounds, ModelImageBudget, NonClosingInputStream, normalizedAgentImageMimeType(), TargetSize
 
 ### Community 164 - "Eta"
 Cohesion: 0.13
 Nodes (15): Autonomous Orchestration & Mobile Toolbox, Core Capabilities, Documentation, Eta, Getting Started, License, Models, Extensions & Daily UX, Permissions & Device Support (+7 more)
 
-### Community 166 - "FlashlightController.kt"
-Cohesion: 0.19
-Nodes (3): FlashlightController, onTorchModeChanged(), onTorchModeUnavailable()
+### Community 166 - ".observed"
+Cohesion: 0.12
+Nodes (5): NativeSystemOperations, StartTetheringCallback, StopTetheringCallback, TetheringEventCallback, DeviceMutationResult
 
 ### Community 168 - "StreamingGfmProjection"
 Cohesion: 0.24
 Nodes (3): Fence, LineSlice, StreamingGfmProjection
 
 ### Community 172 - ".get"
-Cohesion: 0.09
-Nodes (10): EtaBackupDocument, EtaBackupProvider, EtaBackupRepository, EtaBackupSummary, EtaBackupRepositoryTest, EtaBackupStreamingTest, ByteArrayInputStream, Overview & Decisions (ADR 0003 & Glossary) (+2 more)
+Cohesion: 0.08
+Nodes (13): AssistantOverlaySettings, ConversationTitleSettings, SubagentSettings, EtaBackupDocument, EtaBackupProvider, EtaBackupRepository, EtaBackupSummary, EtaBackupRepositoryTest (+5 more)
 
 ### Community 175 - "ForwardingRecognitionListener"
 Cohesion: 0.08
 Nodes (4): SystemSpeechRecognizer, EtaRecognitionService, ForwardingRecognitionListener, SystemSpeechRecognizerTest
 
 ### Community 177 - "SettingsDataStore"
-Cohesion: 0.06
+Cohesion: 0.08
 Nodes (22): AppearanceAccentColor, BLUE, GREEN, ORANGE, PINK, PURPLE, RED, SYSTEM (+14 more)
 
 ### Community 178 - "ModuleConfig"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (7): Decision, PROCEED_ORIGINAL, SUPPRESS, TRIGGER_CIRCLE_TO_SEARCH, OplusScreenDirectHooks, OplusScreenDirectPolicy, OplusScreenDirectPolicyTest
 
 ### Community 180 - "PendingSkillConflictCapabilityParserTest"
@@ -1059,7 +1111,7 @@ Cohesion: 0.30
 Nodes (4): PendingSkillConflictCapability, PendingSkillConflictCapabilityParser, ToolCallIdentity, PendingSkillConflictCapabilityParserTest
 
 ### Community 181 - "SkillRecoveryJournalTest"
-Cohesion: 0.09
+Cohesion: 0.08
 Nodes (30): deletePathTreeWithoutFollowingLinks(), deleteSkillPathWithoutFollowingLinks(), isRecoverableSkillDirectoryTree(), isRegularDirectoryTreeWithoutLinks(), moveSkillDirectoryAtomically(), prepareSkillInstallerWorkRoot(), SkillMutationLock, AtomicSkillDirectoryMover (+22 more)
 
 ### Community 183 - "Skill Creator"
@@ -1071,44 +1123,52 @@ Cohesion: 0.21
 Nodes (3): AgentRuntimePolicy, Permissions, AgentRuntimePolicyTest
 
 ### Community 185 - "McpToolExecutor"
-Cohesion: 0.11
-Nodes (7): McpRunSnapshot, McpRunTool, McpToolExecutor, RoutingToolExecutor, ToolExecutor, McpToolDefinition, McpRunContextTest
+Cohesion: 0.10
+Nodes (8): McpRunSnapshot, McpRunTool, McpToolExecutor, RoutingToolExecutor, ToolExecutor, McpToolDefinition, McpRunContextTest, McpClient
+
+### Community 187 - "ScrollGestureContractTest"
+Cohesion: 0.17
+Nodes (3): ScrollGesture, ScrollPoint, ScrollGestureContractTest
 
 ### Community 189 - "ColorOsMemoryDatabaseQuery"
 Cohesion: 0.26
 Nodes (3): ColorOsMemoryDatabaseQuery, ColorOsMemoryReadDatabase, DetailSpec
 
 ### Community 190 - "ConfigurableWebBackends"
-Cohesion: 0.11
-Nodes (11): ConfigurableWebBackends, RemoteFetchedDocument, SearchPage, SearchResult, WebSearchException, WebHttpResponse, WebRequestException, WebResponseDecoder (+3 more)
+Cohesion: 0.10
+Nodes (12): AgentWebTools, Snapshot, ConfigurableWebBackends, RemoteFetchedDocument, SearchPage, SearchResult, WebSearchException, WebHttpResponse (+4 more)
 
 ### Community 191 - ".resolve"
 Cohesion: 0.16
 Nodes (6): CharacterWorldbook, Entry, WorldbookProjection, CharacterWorldbookSupport, UnsupportedWorldbookEntry, CharacterWorldbookTest
 
 ### Community 192 - "ConsoleGridLine.kt"
-Cohesion: 0.18
-Nodes (11): modelDialogScrollableBody(), ConsoleCellMetrics, ConsoleGlyphCache, ConsoleGridLine(), ConsolePalette, drawCells(), drawComposing(), drawGlyph() (+3 more)
+Cohesion: 0.14
+Nodes (14): decSpecialGraphic(), isZeroWidth(), terminalCharWidth(), modelDialogScrollableBody(), ConsoleCellMetrics, ConsoleGlyphCache, ConsoleGridLine(), ConsolePalette (+6 more)
 
-### Community 193 - "McpSecretStore"
-Cohesion: 0.10
-Nodes (11): SkillRuntime, copyDirectoryRecursively(), deleteDirectoryRecursively(), McpBackupServer, McpBackupTransfer, SkillBackupData, SkillBackupFile, SkillBackupPackage (+3 more)
+### Community 193 - "ExtensionBackupData.kt"
+Cohesion: 0.07
+Nodes (16): SkillRuntime, SkillRegistryEntity, copyDirectoryRecursively(), deleteDirectoryRecursively(), McpBackupServer, McpBackupTransfer, SkillBackupData, SkillBackupFile (+8 more)
 
 ### Community 197 - "AgentAppState"
-Cohesion: 0.06
-Nodes (5): AgentRuntimeClient, AgentAppState, agentBooleanForUi(), isReadOnlyExternalArchiveConversation(), MessageRevisionImpact
+Cohesion: 0.07
+Nodes (3): AgentAppState, agentBooleanForUi(), isReadOnlyExternalArchiveConversation()
 
-### Community 201 - ".decide"
-Cohesion: 0.22
-Nodes (6): Decision, BLOCK_UNKNOWN, CAPTURE, EXCLUDE, ScreenshotWindowPolicy, ScreenshotWindowPolicyTest
+### Community 201 - "AgentOverlayStatus"
+Cohesion: 0.14
+Nodes (14): AgentOverlayStatus, ContinuationUnavailable, Continuing, Finishing, GeneratingAnswer, HostedToolRunning, Paused, Reasoning (+6 more)
 
 ### Community 206 - "AccessibilityProtectionClient.kt"
-Cohesion: 0.21
-Nodes (7): AccessibilityProtectionClient, BroadcastReceiver, ControlResult, ControlStatus, APPLIED, REJECTED, UNAVAILABLE
+Cohesion: 0.12
+Nodes (10): AccessibilityProtectionClient, BroadcastReceiver, ControlResult, ControlStatus, APPLIED, REJECTED, UNAVAILABLE, AccessibilityEnableResult (+2 more)
+
+### Community 207 - "TerminalScreenBuffer"
+Cohesion: 0.07
+Nodes (3): SavedCursor, TerminalScreenBuffer, TerminalScreenBufferTest
 
 ### Community 208 - "SpeechFailure"
-Cohesion: 0.05
-Nodes (42): deepSeekAsrRequest(), deepSeekAsrTranscript(), recognizeDeepSeekSpeech(), recognizeDoubao(), recognizeQwen(), recognizeSpeechStream(), speechBaseUrl(), SpeechErrorCode (+34 more)
+Cohesion: 0.04
+Nodes (69): deepSeekAsrRequest(), deepSeekAsrTranscript(), recognizeDeepSeekSpeech(), awaitQwenFileTranscript(), fileTranscript(), recognizeQwenFile(), recognizeQwenShortAudio(), recognizeSpeechFile() (+61 more)
 
 ### Community 210 - ".insertAtSelection"
 Cohesion: 0.29
@@ -1118,28 +1178,20 @@ Nodes (3): Plan, TextEditPlanner, TextEditPlannerTest
 Cohesion: 0.19
 Nodes (4): BrowserScreenshotTest, WebView, WebView, WebView
 
-### Community 213 - "DeviceContextTool.kt"
-Cohesion: 0.08
-Nodes (16): CalendarPermissions, AccessState, AVAILABLE, DENIED, DISABLED, FOREGROUND_ONLY, Available, DeviceLocationProvider (+8 more)
-
-### Community 216 - "StreamingMarkdownState"
-Cohesion: 0.16
-Nodes (3): StreamingMarkdownState, StreamingMarkdownStateCache, StreamingMarkdownStateCacheTest
+### Community 213 - "DeviceLocationProvider"
+Cohesion: 0.13
+Nodes (10): AccessState, AVAILABLE, DENIED, DISABLED, FOREGROUND_ONLY, Available, DeviceLocationProvider, Result (+2 more)
 
 ### Community 219 - "SpeechSettingsStore"
-Cohesion: 0.08
-Nodes (14): SpeechCredentialField, DEEPSEEK_ASR, DEEPSEEK_TTS, DOUBAO_ASR, DOUBAO_TTS, GEMINI_TTS, MIMO_ASR, MIMO_TTS (+6 more)
+Cohesion: 0.12
+Nodes (13): SpeechCredentialField, DEEPSEEK_ASR, DEEPSEEK_TTS, DOUBAO_ASR, DOUBAO_TTS, GEMINI_TTS, MIMO_ASR, MIMO_TTS (+5 more)
 
-### Community 221 - "GlassComponentsTest.kt"
-Cohesion: 0.03
-Nodes (27): AppearanceSettings, AppearanceThemeMode, DARK, LIGHT, SYSTEM, AppearanceSettingsRepository, AgentAppTheme(), seedColor() (+19 more)
-
-### Community 222 - "VirtualDisplayCommandMain"
+### Community 221 - "ConversationPanePanelTest.kt"
 Cohesion: 0.15
-Nodes (3): Entry, VirtualDisplayCommandMain, VirtualDisplaySurfaceRegistry
+Nodes (4): ConversationSidePaneScaffold(), ConversationPaneUiState, ConversationSummaryUi, ConversationPanePanelTest
 
 ### Community 223 - "AgentRuntimeSession"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (3): AgentRuntimeSession, Subscriber, AgentRuntimeSessionTest
 
 ### Community 226 - "ScreenshotQuality"
@@ -1148,14 +1200,14 @@ Nodes (7): ScreenshotOutcomePolicy, ScreenshotQuality, COMPLETE, FAILED, NOT_REQ
 
 ### Community 228 - "SmoothTextReveal.kt"
 Cohesion: 0.07
-Nodes (16): firstRevealKey(), MarkdownDisplayMathBlock(), MarkdownMathFallbackText(), graphemeBoundariesWithAtomicSpans(), mapProgressAcrossAtomicChange(), rememberSmoothTextRevealState(), RevealAtomicSpan, RevealBlockKey (+8 more)
+Nodes (14): listMarkerVisible(), MarkdownDisplayMathBlock(), MarkdownMathFallbackText(), rememberSmoothTextRevealState(), RevealAtomicSpan, RevealBlockKey, RevealDrawSnapshot, RevealRecord (+6 more)
 
 ### Community 230 - ".verifyInterruptedTransition"
-Cohesion: 0.18
+Cohesion: 0.13
 Nodes (6): ConversationPaneAnchor, Closed, Open, conversationPaneSettledValues(), ConversationPaneStateTest, TestFrameClock
 
 ### Community 231 - "AgentLocalSkillResourceToolTest.kt"
-Cohesion: 0.15
+Cohesion: 0.17
 Nodes (3): AgentLocalSkillResourceToolTest, Fixture, NoOpLogger
 
 ### Community 232 - ".validate"
@@ -1179,12 +1231,8 @@ Cohesion: 0.29
 Nodes (6): Default Storage, Logging Workflow, Memory Promotion, Output Discipline, Self Improving Agent, When To Record
 
 ### Community 239 - "MarkdownInline.kt"
-Cohesion: 0.07
-Nodes (21): CachedBlock, MarkdownDocumentBuilder, removeIndent(), revealKeys(), child(), decodeEntity(), decodeMarkdownText(), inlineContent() (+13 more)
-
-### Community 240 - "DebianEnvironmentInstaller"
-Cohesion: 0.07
-Nodes (25): AlreadyReady, BaseInstalled, BaseNotInstalled, BusyBoxUnavailable, DebianAptMirror, DebianEnvironmentInstaller, DebianEnvironmentState, BASE_READY (+17 more)
+Cohesion: 0.10
+Nodes (12): child(), decodeEntity(), decodeMarkdownText(), inlineContent(), inlineText(), LineState, MarkdownInlineBuilder, MarkdownInlineContent (+4 more)
 
 ### Community 241 - "AgentSkillsStore"
 Cohesion: 0.12
@@ -1207,52 +1255,52 @@ Cohesion: 0.24
 Nodes (9): AgentStatusCard(), StatusIndicator(), ActiveRunSummaryUi, RunStatusUi, Cancelled, Failed, Running, Success (+1 more)
 
 ### Community 249 - "ContextualSearchCallerPolicyTest.kt"
-Cohesion: 0.19
+Cohesion: 0.21
 Nodes (3): ModuleConfig, ContextualSearchCallerPolicy, ContextualSearchCallerPolicyTest
 
 ### Community 250 - "EntrySurfaceGuardTest"
-Cohesion: 0.14
-Nodes (11): PackageWindowVisibility, GONE, UNKNOWN, VISIBLE, Decision, ALREADY_GONE, DEFER, SEND_BACK (+3 more)
+Cohesion: 0.11
+Nodes (12): PackageWindowVisibility, GONE, UNKNOWN, VISIBLE, Decision, ALREADY_GONE, DEFER, SEND_BACK (+4 more)
 
 ### Community 251 - "ColorOsMemoryHooks.kt"
 Cohesion: 0.09
 Nodes (5): isPlaintextColorOsMemoryDatabase(), ColorOsMemoryHooks, ColorOsMemoryHostDatabase, ColorDirectTargets, DexKitTargets
 
 ### Community 252 - "ProviderBranding.kt"
-Cohesion: 0.29
+Cohesion: 0.27
 Nodes (5): modelBrandLogoRes(), ModelBrandRule, modelOrProviderBrandLogoRes(), providerBrandLogoRes(), ProviderBrandingTest
 
 ### Community 253 - "第三方声明"
 Cohesion: 0.12
 Nodes (15): Android Hidden API Bypass, DexKit, JetBrains Mono, Lobe Icons, Lucide Atom, Material Icons, Miuix, models.dev 模型目录 (+7 more)
 
-### Community 254 - "MarkdownMathEngine.kt"
-Cohesion: 0.16
-Nodes (5): bindDefaultColor(), MathLayoutEngine, RaTeXFontRegistry, RaTeXMathLayoutEngine, resolveWith()
+### Community 254 - "MarkdownMathTest.kt"
+Cohesion: 0.12
+Nodes (10): bindDefaultColor(), Entry, Hit, Key, MarkdownMathLayoutCache, MathLayoutEngine, Miss, RaTeXFontRegistry (+2 more)
 
 ### Community 255 - "Line"
 Cohesion: 0.15
 Nodes (3): Cell, Line, RenderLine
 
 ### Community 257 - "ConversationDao"
-Cohesion: 0.08
-Nodes (3): ConversationDao, ConversationContextCheckpointEntity, ConversationMessageEntity
-
-### Community 260 - "ExecutionLeaseRegistry"
-Cohesion: 0.22
-Nodes (3): ExecutionLeaseRegistry, Lease, ExecutionLeaseRegistryTest
+Cohesion: 0.06
+Nodes (9): ConversationDao, ConversationContextCheckpointEntity, ConversationEntity, ConversationIdentity, ConversationIndexRow, ConversationMessageContent, ConversationMessageEntity, ConversationMetadata (+1 more)
 
 ### Community 264 - "Agent Runtime"
-Cohesion: 0.11
-Nodes (18): AgentTerminalToolCatalog, AgentContinuationBuilder, Agent Runtime, Loop 语义, MCP 工具, Skills 安装边界, 一方应用操作, 上下文与续接 (+10 more)
+Cohesion: 0.15
+Nodes (12): Agent Runtime, Loop 语义, MCP 工具, Skills 安装边界, 一方应用操作, 个人上下文, 个人上下文与一方应用操作, 可选角色上下文 (+4 more)
 
 ### Community 266 - "AnsiText.kt"
-Cohesion: 0.23
-Nodes (5): AnsiSgr, SgrStyle, consumeEscape(), EscapeResult, toSpanStyle()
+Cohesion: 0.13
+Nodes (8): AnsiSgr, SgrStyle, ansiPlainText(), ansiToAnnotatedString(), consumeEscape(), EscapeResult, toSpanStyle(), AnsiTextTest
+
+### Community 270 - ".contextFor"
+Cohesion: 0.29
+Nodes (3): ConversationMemoryPins, Pin, ConversationMemoryPinsTest
 
 ### Community 271 - "AgentBrowserSession"
-Cohesion: 0.11
-Nodes (5): BrowserChrome, BrowserClient, BrowserImage, LoadOutcome, LoadWaiter
+Cohesion: 0.09
+Nodes (6): BrowserChrome, BrowserClient, BrowserImage, BrowserSessionSnapshot, LoadOutcome, LoadWaiter
 
 ### Community 273 - ".parse"
 Cohesion: 0.33
@@ -1267,24 +1315,20 @@ Cohesion: 0.15
 Nodes (3): McpServerEntity, toEntity(), McpServerDao
 
 ### Community 279 - "ColorOsMemoryBridgeProtocol"
-Cohesion: 0.18
+Cohesion: 0.16
 Nodes (4): buildColorOsMemorySnapshotCommand(), quoteColorOsMemoryIdentifier(), ColorOsMemoryBridgeProtocol, AgentColorOsMemoryToolsTest
 
 ### Community 281 - "ConsoleKeyBar.kt"
-Cohesion: 0.06
-Nodes (21): isSearchSuggestionLink(), searchSuggestionsDocument(), SearchSuggestionsView(), SearchSuggestionsWebView, shouldInterceptRequest(), shouldOverrideUrlLoading(), Alt, BarKey (+13 more)
-
-### Community 282 - "SubagentProfile"
-Cohesion: 0.11
-Nodes (5): SubagentProfile, SubagentProfileCatalog, ConversationBucket, Entry, SubagentSessionStore
+Cohesion: 0.14
+Nodes (14): Alt, BarKey, ConsoleKeyBar(), Ctrl, description(), fadingEnd(), KeyCap(), Paste (+6 more)
 
 ### Community 283 - ".applyRuntimeConfig"
-Cohesion: 0.25
-Nodes (3): AgentRuntimeRequestConfigResolver, AgentRuntimeRequestConfigResolverTest, AgentExternalArchivePayloadTest
+Cohesion: 0.29
+Nodes (3): AgentRuntimeRequestConfigResolver, RuntimeConfigUnavailableException, AgentRuntimeRequestConfigResolverTest
 
 ### Community 286 - "FakeOAuthClient"
-Cohesion: 0.44
-Nodes (3): FakeOAuthClient, MemoryStorage, ProviderCredentialSessionsTest
+Cohesion: 0.29
+Nodes (5): ProviderCredentialSessions, Session, FakeOAuthClient, MemoryStorage, ProviderCredentialSessionsTest
 
 ### Community 287 - "ScheduledTaskRepository.kt"
 Cohesion: 0.17
@@ -1292,39 +1336,43 @@ Nodes (3): ScheduledTaskDao, ScheduledTaskEntity, ScheduledTaskRunEntity
 
 ### Community 288 - ".backendOf"
 Cohesion: 0.04
-Nodes (31): InstallerCommandResult, InstallerShellRunner, AndroidBusyBox, AlreadyReady, ApkAnalysisInstallProgress, ApkAnalysisInstallResult, ApkAnalysisInstallStage, ACTIVATING (+23 more)
+Nodes (47): InstallerCommandResult, InstallerShellRunner, AndroidBusyBox, AlreadyReady, BaseInstalled, BaseNotInstalled, BusyBoxUnavailable, DebianAptMirror (+39 more)
 
 ### Community 289 - "GuiInteractionTools"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (3): GuiInteractionTools, PublishedObservation, ScreenPoint
 
-### Community 290 - "Handler"
-Cohesion: 0.04
-Nodes (23): AgentResultMailbox, Accepted, ActiveRunHandler, ActiveRunQuery, ActiveRunsQuery, Handler, AttachHandler, AttachOutcome (+15 more)
+### Community 290 - "AgentHistoryRetentionTest.kt"
+Cohesion: 0.11
+Nodes (4): AgentWireText, Message, AgentHistoryRetentionTest, Handler
 
 ### Community 291 - ".function"
-Cohesion: 0.08
-Nodes (8): AgentBrowserToolCatalog, AgentContextAppToolCatalog, AgentFileVisionToolCatalog, AgentGestureToolCatalog, AgentSkillToolCatalog, AgentTextSystemToolCatalog, AgentToolSchema, ScheduledTaskToolCatalog
+Cohesion: 0.10
+Nodes (7): ImageGenToolCatalog, AgentContextAppToolCatalog, AgentGestureToolCatalog, AgentSkillToolCatalog, AgentTextSystemToolCatalog, AgentToolSchema, VideoGenToolCatalog
 
 ### Community 292 - "RootCommandEnvelope"
 Cohesion: 0.27
 Nodes (3): Output, RootCommandEnvelope, RootCommandEnvelopeTest
 
+### Community 293 - ".attach"
+Cohesion: 0.15
+Nodes (3): LanguageSettingsRepository, SmoothTextRevealCoordinatorTest, TestFrameClock
+
 ### Community 295 - "DmpQueryTransport.kt"
 Cohesion: 0.25
 Nodes (7): DmpQueryResult, DmpQueryTransport, Empty, Failure, Parsed, QueryOutcome, Success
 
+### Community 296 - "GitHubSkillRepositoryParser"
+Cohesion: 0.17
+Nodes (9): GitHubSkillRepositoryParser, SkillCompatibilityChecker, close(), inspectGitHub(), list(), listCurated(), read(), readResource() (+1 more)
+
 ### Community 298 - "HtmlPageContent.kt"
-Cohesion: 0.21
+Cohesion: 0.23
 Nodes (4): HtmlPageContent, NodeVisitor, HtmlPageExtraction, HtmlTextBuffer
 
 ### Community 299 - "assertequals"
-Cohesion: 0.03
-Nodes (5): AgentToolCatalog, AgentRunCancelledException, AgentLogger, ExecutionStopQueueTest, OutputStream
-
-### Community 306 - "BackgroundTerminalJobs"
-Cohesion: 0.11
-Nodes (3): BackgroundTerminalJobs, NoOpLogger, RootShellTerminalControllerCancellationTest
+Cohesion: 0.04
+Nodes (3): LinuxEnvironmentPaths, AgentLogger, LinuxEnvironmentPathsTest
 
 ### Community 313 - "with"
 Cohesion: 0.15
@@ -1334,21 +1382,25 @@ Nodes (13): with, archive, cache-provider, distribution, fetch-depth, if-no-file
 Cohesion: 0.10
 Nodes (3): EtaVoiceInteractionSession, EtaVoiceInteractionSessionService, Eta 原生数字助理
 
+### Community 316 - "AgentHapticFeedback.kt"
+Cohesion: 0.17
+Nodes (6): AgentHapticFeedback, Type, LONG_PRESS, RUN_STARTED, SWIPE, TAP
+
 ### Community 318 - "GeminiInteractionsStream"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (8): GeminiInteractionsStream, Media, RenderedPart, StepState, SuggestionCandidate, Text, SearchSuggestionsBudget, SearchSuggestionsPayloadTest
 
 ### Community 321 - "AgentModelPickerUiState"
-Cohesion: 0.12
-Nodes (19): AgentContextUsageUi, AgentModelOptionUi, AgentModelPickerUiState, AgentModelProviderGroupUi, contextUsageProgress(), deriveSessionStatsSummary(), filterGroups(), formatCompactTokenCount() (+11 more)
+Cohesion: 0.17
+Nodes (12): AgentContextUsageUi, AgentModelOptionUi, AgentModelPickerUiState, AgentModelProviderGroupUi, contextUsageProgress(), deriveSessionStatsSummary(), filterGroups(), formatCompactTokenCount() (+4 more)
 
 ### Community 322 - "OpenAiResponsesProvider"
-Cohesion: 0.12
-Nodes (8): FinalContentPart, FinalFunctionCall, FinalOutput, OpenAiResponsesProvider, ResponsesContentIdentity, StreamingContentBlock, StreamingFunctionCall, CodexResponsesRequestTest
+Cohesion: 0.06
+Nodes (14): AgentWebToolCatalog, CitationAnnotation, CitationFormatter, GeminiCitationFormatter, FinalContentPart, FinalFunctionCall, FinalOutput, OpenAiResponsesProvider (+6 more)
 
 ### Community 324 - ".get"
 Cohesion: 0.06
-Nodes (6): AgentFileResultFormatter, AgentPersonalResultFormatter, SearchTarget, AgentPhoneResultFormatter, AgentTraceFormatter, LocalizedLabel
+Nodes (6): AgentFileResultFormatter, AgentPhoneResultFormatter, AgentTraceFormatter, LocalizedLabel, AssistantSpeechForeground, AppStringsTest
 
 ### Community 327 - ".aggregate"
 Cohesion: 0.24
@@ -1358,77 +1410,73 @@ Nodes (7): Bucket, EXPENSE, INCOME, TRANSFER, UNCLASSIFIED, PersonalContextBillS
 Cohesion: 0.20
 Nodes (3): Observation, ScrollEventObservationGate, ScrollEventObservationGateTest
 
-### Community 330 - "RoleplayRunContext"
-Cohesion: 0.23
-Nodes (3): AgentRoleplayRuntimeTest, AgentProviderClient, AgentProviderClient
+### Community 330 - "PersonalSearchTools"
+Cohesion: 0.27
+Nodes (3): IndexedPersonalSearch, PersonalSearchTools, Search
 
-### Community 331 - "SpeechSettings"
-Cohesion: 0.07
-Nodes (31): mimoAsrRequest(), mimoAsrTranscript(), recognizeMimoSpeech(), pcmToWav(), AsrProvider, DEEPSEEK, DOUBAO, MIMO (+23 more)
+### Community 331 - "FileSpeechLifecycleTest.kt"
+Cohesion: 0.09
+Nodes (14): mimoAsrRequest(), mimoAsrTranscript(), recognizeMimoSpeech(), pcmToWav(), MimoAsrConfig, MimoAsrLanguage, AUTO, CHINESE (+6 more)
 
 ### Community 336 - "AccessibilityRestoreBackoff"
-Cohesion: 0.31
+Cohesion: 0.29
 Nodes (3): AccessibilityRepairAttempt, AccessibilityRepairLimiter, AccessibilityRestoreBackoff
 
 ### Community 337 - "技术实现"
 Cohesion: 0.11
 Nodes (19): ColorDirectService, Google App, Hook 安装与诊断, SystemUI, 个人数据直达, 会话级 Thinking Effort, 内置浏览器, 功耗与开销 (+11 more)
 
-### Community 341 - "TerminalModifiers"
-Cohesion: 0.26
-Nodes (3): TerminalKeyEncoder, TerminalModifiers, TerminalKeyEncoderTest
+### Community 341 - "FlashlightController.kt"
+Cohesion: 0.19
+Nodes (3): FlashlightController, onTorchModeChanged(), onTorchModeUnavailable()
 
 ### Community 342 - "ScrollDirection"
 Cohesion: 0.08
-Nodes (20): AccessibilityScrollHeuristics, ScrollAnchor, ScrollCandidate, ScrollMethod, ScrollSignal, ScrollTargetIdentity, ScrollAxisContract, ScrollAmount (+12 more)
+Nodes (11): AccessibilityScrollHeuristics, ScrollAnchor, ScrollCandidate, ScrollMethod, ScrollSignal, ScrollTargetIdentity, ScrollAxisContract, ScrollAxis (+3 more)
 
-### Community 343 - ".remember"
-Cohesion: 0.02
-Nodes (119): skills, ParsedSkillFile, AgentAppRoot(), MessageMutationTarget, openLocalNetworkPermissionSettings(), rememberLocalNetworkPermissionRequest(), ChoiceChip(), DialogActions() (+111 more)
+### Community 343 - "WebToolsSettingsScreen.kt"
+Cohesion: 0.09
+Nodes (40): ListEmptyState(), SettingsTextField(), SpeechLifecycle(), CustomFetchSection(), CustomSearchSection(), DeepSeekWebSection(), ExpandableHeaderRow(), fetchLabel() (+32 more)
 
 ### Community 344 - ".decideLaunchTarget"
 Cohesion: 0.11
 Nodes (11): CanvasLaunchPlan, CanvasRoutingPolicy, CanvasTarget, MAIN_DISPLAY, VIRTUAL_DISPLAY, ImePolicyCheckResult, RequestedDisplay, AUTO (+3 more)
 
-### Community 348 - "Overview & Decisions (ADR 0002 & Glossary)"
-Cohesion: 0.21
-Nodes (7): SubagentSettings, SubagentBackupData, SubagentBackupProfile, SubagentBackupTransfer, Overview & Decisions (ADR 0002 & Glossary), Ticket Graph, Upstream v3.3.5 Integration & Subagent Unification Spec
+### Community 348 - "AgentOverlayState"
+Cohesion: 0.16
+Nodes (14): ActiveTool, AgentOverlayPhase, FAILED, FINISHED, PAUSED, RUNNING, AgentOverlayState, appendStreamingText() (+6 more)
 
 ### Community 353 - "eta_pty.c"
 Cohesion: 0.12
 Nodes (7): apply_resize(), consume_input(), dimension(), dimension_value(), main(), terminate_group(), write_all()
 
-### Community 360 - "ChatImageViewer.kt"
-Cohesion: 0.08
-Nodes (20): decodeDataUrlBitmap(), decodeLocalFileBitmap(), rememberChatImageBitmap(), rememberDataUrlBitmap(), ChatImagePreviewer, ChatImagePreviewHost(), ChatImagePreviewRequest, ChatImageViewerOverlay() (+12 more)
+### Community 360 - ".remember"
+Cohesion: 0.02
+Nodes (118): AgentOverlayCapsule(), CapsuleAction(), PhaseIndicator(), ThoughtLine(), AgentOverlayGlow(), AgentResultCard(), overlayPhaseAccent(), OverlaySupplementInput() (+110 more)
 
 ### Community 361 - "build-terminal-native.sh"
 Cohesion: 0.33
 Nodes (6): fetch_source(), LC_ALL, PATH, PYTHON, PYTHONHASHSEED, build-terminal-native.sh script
 
-### Community 362 - "AgentModelClient"
-Cohesion: 0.05
-Nodes (10): AgentContextSnapshot, AgentConversationCodec, AgentToolBatchRecovery, AgentModelClient, SubscriptionResponsesRequest, AgentRuntimeProcessIdentity, AgentLegacyConversationProjection, ConversationHistoryTool (+2 more)
+### Community 362 - ".persistentEmptyResponseStopsAfterTwoRetriesWhileOutputLimitAndContentFilterNeverRetry"
+Cohesion: 0.24
+Nodes (5): AgentProviderClient, AgentProviderClient, AgentProviderClient, AgentProviderClient, AgentProviderClient
 
 ### Community 366 - "EtaAssistantScreenContext"
+Cohesion: 0.10
+Nodes (5): EtaAssistantScreenContext, EtaAssistantScreenContexts, Snapshot, AssistantContextFlags, EtaAssistantScreenContextTest
+
+### Community 367 - "runblocking"
 Cohesion: 0.06
-Nodes (9): EtaAssistantScreenContext, EtaAssistantScreenContexts, Snapshot, BoundedText, EtaAssistContentReader, EtaVoiceAssistActivity, EtaVoiceInteractionService, AssistantContextFlags (+1 more)
+Nodes (5): AgentNavigationRestorationTest, NavigationActivity, AgentAppStateDefaultReasoningTest, AgentRunStoreTest, WorkspaceFileStoreTest
 
-### Community 370 - "ConversationPanePanel.kt"
+### Community 370 - "AgentModelPicker.kt"
 Cohesion: 0.03
-Nodes (54): SpeechSettingsRepository, AgentAppShell(), AgentTopBar(), HomeTopBar(), titleForRoute(), TopBarOverflowMenu(), AdaptiveTopAppBar(), RoleplayChatUi (+46 more)
+Nodes (50): AgentAppShell(), AgentTopBar(), HomeTopBar(), titleForRoute(), TopBarOverflowMenu(), AdaptiveTopAppBar(), AgentTopBarChatHeader(), ConfirmedSelection (+42 more)
 
-### Community 371 - "McpToolHeaders.kt"
-Cohesion: 0.27
-Nodes (5): Binding, encodeMcpHeaderValue(), McpToolHeaders, renderIntegerOrNull(), valueAt()
-
-### Community 373 - "LinuxEnvironmentScreen"
-Cohesion: 0.23
-Nodes (9): rememberExecutionNotificationRequest(), displayName(), LinuxEnvironmentScreen(), summary(), toMessage(), toReadableSize(), displayName(), LinuxEnvironmentConfiguration() (+1 more)
-
-### Community 376 - ".ensureInitialized"
+### Community 373 - "Global Constraints"
 Cohesion: 0.12
-Nodes (6): AssistantOverlaySettings, ConversationTitleSettings, Files Owned, Goal, Requirements, Task 5: Backup v4 Extension for `ConversationTitleSettings` and `AssistantOverlaySettings`
+Nodes (17): GeminiInteractionsRequest, reconcileRemoteModels(), RemoteModelReconciliation, RemoteModelReconciliationTest, 0006. Upstream v3.4.3 In-Place Database v26 Re-Alignment, MaxOutputTokens Removal, and Compaction Cache Reuse, Files Owned, Files Owned, Global Constraints (+9 more)
 
 ### Community 377 - "VirtualDisplaySessionState"
 Cohesion: 0.27
@@ -1437,6 +1485,10 @@ Nodes (4): Active, Token, VirtualDisplaySessionState, VirtualDisplaySessionState
 ### Community 383 - "StaticMarkdownDocumentCacheTest.kt"
 Cohesion: 0.18
 Nodes (4): MarkdownDocument, StaticMarkdownDocumentCache, StreamingGfmSnapshot, StaticMarkdownDocumentCacheTest
+
+### Community 384 - "CommunityCatalogStore.kt"
+Cohesion: 0.09
+Nodes (11): CommunityCatalog, CommunityCatalogModel, CommunityCatalogParser, CommunityCatalogProvider, CommunityCatalogSource, CACHE, ONLINE, SNAPSHOT (+3 more)
 
 ### Community 386 - "Domain Glossary (Eta)"
 Cohesion: 0.29
@@ -1454,6 +1506,14 @@ Nodes (11): ETA_RELEASE_KEY_ALIAS, ETA_RELEASE_KEY_PASSWORD, ETA_RELEASE_KEYSTOR
 Cohesion: 0.33
 Nodes (6): 交换格式, 人设与世界书, 使用, 可选角色, 现实与剧情记忆, 编辑与重新生成
 
+### Community 390 - "AgentRuntimeOverlayHost"
+Cohesion: 0.07
+Nodes (3): AgentOverlayClearance, Host, AgentRuntimeOverlayHost
+
+### Community 391 - ".boundary"
+Cohesion: 0.26
+Nodes (4): AgentConversationRevisionReducer, Boundary, PrefixSlice, AgentConversationRevisionReducerTest
+
 ### Community 393 - "普通设备与 Root 设备"
 Cohesion: 0.40
 Nodes (5): 文件与 Linux 数据, 普通设备与 Root 设备, 能力边界, 运行与停止, 验证边界与真机清单
@@ -1463,80 +1523,84 @@ Cohesion: 0.11
 Nodes (4): AgentRunArchiveStore, ArchivedRun, AgentContextPersistenceTest, AgentRunArchiveStoreTest
 
 ### Community 395 - "SharedFolderMount"
-Cohesion: 0.14
-Nodes (10): NameError, DUPLICATE, INVALID, SharedFolderMount, SharedFolderMounts, SourceError, DUPLICATE, FORBIDDEN_ROOT (+2 more)
+Cohesion: 0.09
+Nodes (14): NameError, DUPLICATE, INVALID, SharedFolderMount, SharedFolderMounts, SourceError, DUPLICATE, FORBIDDEN_ROOT (+6 more)
+
+### Community 396 - "MainActivity.kt"
+Cohesion: 0.07
+Nodes (7): AppearanceThemeMode, DARK, LIGHT, SYSTEM, AppearanceSettingsRepository, MainActivity, AgentBrowserActivity
 
 ### Community 397 - ".build"
-Cohesion: 0.16
-Nodes (6): ElementSource, ACCESSIBILITY, UIAUTOMATOR, ScreenObservationMetadata, AgentAfterActionSummary, AgentAfterActionSummaryTest
+Cohesion: 0.18
+Nodes (5): ElementSource, ACCESSIBILITY, UIAUTOMATOR, AgentAfterActionSummary, AgentAfterActionSummaryTest
 
 ### Community 398 - "update-models-dev-catalog.py"
 Cohesion: 0.27
 Nodes (3): download_catalog(), gzip_snapshot(), main()
 
-### Community 399 - "ActionDispatch"
-Cohesion: 0.40
-Nodes (5): ActionDispatch, ACCEPTED, NOT_DISPATCHED, OUTCOME_UNKNOWN, REJECTED
-
 ### Community 400 - "RootAccess"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (13): classifyRootProbeOutcome(), RootAccess, RootAccessState, RootAccessStatus, DENIED, GRANTED, NOT_GRANTED, TIMED_OUT (+5 more)
 
-### Community 401 - "AgentRunStore"
-Cohesion: 0.09
-Nodes (10): GuiControlStatus, Acquired, Released, UserPaused, Waiting, GuiControlChanged, AgentRunStore, Entry (+2 more)
+### Community 401 - "PersonalContextQueryService"
+Cohesion: 0.36
+Nodes (3): ResolvedPersonalContextSource, PersonalContextQueryService, QueryFailure
+
+### Community 402 - "VertexGenerateContentStream"
+Cohesion: 0.12
+Nodes (7): RecordedCall, TextBlock, VertexGenerateContentStream, BoundedFileCopyTest, ByteArrayInputStream, VertexGenerateContentTest, AgentProviderClient
 
 ### Community 404 - "AccessibilityProtectionProtocol"
-Cohesion: 0.21
-Nodes (6): AccessibilityProtectionProtocol, AccessibilityConnectionStatus, accessibilityConnectionStatus(), CONNECTED, DISCONNECTED, UNKNOWN
+Cohesion: 0.20
+Nodes (3): AccessibilityProtectionProtocol, Entry, VirtualDisplaySurfaceRegistry
 
-### Community 405 - "AgentChatUiState"
-Cohesion: 0.06
-Nodes (28): ModelImage, ToolResult, AgentChatBody(), AgentChatBottomBar(), AgentChatScaffold(), AgentConversationMessages(), BottomFollowLayout, contentType() (+20 more)
+### Community 405 - "TerminalModifiers"
+Cohesion: 0.12
+Nodes (6): TerminalKeyEncoder, TerminalModifiers, ConsoleModifierKeys, ConsoleScreen(), ConsoleInputSink, TerminalKeyEncoderTest
 
 ### Community 408 - "Eta 发布流程"
 Cohesion: 0.40
 Nodes (4): Eta 发布流程, PR 检查, 构建与发布, 配置签名 Secrets
 
-### Community 410 - ".complete"
-Cohesion: 0.10
-Nodes (9): AgentPromptBuilder, ModelResponse, Text, ToolCall, SkillContext, SubagentExecutor, TerminalExecutionContext, AgentPromptBuilderTest (+1 more)
+### Community 410 - ".analyze"
+Cohesion: 0.44
+Nodes (5): CacheAttributionSummary, CacheDiagnosticsReport, CacheUsageDiagnostics, CompactionPaybackSummary, PromptTokenBreakdown
 
 ### Community 411 - "SpeechPlaybackTest"
-Cohesion: 0.10
-Nodes (5): DoubaoAsrCodec, Result, FakeOutput, SpeechPlaybackTest, SpeechAudioOutput
+Cohesion: 0.11
+Nodes (3): FakeOutput, SpeechPlaybackTest, SpeechAudioOutput
 
 ### Community 412 - "McpConfigJsonParser"
-Cohesion: 0.36
-Nodes (3): McpConfigJsonParser, ParsedServerDraft, validateMcpEndpoint()
+Cohesion: 0.22
+Nodes (6): McpConfigJsonParser, ParsedServerDraft, validateMcpEndpoint(), McpAuthorizationType, McpStdioEnvironment, McpTransportType
+
+### Community 413 - "AgentScreenObservationContract"
+Cohesion: 0.33
+Nodes (3): AgentScreenObservationContract, Options, AgentScreenObservationContractTest
 
 ### Community 414 - ".appUserId"
-Cohesion: 0.10
-Nodes (4): DeviceToolContract, DeviceStateMutations, DeviceStateMutationsTest, AgentLogger
+Cohesion: 0.07
+Nodes (6): DeviceToolContract, AppInspectionTool, DeviceStateMutations, SystemStateControls, DeviceStateMutationsTest, AgentLogger
 
 ### Community 417 - "HyperOsPowerDispatchGate"
-Cohesion: 0.23
+Cohesion: 0.22
 Nodes (3): HyperOsPowerDispatchGate, HyperOsPowerPolicy, HyperOsPowerPolicyTest
-
-### Community 418 - "AgentToolRequirementsTest"
-Cohesion: 0.13
-Nodes (3): AgentToolCapabilities, AgentFileToolCatalogTest, AgentToolRequirementsTest
 
 ### Community 419 - "ModuleMain.kt"
 Cohesion: 0.09
-Nodes (10): GoogleAppHooks, HyperOsPowerHooks, SystemServerHooks, ModuleMain, HyperOS 4 导航识屏服务入口, HyperOS 系统入口适配, 已知边界与真机验证, 底部手势横条 (+2 more)
+Nodes (10): GoogleAppHooks, HyperOsPowerHooks, HookInstallation, SystemServerHooks, ModuleMain, HyperOS 系统入口适配, 已知边界与真机验证, 底部手势横条 (+2 more)
 
 ### Community 422 - "MainActivityLaunchRequestsTest.kt"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (6): IncomingShareRequest, MainActivityLaunchRequests, nonBlankExtra(), toIncomingShareRequest(), ArchivedConversationRequest, MainActivityLaunchRequestsTest
 
 ### Community 423 - "ShellProcessSupervisor"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (5): ProcessMetadata, ProcessOwnership, ShellProcessOwnership, ShellProcessSupervisor, ShellProcessSupervisorTest
 
-### Community 425 - "ImageGenAspectRatio"
-Cohesion: 0.10
-Nodes (17): ImageGenModelCapability, ImageGenSizeMapper, ImageGenAspectRatio, AUTO, RATIO_16_9, RATIO_1_1, RATIO_2_3, RATIO_3_2 (+9 more)
+### Community 424 - "Requirements"
+Cohesion: 0.22
+Nodes (8): Files Owned, Files Owned, Files Owned, Requirements, Skill Subtree Archive, Inspection Auto-Healing & Manual Update Plan, Task 1: SkillSubtreeArchive, TreeSHA Discovery & SkillOrigin Sidecar in Core Skill Layer, Task 2: Inspection Snapshot Auto-Healing, Subtree Install & Direct Replace in AgentLocalTools, Task 3: Manual Update Check & Confirmation Dialog in Skills UI & Store
 
 ### Community 426 - "CharacterMemoryRepositoryTest.kt"
 Cohesion: 0.11
@@ -1544,71 +1608,91 @@ Nodes (5): AgentMemoryToolCatalog, CharacterMemoryTools, CharacterMemoryReposito
 
 ### Community 427 - "RemoteModelFetcher"
 Cohesion: 0.06
-Nodes (5): ReasoningEffortSerializer, GrokModelCatalog, RemoteModelFetcher, PersonalContextRequestTest, RemoteModelFetcherTest
+Nodes (6): GrokModelCatalog, Credentials, RemoteModelFetcher, StoredCredentials, PersonalContextRequestTest, RemoteModelFetcherTest
 
 ### Community 428 - "ScheduledTaskSchedule"
-Cohesion: 0.13
-Nodes (8): CronExpression, MisfireDecision, RunCatchUp, RunNow, ScheduledTaskScheduleCalculator, Skip, ScheduledTaskQuietHours, ScheduledTaskScheduleCalculatorTest
+Cohesion: 0.12
+Nodes (11): CronExpression, MisfireDecision, RunCatchUp, RunNow, ScheduledTaskScheduleCalculator, Skip, ScheduledTaskQuietHours, QuickOptionPillsRow() (+3 more)
 
 ### Community 429 - "sync-upstream-release.yml"
 Cohesion: 0.20
 Nodes (9): jobs, name, on, schedule, workflow_dispatch, permissions, contents, pull-requests (+1 more)
 
-### Community 431 - "IndexedNode"
-Cohesion: 0.13
-Nodes (6): AccessibilityIdentityFreshnessPolicy, AccessibilityNodeIdentity, IndexedNode, NodeActionTarget, UiNode, AccessibilityNodeIdentityTest
+### Community 430 - ".encodeTranscriptForStorage"
+Cohesion: 0.24
+Nodes (3): AssistantScreenContextProjection, AssistantScreenContextProjectionTest, AgentProviderClient
 
 ### Community 433 - "AgentSkillsUpdateTest"
-Cohesion: 0.08
-Nodes (21): SkillOrigin, SkillOriginStore, SkillUpdateCandidateUi, CoreSkillUpdateGateway, Failure, SkillUpdateApplyOutcome, SkillUpdateCheckOutcome, SkillUpdateGateway (+13 more)
+Cohesion: 0.09
+Nodes (15): SkillOrigin, SkillOriginStore, SkillUpdateCandidateUi, CoreSkillUpdateGateway, Failure, SkillUpdateApplyOutcome, SkillUpdateCheckOutcome, SkillUpdateGateway (+7 more)
 
 ### Community 434 - "Language"
 Cohesion: 0.20
 Nodes (9): Appearance & UI Architecture, Conversation & Telemetry, Eta, Language, Multimodal & Media Assets, Skills, Subagents, Terminal Environments (+1 more)
 
 ### Community 436 - "SpeechPcmDecoder"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (7): Phase, DETECT, PCM, RIFF_HEADER, WAV_HEADER, SpeechPcmDecoder, SpeechPcmDecoderTest
 
-### Community 437 - ".printCodePoint"
-Cohesion: 0.18
-Nodes (3): decSpecialGraphic(), isZeroWidth(), terminalCharWidth()
+### Community 437 - "McpDiscoveryTruncation"
+Cohesion: 0.25
+Nodes (7): ToolList, toDomain(), McpDiscoveryTruncation, CURSOR_LOOP, PAGE_LIMIT, SIZE_LIMIT, TOOL_LIMIT
 
-### Community 438 - "AgentHapticFeedback.kt"
-Cohesion: 0.17
-Nodes (6): AgentHapticFeedback, Type, LONG_PRESS, RUN_STARTED, SWIPE, TAP
+### Community 439 - "AgentPersonalContextTools"
+Cohesion: 0.10
+Nodes (3): AgentPersonalContextTools, Database, NotificationHistoryRepository
 
-### Community 440 - ".project"
-Cohesion: 0.17
-Nodes (4): AssistantScreenContextProjection, ConversationBranchRepository, AssistantScreenContextProjectionTest, AgentProviderClient
+### Community 440 - "ProviderComponents.kt"
+Cohesion: 0.11
+Nodes (16): CatalogLoadingState(), catalogSummary(), CommunityCatalogProviderScreen(), CommunityCatalogScreen(), sourceLabel(), ProviderBrandIcon(), ProviderBrandImage(), providerBrandLogoRes() (+8 more)
 
-### Community 443 - "ImageGenSettings"
-Cohesion: 0.12
-Nodes (11): ImageGenRuntimeConfig, DoubaoImageConfig, GeminiImageConfig, ImageGenCredentials, ImageGenSettings, OpenAiImageConfig, QwenImageConfig, SiliconFlowImageConfig (+3 more)
+### Community 443 - "ImageGenSettingsRepository.kt"
+Cohesion: 0.06
+Nodes (28): DoubaoImageConfig, GeminiImageConfig, GflowMcpConfig, ImageGenBackend, DOUBAO, GEMINI, GFLOW_MCP, OPENAI_COMPATIBLE (+20 more)
+
+### Community 444 - "EtaWaveEffect"
+Cohesion: 0.42
+Nodes (3): EtaWaveEffect, Key, Track
+
+### Community 445 - "AgentLocalSkillInstallIntegrationTest.kt"
+Cohesion: 0.07
+Nodes (17): SkillResourceError, SkillResourceErrorCode, BINARY_RESOURCE, INVALID_RELATIVE_PATH, INVALID_SKILL_ROOT, IO_ERROR, RESOURCE_NOT_FOUND, RESOURCE_TOO_LARGE (+9 more)
+
+### Community 446 - "EtaApp"
+Cohesion: 0.14
+Nodes (3): EtaApp, ServiceStateListener, AppearanceSettingsRepositoryTest
 
 ### Community 448 - "FloatingBottomBarWindowInsets"
 Cohesion: 0.15
 Nodes (5): computeFloatingBottomExtraInsetPx(), FloatingBottomBarWindowInsets, readBottomScreenCornerRadiusPx(), OnAttachStateChangeListener, AdaptivePageLayoutTest
 
-### Community 449 - "StartupSplashTest.kt"
-Cohesion: 0.11
-Nodes (4): HyperOsLegacyGesture, installStartupSplash(), StartupSplash, StartupSplashTest
+### Community 451 - "AgentTerminalToolCatalog"
+Cohesion: 0.17
+Nodes (4): AgentTerminalToolCatalog, TerminalExecutionContext, TerminalExecutionContextTest, 终端环境
 
-### Community 452 - "InstallTarget"
+### Community 452 - "McpToolHeaders.kt"
+Cohesion: 0.24
+Nodes (5): Binding, encodeMcpHeaderValue(), McpToolHeaders, renderIntegerOrNull(), valueAt()
+
+### Community 454 - "NewProviderType"
 Cohesion: 0.29
-Nodes (7): InstallTarget, APK_ANALYSIS, BASE, NODE, PYTHON, SSH, TOOLS
+Nodes (5): ModelProviderNew, NewProviderType, Anthropic, Gemini, OpenAiCompatible
 
-### Community 453 - "GestureDispatch"
-Cohesion: 0.40
-Nodes (5): GestureDispatch, CANCELLED, COMPLETED, NOT_DISPATCHED, OUTCOME_UNKNOWN
+### Community 455 - "BroadcastReceiver"
+Cohesion: 0.32
+Nodes (3): BroadcastReceiver, BroadcastReceiver, BroadcastReceiver
+
+### Community 458 - ".error"
+Cohesion: 0.13
+Nodes (6): ClockOperations, NativePersonalQueries, Source, PhoneCommandMain, PhoneOperation, PhoneOperationFailure
 
 ### Community 459 - "ChatHistoryPaging.kt"
-Cohesion: 0.09
-Nodes (16): AgentTimelineEntry, TimelineEntriesCache, WorkProcess, ChatHistoryPaging, HistoryPagingConfiguration, HistoryReadingAnchor, HistoryReadingPosition, HistoryScrollDemand (+8 more)
+Cohesion: 0.06
+Nodes (19): AgentTimelineEntry, TimelineEntriesCache, WorkProcess, AgentConversationLoadState(), AgentHistoryLoadStatus(), chatConversationCompositionKey(), ChatHistoryPaging, HistoryPagingConfiguration (+11 more)
 
-### Community 460 - "AgentRuntimeRunExecutorCompactionTest.kt"
-Cohesion: 0.07
-Nodes (8): ImageGenToolCatalog, AgentScreenObservationContract, Options, AgentConversationToolCatalog, AgentExternalArchivePayload, AgentUiHandoffPayload, AgentScreenObservationContractTest, AgentRuntimeRunExecutorCompactionTest
+### Community 461 - "AgentRunCheckpointRecorder"
+Cohesion: 0.19
+Nodes (3): AgentRuntimeRunExecutor, Outcome, AgentRunCheckpointRecorder
 
 ### Community 462 - "Harness"
 Cohesion: 0.14
@@ -1616,19 +1700,23 @@ Nodes (3): FakeStreamSession, Harness, SpeechDictationGestureTest
 
 ### Community 463 - "UserTerminalStore"
 Cohesion: 0.11
-Nodes (9): daemonMeta(), daemonStatusColor(), DaemonTaskRow(), DaemonTasksDialog(), DaemonTaskUi, SessionOutput, TerminalSessionUi, UserTerminalStore (+1 more)
+Nodes (10): daemonMeta(), daemonStatusColor(), DaemonTaskRow(), DaemonTasksDialog(), DaemonTaskUi, SessionOutput, TerminalBlockUi, TerminalSessionUi (+2 more)
+
+### Community 464 - "TerminalPrivateStorage"
+Cohesion: 0.10
+Nodes (6): TerminalPrivateStorage, workspaceBackend(), WorkspaceEntry, WorkspaceFileStore, TerminalPrivateStorageTest, FileToolBackend
 
 ### Community 467 - ".build"
-Cohesion: 0.12
-Nodes (5): AgentDeviceToolCatalogTest, AgentFileVisionToolCatalogTest, AgentToolCatalogTest, ToolVariant, SkillInstallToolCatalogTest
+Cohesion: 0.18
+Nodes (3): AgentToolCatalogTest, ToolVariant, SkillInstallToolCatalogTest
 
-### Community 468 - "ProviderCredentialRepository"
-Cohesion: 0.16
-Nodes (3): ProviderAccountSummary, ProviderCredentialRepository, ProviderLoginOperations
+### Community 470 - "GalleryFilter"
+Cohesion: 0.50
+Nodes (4): GalleryFilter, ALL, IMAGES, VIDEOS
 
 ### Community 474 - "AlpineEnvironmentInstaller"
-Cohesion: 0.06
-Nodes (25): AlpineEnvironmentInstaller, AlpineEnvironmentState, BASE_READY, NOT_INSTALLED, READY, AlpineEnvironmentStatus, AlpineInstallProgress, AlpineInstallResult (+17 more)
+Cohesion: 0.07
+Nodes (20): AlpineEnvironmentInstaller, AlpineInstallProgress, AlpineInstallResult, AlpineInstallStage, CHECKING, COMPLETE, DOWNLOADING, EXTRACTING (+12 more)
 
 ### Community 475 - "TERMINAL_NATIVE.md"
 Cohesion: 0.67
@@ -1638,25 +1726,33 @@ Nodes (3): 终端原生组件, 运行接口, 重建
 Cohesion: 0.24
 Nodes (3): ScheduledTaskRun, FinishedRunCommit, ScheduledTaskRepository
 
-### Community 477 - ".observed"
-Cohesion: 0.09
-Nodes (7): NativePersonalQueries, Source, NativeSystemOperations, StartTetheringCallback, StopTetheringCallback, TetheringEventCallback, DeviceMutationResult
-
 ### Community 479 - "check-and-sync"
 Cohesion: 0.29
 Nodes (7): name, outputs, runs-on, check-and-sync, release_name, should_build, tag_name
 
-### Community 485 - "ConsoleStore"
-Cohesion: 0.10
-Nodes (5): TerminalSessionHost, ConsoleFrame, ConsoleSessionUi, ConsoleStore, ConsoleUiState
+### Community 481 - "AgentToolsScreen.kt"
+Cohesion: 0.03
+Nodes (23): seedColor(), toMiuixPaletteStyle(), ConversationPaneMetrics, PreferenceGroupItem(), PageBottomSpacer(), PageScaffold(), TopLayerEntry, TopLayerHost() (+15 more)
+
+### Community 483 - "SpeechLifecycleTest.kt"
+Cohesion: 0.19
+Nodes (3): SpeechSettings, FakeStreamSession, SpeechLifecycleTest
+
+### Community 484 - "EtaDatabase"
+Cohesion: 0.09
+Nodes (12): AgentRuntimeProcessIdentity, EtaDatabase, Callback, RuntimeArchiveRunWithEventsSeed, RuntimeArchiveEventEntity, RuntimeArchiveRunEntity, RuntimeArchiveRunWithEvents, RuntimeInFlightEventEntity (+4 more)
+
+### Community 485 - "TerminalKey"
+Cohesion: 0.07
+Nodes (27): TerminalKey, BACKSPACE, DELETE, DOWN, END, ENTER, ESCAPE, F1 (+19 more)
 
 ### Community 486 - "AnthropicMessagesProvider"
-Cohesion: 0.13
-Nodes (8): canSplit(), compact(), CompactionOutcome, compactWithOutcome(), AnthropicBlock, AnthropicEphemeralState, AnthropicMessagesProvider, EventResult
+Cohesion: 0.16
+Nodes (4): AnthropicBlock, AnthropicEphemeralState, AnthropicMessagesProvider, EventResult
 
-### Community 487 - "providerMessageText"
-Cohesion: 0.10
-Nodes (8): GeminiInteractionHistory, LiveCall, VertexContentHistory, VertexGenerateContentRequest, providerMessageText(), RequestBodyMerge, VertexGenerateContentTest, AgentProviderClient
+### Community 487 - ".queryServiceConnection"
+Cohesion: 0.40
+Nodes (5): AccessibilityConnectionStatus, accessibilityConnectionStatus(), CONNECTED, DISCONNECTED, UNKNOWN
 
 ### Community 488 - "build-release-apk"
 Cohesion: 0.33
@@ -1670,121 +1766,129 @@ Nodes (6): steps, steps, id, name, run, uses
 Cohesion: 0.40
 Nodes (4): Skill Installer, 安全约束, 工作流, 执行边界
 
-### Community 495 - ".applyOpenAiCompatibleRequest"
-Cohesion: 0.11
-Nodes (3): ResponsesRequestBuilder, ProviderReasoning, ProviderReasoningTest
+### Community 493 - "GeneratedVideoActivityPayload"
+Cohesion: 0.16
+Nodes (4): GeneratedImageActivityPayload, GeneratedImageItem, GeneratedVideoActivityPayload, GeneratedVideoItem
+
+### Community 494 - "WebResponseDecoder.kt"
+Cohesion: 0.14
+Nodes (6): extractResultCode(), ToolFinished, toSafeResultLogFields(), DecodedWebResponse, WebResponseDecoder, toSafeLogToken()
 
 ### Community 496 - "ImageGenClients.kt"
-Cohesion: 0.18
-Nodes (13): buildGeminiInteractionsBody(), buildGeminiVertexBody(), callGeminiAiStudioInteractions(), callGeminiVertex(), generate(), generateGemini(), ImageGenException, ImageGenInputImage (+5 more)
+Cohesion: 0.08
+Nodes (31): buildGeminiInteractionsBody(), buildGeminiVertexBody(), callGeminiAiStudioInteractions(), callGeminiGenerateContent(), callGeminiVertex(), generate(), generateGemini(), generateGflowMcp() (+23 more)
 
-### Community 498 - "SpeechInputController"
+### Community 498 - "SpeechInputController.kt"
+Cohesion: 0.06
+Nodes (15): SpeechInputController, SpeechInputState, SpeechAudioLease, collectSpeechAudio(), SpeechAudioCapture, SpeechRecorder, DoubaoTtsCodec, Frame (+7 more)
+
+### Community 499 - "AlpineEnvironmentState"
+Cohesion: 0.40
+Nodes (5): AlpineEnvironmentState, BASE_READY, NOT_INSTALLED, READY, AlpineEnvironmentStatus
+
+### Community 500 - "EtaBackupStreamingTest.kt"
 Cohesion: 0.09
-Nodes (12): SpeechInputController, SpeechInputState, SpeechAudioLease, EtaWaveEffect, Key, Track, 使用方式, 官方资料 (+4 more)
+Nodes (3): AgentMemoryRepository, AgentMemoryStore, EtaBackupStreamingTest
 
 ### Community 506 - "AgentRunCheckpointStore"
-Cohesion: 0.08
-Nodes (8): AgentRunCheckpointStore, Checkpoint, AgentRuntimeResultStore, AgentRunRecoveryCoordinator, Completed, Plan, AgentRunCheckpointStoreTest, AgentRuntimeResultStoreTest
+Cohesion: 0.09
+Nodes (5): AgentRunCheckpointStore, Checkpoint, AgentRuntimeResultStore, AgentRunCheckpointStoreTest, AgentRuntimeResultStoreTest
 
-### Community 508 - "OpenAiResponsesProviderTest"
-Cohesion: 0.17
-Nodes (4): CitationAnnotation, CitationFormatter, GeminiCitationFormatter, OpenAiResponsesProviderTest
+### Community 508 - "语音识别与播报"
+Cohesion: 0.40
+Nodes (5): 使用方式, 官方资料, 文件转写与 OSS, 服务配置, 语音识别与播报
+
+### Community 510 - "ScheduledTaskReceiver.kt"
+Cohesion: 0.23
+Nodes (3): ScheduledTaskAlarmScheduler, ScheduledTaskAlarmReceiver, ScheduledTaskSystemReceiver
+
+### Community 512 - ".http"
+Cohesion: 0.08
+Nodes (7): AgentModelFailure, AgentModelRetry, Result, ProviderParameterDiagnostics, AgentModelRetryTest, AgentProviderClient, GeminiModelFailureTest
+
+### Community 515 - "State"
+Cohesion: 0.50
+Nodes (4): State, COMMITTING, RUNNING, TERMINAL
+
+### Community 518 - "State"
+Cohesion: 0.50
+Nodes (4): State, CLOSED, LIVE, REPLAYING
 
 ### Community 520 - "ScheduledTaskRunner"
 Cohesion: 0.12
-Nodes (8): ScheduledTaskAlarmReceiver, ScheduledTaskSystemReceiver, ActiveExecution, AlreadyRunning, ManualTriggerResult, NotFound, ScheduledTaskRunner, Started
+Nodes (7): ScheduledTaskNotificationManager, ActiveExecution, AlreadyRunning, ManualTriggerResult, NotFound, ScheduledTaskRunner, Started
+
+### Community 522 - "InstallTarget"
+Cohesion: 0.29
+Nodes (7): InstallTarget, APK_ANALYSIS, BASE, NODE, PYTHON, SSH, TOOLS
+
+### Community 533 - "AgentRunController"
+Cohesion: 0.08
+Nodes (10): readProviderSse(), AgentRunController, CancellableResource, ResourceBinding, AgentCompactionProviderTest, AnthropicMessagesProviderTest, OpenAiChatCompletionsProviderTest, ProviderSseReaderTest (+2 more)
 
 ### Community 537 - "GeneratedImageStore"
-Cohesion: 0.14
-Nodes (4): GeneratedImageBatchInput, GeneratedImageRecord, GeneratedImageStore, ImageGenToolExecutor
+Cohesion: 0.11
+Nodes (5): GeneratedImageBatchInput, GeneratedImageRecord, GeneratedImageStore, ImageGenInputImage, ImageGenToolExecutor
 
-### Community 540 - "ReasoningEffort"
-Cohesion: 0.06
-Nodes (21): ModelConfig, ModelSource, CATALOG, MANUAL, REMOTE, ModelReasoningCapabilities, ReasoningEffort, DEFAULT (+13 more)
+### Community 538 - "GestureDispatch"
+Cohesion: 0.40
+Nodes (5): GestureDispatch, CANCELLED, COMPLETED, NOT_DISPATCHED, OUTCOME_UNKNOWN
+
+### Community 540 - "ProviderSetting"
+Cohesion: 0.11
+Nodes (22): Settings, ProviderRepository, builtInProvidersRoundTripThroughRoomWithModels(), catalogUpgradeCorrectsOnlyLegacyBaseReasoningCapabilities(), catalogUpgradeRemovesRetiredPresetsWithoutRestoringPresetsOverRemoteModels(), copyForTest(), existingOfficialModelWithoutWindowRemainsUnsetForEveryRead(), explicitlySelectingASignedOutAccountModelUsesThatConnection() (+14 more)
 
 ### Community 555 - "AgentStructuredDeviceTools"
-Cohesion: 0.09
-Nodes (6): IndexedPersonalSearch, PersonalSearchTools, Search, AgentStructuredDeviceTools, ProcessUsage, StorageUsage
+Cohesion: 0.12
+Nodes (3): AgentStructuredDeviceTools, ProcessUsage, StorageUsage
 
-### Community 557 - "synthesizeSpeech"
-Cohesion: 0.13
-Nodes (5): QwenTranscript, collectSpeechAudio(), SpeechAudioStreamDecoder, synthesizeSpeech(), SpeechProtocolTest
+### Community 557 - "SpeechSocket"
+Cohesion: 0.11
+Nodes (5): DoubaoAsrCodec, Result, QwenTranscript, SpeechAudioStreamDecoder, SpeechProtocolTest
 
-### Community 558 - "ScheduledTaskDeliveryMode"
-Cohesion: 0.10
+### Community 558 - "ScheduledTask"
+Cohesion: 0.08
 Nodes (27): ScheduledTaskRunContext, ScheduledTask, ScheduledTaskCapabilities, ScheduledTaskDeliveryMode, ALWAYS, ON_CHANGE, SILENT, ScheduledTaskMisfirePolicy (+19 more)
 
 ### Community 560 - "AddMcpMode"
 Cohesion: 0.50
 Nodes (4): AddMcpMode, HTTP, JSON_IMPORT, STDIO
 
-### Community 562 - ".build"
-Cohesion: 0.15
-Nodes (6): AgentMemoryContext, AgentMemoryContextBuilder, ConversationMemoryPins, Pin, AgentMemoryContextBuilderTest, ConversationMemoryPinsTest
-
 ### Community 563 - "LinuxFileExplorer"
 Cohesion: 0.15
 Nodes (13): Binary, CommandFailed, Entry, LinuxFileExplorer, ListResult, NotDirectory, NotFile, NotInstalled (+5 more)
 
-### Community 567 - ".prootEnvironment"
-Cohesion: 0.15
-Nodes (5): TerminalPrivateStorage, workspaceBackend(), WorkspaceEntry, WorkspaceFileStore, TerminalPrivateStorageTest
+### Community 568 - "shadowof"
+Cohesion: 0.05
+Nodes (8): AssistantRoleHelper, AgentRuntimePreparationFailureTest, BackgroundCommandNotificationTest, AppInspectionToolTest, AssistantRoleHelperTest, SearchSuggestionsViewTest, MainActivityTaskPolicyTest, AgentBrowserActivityTest
 
-### Community 572 - "LinuxPackageProfiles.kt"
-Cohesion: 0.15
-Nodes (17): AlreadyReady, DependencyMissing, EnvironmentNotReady, Failed, Installed, LinuxPackageProfile, LinuxPackageProfileInstaller, linuxPackageProfileReady() (+9 more)
-
-### Community 573 - ".fadeIn"
-Cohesion: 0.04
-Nodes (51): SpeechSegmentFade, AssistantActionGlyph(), assistantButtonFeedback(), assistantCapsule(), AssistantCapsuleElevation, Chip, Composer, InlineControl (+43 more)
-
-### Community 574 - "FileSpeechLifecycleTest"
-Cohesion: 0.12
-Nodes (9): SpeechAudioCapture, EtaSpeechPhase, IDLE, LISTENING, RECOGNIZING, STARTING, FakeCapture, FileRequest (+1 more)
+### Community 573 - "AssistantPanelSurface.kt"
+Cohesion: 0.06
+Nodes (31): AssistantActionGlyph(), assistantButtonFeedback(), assistantCapsule(), AssistantCapsuleElevation, Chip, Composer, InlineControl, AssistantGlyphKind (+23 more)
 
 ### Community 575 - "AgentPhoneToolCatalog"
-Cohesion: 0.16
-Nodes (4): AgentSensitiveToolPolicy, AgentPersonalSearchToolCatalog, AgentPhoneToolCatalog, Entry
-
-### Community 579 - "CommunityCatalogRepositoryTest"
-Cohesion: 0.16
-Nodes (4): CommunityCatalogModel, CommunityCatalogParser, CommunityCatalogProvider, CommunityCatalogRepositoryTest
-
-### Community 582 - "FileToolStat"
-Cohesion: 0.13
-Nodes (11): FileToolBackend, FileToolDirectoryPage, FileToolKind, DIRECTORY, FILE, OTHER, SYMLINK, FileToolStat (+3 more)
+Cohesion: 0.23
+Nodes (3): AgentSensitiveToolPolicy, AgentPhoneToolCatalog, Entry
 
 ### Community 583 - "FileToolSearch"
-Cohesion: 0.25
+Cohesion: 0.23
 Nodes (6): CachedPage, FileToolSearch, Frame, NextFile, Pending, State
-
-### Community 585 - "CharacterBackupData"
-Cohesion: 0.17
-Nodes (5): CharacterBackupAsset, CharacterBackupData, CharacterBackupTransfer, EtaBackupException, EtaBackupValidation
 
 ### Community 587 - "AgentChatScrollPolicyTest"
 Cohesion: 0.22
 Nodes (6): BottomFollowDecision, resolveBottomFollowDecision(), resolveBottomFollowEnabled(), resolveKeepBottomAnchored(), shouldRequestInitialBottom(), AgentChatScrollPolicyTest
 
 ### Community 588 - "ChooseMultipleImagesContract"
-Cohesion: 0.17
-Nodes (5): ChooseMultipleImagesContract, ChooseSingleImageContract, createImageChooserIntent(), parseChosenImageUris(), ImageChooserContractTest
-
-### Community 589 - "ByteArrayInputStream"
-Cohesion: 0.20
-Nodes (4): BoundedFileCopyTest, ByteArrayInputStream, GeminiRuntimeIntegrationTest, AgentProviderClient
+Cohesion: 0.14
+Nodes (7): ChooseMultipleImagesContract, ChooseSingleImageContract, createImageChooserIntent(), parseChosenImageUris(), ImageChooserContractTest, 0004. Upstream v3.4.1 COUI Dual-Theme Integration and Database v26 Convergence, Considered Options
 
 ### Community 590 - "FixtureCredentials"
-Cohesion: 0.20
-Nodes (4): FixtureCredentials, RemoteModelCatalogHttpTest, Credentials, SeenRequest
+Cohesion: 0.18
+Nodes (5): ProviderCredentialBinding, FixtureCredentials, RemoteModelCatalogHttpTest, Credentials, SeenRequest
 
 ### Community 591 - "ScrollEvidence"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (11): ScrollEvidence, AT_BOUNDARY, DIRECTION_MISMATCH, MOVED_BY_ANCHOR_MOTION, MOVED_BY_EVENT, UNVERIFIED, ScrollEvidenceContract, ScrollMovementSource (+3 more)
-
-### Community 593 - "AgentRuntimeImageTransfer"
-Cohesion: 0.22
-Nodes (3): AgentRuntimeImageTransfer, ImageTransferException, PreparedImages
 
 ### Community 594 - ".handleCreate"
 Cohesion: 0.20
@@ -1794,24 +1898,12 @@ Nodes (6): Outcome, DELIVER, NO_CHANGE, ScheduledTaskReportedOutcome, ScheduledT
 Cohesion: 0.19
 Nodes (3): FileToolSearchTest, FileToolBackend, FileToolBackend
 
-### Community 600 - "SpeechCredentials"
-Cohesion: 0.12
-Nodes (9): validateSpeechSettings(), Audio, ChunkEnd, SpeechAudioOutput, SpeechPlaybackController, SpeechPlaybackState, SpeechQueueItem, SpeechCredentials (+1 more)
+### Community 607 - "ProviderEvent"
+Cohesion: 0.09
+Nodes (25): summarize(), summarizeWithUsage(), SummaryResult, AssistantBlockKind, TEXT, THINKING, TOOL_CALL, AssistantStopReason (+17 more)
 
-### Community 601 - "ConfigurableWebBackends.kt"
-Cohesion: 0.20
-Nodes (11): CustomWebFetchConfig, CustomWebSearchConfig, DeepSeekWebConfig, WebHttpMethod, GET, POST, WebToolBackend, BUILTIN (+3 more)
-
-### Community 602 - "ImageGenBackend"
-Cohesion: 0.13
-Nodes (9): ImageGenBackend, DOUBAO, GEMINI, OPENAI_COMPATIBLE, QWEN, SILICONFLOW, XAI, LinkedImageProviderOption (+1 more)
-
-### Community 605 - "PersonalContextQueryService"
-Cohesion: 0.39
-Nodes (3): ResolvedPersonalContextSource, PersonalContextQueryService, QueryFailure
-
-### Community 608 - ".closeForTests"
-Cohesion: 0.06
+### Community 608 - "EtaDatabaseMigrationTest"
+Cohesion: 0.10
 Nodes (5): EtaDatabaseMigrationTest, Callback, Callback, Callback, Callback
 
 ### Community 610 - "AgentFileOperations"
@@ -1819,112 +1911,88 @@ Cohesion: 0.24
 Nodes (3): AgentFileOperations, fileToolOperation(), toJson()
 
 ### Community 611 - ".extract"
-Cohesion: 0.27
+Cohesion: 0.22
 Nodes (3): RootlessInstallFailure, RootlessLinuxInstaller, RootlessLinuxInstallerTest
-
-### Community 613 - "ScheduledTaskDetailScreen"
-Cohesion: 0.08
-Nodes (18): ScheduledTaskRunStatus, CANCELLED, DELIVERED, FAILED, NO_CHANGE, RUNNING, SKIPPED, TIMEOUT (+10 more)
 
 ### Community 614 - "PowerAssistantTarget"
 Cohesion: 0.07
-Nodes (21): PowerAssistantTarget, ETA, GEMINI, OEM, AssistantConfigurationCoordinator, AssistantSelectionAction, CONFIGURE_MANAGED, assistantSelectionAction() (+13 more)
+Nodes (22): PowerAssistantTarget, ETA, GEMINI, OEM, assistantBindingFor(), AssistantConfigurationCoordinator, AssistantSelectionAction, CONFIGURE_MANAGED (+14 more)
 
-### Community 616 - "CommunityCatalogStore.kt"
-Cohesion: 0.08
-Nodes (11): CommunityCatalog, CommunityCatalogSource, CACHE, ONLINE, SNAPSHOT, CommunityCatalogRepository, AgentAppViewModel, AgentMemoryStore (+3 more)
+### Community 615 - "FileToolDispatcherTest.kt"
+Cohesion: 0.17
+Nodes (3): FileToolDispatcher, requiredText(), FileToolDispatcherTest
+
+### Community 617 - "AccessibilityPlatformCompatibilityTest.kt"
+Cohesion: 0.10
+Nodes (4): AccessibilityPlatformCompatibilityTest, NoOpLogger, NoOpLogger, RootUiAutomatorFallbackTest
 
 ### Community 620 - ".captureScreenshotExcludingOverlays"
-Cohesion: 0.23
-Nodes (4): AccessibilityScreenshotCapturer, TakeScreenshotCallback, TakeScreenshotCallback, ScreenshotWindow
+Cohesion: 0.11
+Nodes (10): AccessibilityScreenshotCapturer, TakeScreenshotCallback, TakeScreenshotCallback, ScreenshotWindow, Decision, BLOCK_UNKNOWN, CAPTURE, EXCLUDE (+2 more)
 
 ### Community 621 - "AgentImageTools"
-Cohesion: 0.25
+Cohesion: 0.22
 Nodes (4): AgentImageTools, ImageSourceKind, ContentUri, File
 
-### Community 627 - "detectSlashCommandTrigger"
-Cohesion: 0.14
-Nodes (5): Database, NotificationHistoryRepository, detectSlashCommandTrigger(), SlashCommandTrigger, AgentSlashCommandTriggerTest
+### Community 624 - ".plan"
+Cohesion: 0.31
+Nodes (4): AgentRunRecoveryCoordinator, Completed, Plan, AgentRunRecoveryCoordinatorTest
 
-### Community 631 - "ConversationEntity"
-Cohesion: 0.23
-Nodes (5): ConversationEntity, ConversationIdentity, ConversationIndexRow, ConversationMessageContent, ConversationStateEntity
+### Community 627 - "detectSlashCommandTrigger"
+Cohesion: 0.31
+Nodes (3): detectSlashCommandTrigger(), SlashCommandTrigger, AgentSlashCommandTriggerTest
 
 ### Community 632 - "AgentWorkSteps.kt"
 Cohesion: 0.25
 Nodes (12): AgentWorkStep, AgentWorkSummary, failureLabels(), failurePrefixes(), outcomeLine(), Single, stripAnyPrefix(), successPrefixes() (+4 more)
 
-### Community 635 - ".refiner"
-Cohesion: 0.24
-Nodes (3): SpeechTranscriptRefiner, SpeechTranscriptRefinerTest, AgentProviderClient
-
 ### Community 636 - "ScheduledTaskHealthChecker.kt"
-Cohesion: 0.22
-Nodes (4): ScheduledTaskAlarmScheduler, ScheduledTaskHealthChecker, ScheduledTaskHealthSnapshot, openPrimaryHealthFix()
+Cohesion: 0.37
+Nodes (3): ScheduledTaskHealthChecker, ScheduledTaskHealthSnapshot, openPrimaryHealthFix()
 
 ### Community 637 - "LogcatQuery"
 Cohesion: 0.26
 Nodes (3): Line, LogcatQuery, LogcatQueryTest
 
-### Community 640 - "AccessibilityNodeTreeCollector.kt"
-Cohesion: 0.20
-Nodes (5): AccessibilityNodeTreeCollector, boundsInScreenRect(), incrementalTextValidationError(), NodeTraversalState, realText()
-
 ### Community 649 - "Why I Built Eta"
 Cohesion: 0.17
 Nodes (10): Desktop agents thrive; phone AI keeps hitting walls, Installing an agent on a phone is only the beginning, My view of AI phones and Agentic OS, Starting with assistants I did not enjoy using, Why I Built Eta, 为什么做 Eta, 从不好用的手机助手开始, 对 AI 手机与 Agentic OS 的展望 (+2 more)
-
-### Community 650 - "Error"
-Cohesion: 0.18
-Nodes (11): Error, AccessDenied, ImportFailed, InsufficientStorage, InvalidPath, PathNotFound, RootUnavailable, TypeMismatch (+3 more)
 
 ### Community 651 - "BoundedFileCopy"
 Cohesion: 0.38
 Nodes (5): BoundedFileCopy, InsufficientStorageException, StorageReservePolicy, StorageSpace, TooLargeException
 
-### Community 660 - "consumeStreamingMarkdownTargets"
-Cohesion: 0.47
-Nodes (3): consumeStreamingMarkdownTargets(), StreamingMarkdownTarget, StreamingMarkdownParsingTest
-
-### Community 664 - "BoundedRootCommandExecutor"
-Cohesion: 0.13
-Nodes (5): BoundedOutput, BoundedRootCommandExecutor, Result, PhoneAppTools, ChatImageSearchTools
-
 ### Community 666 - "conversationPaneMotion"
 Cohesion: 0.38
 Nodes (3): ConversationPaneMotion, conversationPaneMotion(), ConversationPaneMotionTest
 
-### Community 685 - "McpDiscoveryTruncation"
-Cohesion: 0.25
-Nodes (7): ToolList, toDomain(), McpDiscoveryTruncation, CURSOR_LOOP, PAGE_LIMIT, SIZE_LIMIT, TOOL_LIMIT
+### Community 673 - ".summarize"
+Cohesion: 0.20
+Nodes (3): AgentPersonalResultFormatter, SearchTarget, AgentPersonalResultFormatterTest
 
 ### Community 689 - "MicGlyphState"
 Cohesion: 0.33
 Nodes (6): MicGlyphState, HOLD_CANCEL, HOLD_TALKING, IDLE, RECOGNIZING, TAP_FINISH
 
-### Community 1561 - "ConsoleScreen"
-Cohesion: 0.18
-Nodes (3): ConsoleModifierKeys, ConsoleScreen(), ConsoleInputSink
-
 ## Knowledge Gaps
-- **622 isolated node(s):** `APPLIED`, `UNAVAILABLE`, `REJECTED`, `TimedOut`, `NOT_DISPATCHED` (+617 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2045 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **269 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **634 isolated node(s):** `APPLIED`, `UNAVAILABLE`, `REJECTED`, `TimedOut`, `NOT_DISPATCHED` (+629 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2072 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **264 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AgentModelClient` connect `AgentModelClient` to `ProviderResponse`, `Run`, `AgentImageCodec`, `AgentLocalTools`, `ScheduledTaskRunner`, `AgentChatHomeUiState`, `AgentContextPersistenceTest.kt`, `EtaAssistantOverlayService.kt`, `ConversationMessage`, `.userTextMessage`, `.complete`, `AgentChatUiState`, `AccessibilityWindowObservationTest.kt`, `BoundedRootCommandExecutor`, `AppStrings`, `GeneratedImageStore`, `.complete`, `AgentLoop`, `ReasoningEffort`, `.applyRuntimeConfig`, `SubagentProfile`, `Model`, `GuiInteractionTools`, `.buildRequestJson`, `AgentModelImageEncoder`, `AgentPrivateDatabaseTools`, `AgentEvent`, `.boundary`, `AgentRuntimeService`, `CharacterMemoryRepositoryTest.kt`, `AgentStructuredDeviceTools`, `AgentAppState.kt`, `assertequals`, `.execute`, `PendingSkillConflictCapabilityParserTest`, `AgentPersonalContextTools`, `.project`, `McpToolExecutor`, `ConversationTitleGenerator`, `.constrain`, `OpenAiResponsesProvider`, `.get`, `AgentAppState`, `file`, `AgentRuntimeRunExecutorCompactionTest.kt`, `AgentModelClientLoopTest`, `.assistantHistoryMessage`, `Model`, `AgentImageCodecTest.kt`, `AgentRuntimeImageTransfer`, `.handleCreate`, `AgentRuntimeServiceRetentionTest.kt`, `AgentRuntimeWire`, `GuiControlCoordinator`, `AgentTokenUsage`, `.parseToolCalls`, `AgentRuntimeSession`, `AnthropicMessagesProvider`, `providerMessageText`, `AgentColorOsMemoryTools`, `RootShellDeviceController`, `AgentImageTools`, `EtaAssistantScreenContext`, `.applyOpenAiCompatibleRequest`, `AgentRunCheckpointStore`, `.refiner`?**
-  _High betweenness centrality (0.087) - this node is a cross-community bridge._
-- **Are the 2 inferred relationships involving `AgentModelClient` (e.g. with `代码边界` and `Requirements & Verification`) actually correct?**
-  _`AgentModelClient` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `APPLIED`, `UNAVAILABLE`, `REJECTED` to the rest of the system?**
-  _622 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `readSpeechSse` be split into smaller, more focused modules?**
-  _Cohesion score 0.0679563492063492 - nodes in this community are weakly interconnected._
-- **Why does `AgentAccessibilityService` connect `AgentAccessibilityService` to `AccessibilityNodeTreeCollector.kt`, `GestureIndicator.kt`, `ActionDispatch`, `RootAccess`, `AccessibilityWindowObservationTest.kt`, `AccessibilityQueryExecutor`, `AgentRuntimeService`, `Handler`, `.observeScrollEvent`, `assertequals`, `AgentAppState.kt`, `ScreenshotCaptureResult`, `IndexedNode`, `NodeSnapshotStatus`, `GestureDispatch`, `ScrollEventObservationGate`, `file`, `DeviceContextTool.kt`, `ScrollDirection`, `SettingsScreen.kt`, `WindowContentGenerations`, `RootShellDeviceController`, `.captureScreenshotExcludingOverlays`, `AgentRuntimeOverlayHost.kt`?**
-  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Why does `AgentModelClient` connect `AgentModelClient` to `AgentChatUiState`, `AgentLocalTools.kt`, `AgentImageCodec`, `ScheduledTaskRunner`, `EtaAssistantOverlayService.kt`, `ConversationMessage`, `.userTextMessage`, `UserMessageUi`, `RuntimeConfigRepository`, `GeneratedImageStore`, `.buildRequestJson`, `AgentAppState.kt`, `AgentPrivateDatabaseTools`, `AgentStructuredDeviceTools`, `timeunit`, `ScheduledTask`, `AgentRuntimeRunExecutor.kt`, `shadowof`, `OpenAiChatCompletionsProvider`, `Model`, `AndroidAgentLogger`, `AgentModelClientLoopTest`, `GeminiRuntimeIntegrationTest.kt`, `AgentImageCodecTest.kt`, `.handleCreate`, `SubagentProfile`, `AgentRuntimeWire`, `GuiControlCoordinator`, `AgentAppStateConversationTitleTest`, `AgentLocalTools`, `ProviderEvent`, `VideoGenToolExecutorTest`, `RootShellDeviceController`, `AgentImageTools`, `AgentColorOsMemoryTools`, `AgentRuntimeImageTransfer`, `providerMessageText`, `ProviderResponse`, `Run`, `VideoGenToolExecutor`, `AgentChatHomeUiState`, `RuntimeRunRegistryTest.kt`, `GeminiInteractionsProvider.kt`, `ChatImageSearchTools`, `AgentModelImageEncoder`, `.userTextMessage`, `PendingSkillConflictCapabilityParserTest`, `.constrain`, `McpToolExecutor`, `AgentAppState`, `AgentLocalSkillInstallAuthorizationTest`, `AgentRuntimeSession`, `AgentLocalSkillResourceToolTest.kt`, `.applyRuntimeConfig`, `GuiInteractionTools`, `AgentHistoryRetentionTest.kt`, `assertequals`, `OpenAiResponsesProvider`, `.get`, `EtaAssistantScreenContext`, `runblocking`, `Global Constraints`, `.boundary`, `AgentContextPersistenceTest.kt`, `VertexGenerateContentStream`, `CharacterMemoryRepositoryTest.kt`, `.encodeTranscriptForStorage`, `AgentPersonalContextTools`, `ImageGenSettingsRepository.kt`, `AgentLocalSkillInstallIntegrationTest.kt`, `AgentRuntimeRunExecutorCompactionTest.kt`, `AgentRunCheckpointRecorder`, `AgentRuntimeServiceRetentionTest.kt`, `EtaDatabase`, `AnthropicMessagesProvider`, `GeneratedVideoActivityPayload`, `.applyOpenAiCompatibleRequest`, `AgentRunCheckpointStore`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Are the 17 inferred relationships involving `AgentRunController` (e.g. with `.cancelClearsSteeringAndCancelsEachResourceOnce()` and `.cancellationWakesLongRetryWait()`) actually correct?**
   _`AgentRunController` has 17 INFERRED edges - model-reasoned connections that need verification._
-- **Should `LocaleResourcesTest.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.10795454545454546 - nodes in this community are weakly interconnected._
+- **What connects `APPLIED`, `UNAVAILABLE`, `REJECTED` to the rest of the system?**
+  _634 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Model` be split into smaller, more focused modules?**
+  _Cohesion score 0.05962059620596206 - nodes in this community are weakly interconnected._
+- **Why does `AgentLogger` connect `assertequals` to `NoopLogger`, `AgentLocalTools.kt`, `BoundedRootCommandExecutor`, `RootShellTerminalController`, `UserTerminalController`, `RootShellTerminalControllerCancellationTest`, `AgentEvent`, `.appUserId`, `DexKitNativeLibraryFileTest`, `GuiInteractionTools`, `AgentFileReferenceGatewayTest`, `AgentRuntimeClient`, `AgentStructuredDeviceTools`, `timeunit`, `DetachedTaskSupervisor`, `BackgroundTerminalJobs`, `BackgroundTerminalJobsTest`, `VerifiedArtifact`, `shadowof`, `AgentLocalSkillInstallIntegrationTest.kt`, `DetachedTaskSupervisorTest`, `AndroidAgentLogger`, `AgentLocalSkillInstallAuthorizationTest`, `ConsoleSessionController`, `GuiControlCoordinator`, `AgentLocalTools`, `EtaDatabase`, `AgentLocalSkillResourceToolTest.kt`, `AccessibilityPlatformCompatibilityTest.kt`, `RootShellDeviceController`, `RootlessDeviceToolsTest`, `DexKitTargetCache`, `AgentFileReferenceGateway`, `Handler`, `EntrySurfaceGuardTest`, `ColorOsMemoryHooks.kt`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `AgentModelClient` (e.g. with `代码边界` and `Requirements & Verification`) actually correct?**
+  _`AgentModelClient` has 2 INFERRED edges - model-reasoned connections that need verification._
+- **Should `AgentChatUiState` be split into smaller, more focused modules?**
+  _Cohesion score 0.09216589861751152 - nodes in this community are weakly interconnected._
