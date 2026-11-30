@@ -1429,6 +1429,13 @@ class GeminiGenerateContentProviderTest {
 
         // Prefix-cache compatibility: systemInstruction and functionDeclarations match CHAT byte-for-byte
         assertEquals(
+            "主对话系统提示",
+            chatRequest.getJSONObject("systemInstruction")
+                .getJSONArray("parts")
+                .getJSONObject(0)
+                .getString("text"),
+        )
+        assertEquals(
             chatRequest.getJSONObject("systemInstruction").toString(),
             compactionRequest.getJSONObject("systemInstruction").toString(),
         )
@@ -1522,6 +1529,45 @@ class GeminiGenerateContentProviderTest {
     }
 
     @Test
+    fun chatAndCompactionPassThroughOnlyCallerSystemInstructionsWithoutInjectedProtocol() {
+        val config = AgentModelClient.ModelConfig(
+            providerType = ProviderTypes.GEMINI,
+            providerSourceType = "gemini",
+            baseUrl = "https://generativelanguage.googleapis.com",
+            apiKey = "test-key",
+            model = "gemini-3.8-flash",
+            systemPrompt = "",
+            thinkingEnabled = true,
+        )
+        val tools = JSONArray("""[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]""")
+
+        for (purpose in listOf(ProviderRequestPurpose.CHAT, ProviderRequestPurpose.COMPACTION)) {
+            val withSystem = GeminiGenerateContentProvider.buildRequestJson(
+                config = config,
+                messages = JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", "上游原生系统提示"))
+                    .put(JSONObject().put("role", "user").put("content", "执行任务")),
+                tools = tools,
+                purpose = purpose,
+            )
+            val systemText = withSystem.getJSONObject("systemInstruction")
+                .getJSONArray("parts")
+                .getJSONObject(0)
+                .getString("text")
+            assertEquals("上游原生系统提示", systemText)
+            assertFalse("$purpose must not inject Execution & Output Protocol", systemText.contains("Execution & Output Protocol"))
+
+            val withoutSystem = GeminiGenerateContentProvider.buildRequestJson(
+                config = config,
+                messages = JSONArray().put(JSONObject().put("role", "user").put("content", "执行任务")),
+                tools = tools,
+                purpose = purpose,
+            )
+            assertFalse("$purpose without system messages must omit systemInstruction", withoutSystem.has("systemInstruction"))
+        }
+    }
+
+    @Test
     fun completeAppliesEffectiveConfigAndEffectiveToolsForTitleGenerationAndCompaction() {
         val capturedPayloads = mutableListOf<JSONObject>()
         withHttpExchangeServer(
@@ -1594,8 +1640,8 @@ class GeminiGenerateContentProviderTest {
             assertEquals("NONE", compactionPayload.getJSONObject("toolConfig").getJSONObject("functionCallingConfig").getString("mode"))
             assertEquals(0.3, compactionPayload.getDouble("temperature"), 0.0001)
             val compactionSystem = compactionPayload.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
-            assertTrue(compactionSystem.contains("Execution & Output Protocol"))
-            assertTrue(compactionSystem.contains("主系统提示"))
+            assertEquals("主系统提示", compactionSystem)
+            assertFalse(compactionSystem.contains("Execution & Output Protocol"))
         }
     }
 

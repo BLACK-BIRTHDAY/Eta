@@ -158,20 +158,6 @@ internal object GeminiGenerateContentProvider : AgentProviderClient {
         val isImageGenerationModel = GeminiModelCapabilities.isImageGenerationModel(config.model)
         val isMediaGenerationModel = GeminiModelCapabilities.isMediaGenerationModel(config.model)
 
-        if (!isMediaGenerationModel &&
-            config.thinkingEnabled &&
-            (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION)
-        ) {
-            systemParts.add(
-                """
-                [Execution & Output Protocol]
-                1. 内部思考流：复杂的技术分析、参数推导与内部权衡在内部思考（Thinking）中进行。
-                2. 动作前意图简报：在每一次发起工具调用前，必须向用户输出一句自然简短的中文说明（例如：“正在为您检索相关信息...”、“正在检查系统设置...”），明确告知当前动作意图，然后再调用工具；严禁不输出任何说明直接静默调用工具。
-                3. 对客答复：面向用户的意图说明与最终总结汇报，全程必须使用自然流畅的【简体中文】。
-                """.trimIndent()
-            )
-        }
-
         // 1. Build toolNamesById and serverFunctionCallIds from assistant messages
         val toolNamesById = mutableMapOf<String, String>()
         val serverFunctionCallIds = mutableSetOf<String>()
